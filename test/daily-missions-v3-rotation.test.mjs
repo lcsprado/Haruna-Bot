@@ -81,7 +81,7 @@ test('already generated day remains immutable and all 8 new categories can gain 
  assert.match(progression,/CREATE TABLE IF NOT EXISTS daily_missions/);
 });
 
-test('V2 daily budget is exactly 20k cash and XP for every rotation',()=>{
+test('V2 historical 20k budget and snapshot-based completion remain supported',()=>{
  assert.equal(DAILY_V2_REWARD_START,'2026-11-27');
  for(let n=0;n<365;n++){
    const day=addDays(DAILY_V2_REWARD_START,n);
@@ -96,5 +96,6 @@ test('V2 daily budget is exactly 20k cash and XP for every rotation',()=>{
  }
  assert.equal(DAILY_V2_COMPLETION.fragments,10);
  assert.match(source,/reward_type='all_six'/);
- assert.match(source,/creditBox\(c,jid,DAILY_V2_COMPLETION.item,DAILY_V2_COMPLETION.fragments\)/);
+ assert.match(source,/const bonus=completionFor\(ctx.today,Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
+ assert.match(source,/creditBox\(c,jid,bonus.item,bonus.fragments\)/);
 });
