@@ -101,18 +101,18 @@ test('homologação PostgreSQL real: dinheiro, tempo, drops, idempotência e blo
       assert.equal(await getCash(),28000)
     })
 
-    await t.test('um resgate real paga R$ 1.500, XP base e drops por ciclo',async()=>{
+    await t.test('um resgate real paga R$ 2.250, XP base e drops por ciclo',async()=>{
       // Simulação de passagem de 1 hora APENAS nos dados efêmeros de homologação.
       await db.query("UPDATE mining_expeditions SET started_at=EXTRACT(EPOCH FROM NOW())::bigint-3610,ends_at=EXTRACT(EPOCH FROM NOW())::bigint-10 WHERE jid=$1 AND status='running'",[jid])
       const claimed=await claimMiningExpedition(db,jid)
       assert.equal(claimed.status,'claimed')
-      assert.equal(claimed.cash,1500)
+      assert.equal(claimed.cash,2250)
       assert.equal(claimed.awardedXp,150)
-      assert.equal(await getCash(),29500)
+      assert.equal(await getCash(),30250)
       assert.equal((await db.query('SELECT exp FROM users WHERE jid=$1',[jid])).rows[0].exp,150)
       assert.equal(await committed(),1)
       assert.equal((await claimMiningExpedition(db,jid)).status,'none')
-      assert.equal(await getCash(),29500)
+      assert.equal(await getCash(),30250)
       assert.equal((await db.query('SELECT exp FROM users WHERE jid=$1',[jid])).rows[0].exp,150)
       const stones=Number((await db.query('SELECT COALESCE(SUM(quantity),0)::int AS n FROM inventories WHERE jid=$1',[jid])).rows[0].n)
       assert.equal(stones,Object.values(claimed.stones).reduce((n,x)=>n+x,0))
@@ -123,10 +123,10 @@ test('homologação PostgreSQL real: dinheiro, tempo, drops, idempotência e blo
       const input={jid,pickaxeId:'madeira',key:key('repair-wood')}
       const repaired=await repairMiningPickaxe(db,input)
       assert.equal(repaired.costCash,300)
-      assert.equal(await getCash(),29200)
+      assert.equal(await getCash(),29950)
       assert.equal(await uses('madeira'),12)
       assert.equal((await repairMiningPickaxe(db,input)).repeated,true)
-      assert.equal(await getCash(),29200)
+      assert.equal(await getCash(),29950)
     })
 
     await t.test('cancelamento não premia nem devolve resistência',async()=>{
@@ -134,7 +134,7 @@ test('homologação PostgreSQL real: dinheiro, tempo, drops, idempotência e blo
       assert.equal(await uses('madeira'),11)
       assert.equal((await cancelMiningExpedition(db,jid)).status,'cancelled')
       assert.equal((await claimMiningExpedition(db,jid)).status,'none')
-      assert.equal(await getCash(),29200)
+      assert.equal(await getCash(),29950)
       assert.equal(await uses('madeira'),11)
     })
 
