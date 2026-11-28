@@ -1819,8 +1819,8 @@ ${relics.active?'✨ Efeito: '+relics.active.effect+'\n':''}${petLine}
 await sock.sendMessage(chat,{text},{quoted:msg})
 }
 function workResultText(r){
-const eventLine=Number(r.eventMultiplier||1)>1?`🔥 *EVENTO x${Number(r.eventMultiplier).toLocaleString('pt-BR',{maximumFractionDigits:2})} APLICADO — dinheiro e XP profissional multiplicados*\n\n`:''
-let text=`💼 *TRABALHO — ${r.rank.name.toUpperCase()}*\n\n${eventLine}💵 Bruto: *R$ ${fmt(r.gross)}*\n🧾 *TAXADE te pegou* (${r.taxRate}%): *-R$ ${fmt(r.tax)}*\n💰 Líquido recebido: *R$ ${fmt(r.amount)}*\n📈 XP profissional: *+${r.xpGain}* (${r.careerXp})\n🧾 Expedientes: *${r.totalShifts}*`
+const eventLine=Number(r.eventMultiplier||1)>1?`🔥 *EVENTO x${Number(r.eventMultiplier).toLocaleString('pt-BR',{maximumFractionDigits:2})} APLICADO${classesOnlyRebootEnabled()?" — bônus de dinheiro":" — dinheiro e XP profissional multiplicados"}*\n\n`:''
+let text=`💼 *TRABALHO — ${r.rank.name.toUpperCase()}*\n\n${eventLine}${Number(r.levelIncomeBonus||0)>0?`📈 Bônus de nível: *+R$ ${fmt(r.levelIncomeBonus)}*\n`:''}💵 Bruto: *R$ ${fmt(r.gross)}*\n🧾 *TAXADE te pegou* (${r.taxRate}%): *-R$ ${fmt(r.tax)}*\n💰 Líquido recebido: *R$ ${fmt(r.amount)}*\n📈 XP profissional: *+${r.xpGain}* (${r.careerXp})\n🧾 Expedientes: *${r.totalShifts}*`
 if(r.event) text+=`\n\n${r.event}`
 if(r.promoted) text+=`\n\n🎉 *PROMOÇÃO!*\n${r.oldRank} → *${r.rank.name}*`
 if(r.next) text+=`\n🎯 Próximo cargo: *${r.next.name}* — faltam ${Math.max(0,r.next.xp-r.careerXp)} XP profissional.`
@@ -12513,9 +12513,9 @@ await progressAlphaContract(sender,'ifood').catch(err=>console.error('[Contratos
 if(isGroup) await progressGroupMission(chat,sender,'work')
 let text='🍔 *IFOOD — FROTA EM ROTA*\n\n'
 r.details.forEach(x=>{
-text+=`${x.vehicle.id==='bicicleta'?'🚲':'🏍️'} *${x.vehicle.name}* — R$ ${fmt(Number(x.total)*Number(r.eventMultiplier||1))}${Number(r.eventMultiplier||1)>1?` _(base R$ ${fmt(x.total)} ×${eventMultLabel(r.eventMultiplier)})_`:''}${x.tip?` (gorjeta base R$ ${fmt(x.tip)})`:''}\n`
+text+=`${x.vehicle.id==='bicicleta'?'🚲':'🏍️'} *${x.vehicle.name}* — R$ ${fmt(Number(x.total)*(classesOnlyRebootEnabled()?1:Number(r.eventMultiplier||1)))}${!classesOnlyRebootEnabled()&&Number(r.eventMultiplier||1)>1?` _(base R$ ${fmt(x.total)} ×${eventMultLabel(r.eventMultiplier)})_`:''}${x.tip?` (gorjeta base R$ ${fmt(x.tip)})`:''}\n`
 })
-text+=`${Number(r.eventMultiplier||1)>1?`\n🔥 *EVENTO ×${eventMultLabel(r.eventMultiplier)} APLICADO (+${Math.round((Number(r.eventMultiplier)-1)*100)}%)*`:''}\n💵 Bruto da frota: *R$ ${fmt(r.gross)}*\n🧾 *TAXADE te pegou* (${r.taxRate}%): *-R$ ${fmt(r.tax)}*${Number(r.operating||0)>0?`\n🔧 *Operação/desgaste:* -R$ ${fmt(r.operating)}`:''}\n💰 *LÍQUIDO RECEBIDO: R$ ${fmt(r.total)}*\n⏳ Nova rodada em ${Math.ceil(r.cooldown/60)} minutos.`
+text+=`${Number(r.eventMultiplier||1)>1?`\n🔥 *EVENTO ×${eventMultLabel(r.eventMultiplier)} APLICADO (+${Math.round((Number(r.eventMultiplier)-1)*100)}%)*`:''}${Number(r.levelIncomeBonus||0)>0?`\n📈 Bônus de nível: *+R$ ${fmt(r.levelIncomeBonus)}*`:''}\n💵 Bruto da frota: *R$ ${fmt(r.gross)}*\n🧾 *TAXADE te pegou* (${r.taxRate}%): *-R$ ${fmt(r.tax)}*${Number(r.operating||0)>0?`\n🔧 *Operação/desgaste:* -R$ ${fmt(r.operating)}`:''}\n💰 *LÍQUIDO RECEBIDO: R$ ${fmt(r.total)}*\n⏳ Nova rodada em ${Math.ceil(r.cooldown/60)} minutos.`
 await reply(text)
 }
 } else if(['cltifood'].includes(cmd)){
@@ -12653,9 +12653,9 @@ await progressAlphaContract(sender,'uber').catch(err=>console.error('[Contratos]
 if(isGroup) await progressGroupMission(chat,sender,'work')
 let text='🚗 *UBER — FROTA NA RUA*\n\n'
 r.details.forEach(x=>{
-text+=`🚘 *${x.car.name}* (${x.category}) — R$ ${fmt(Number(x.total)*Number(r.eventMultiplier||1))}${Number(r.eventMultiplier||1)>1?` _(base R$ ${fmt(x.total)} ×${eventMultLabel(r.eventMultiplier)})_`:''}${x.tip?` (gorjeta base R$ ${fmt(x.tip)})`:''}\n`
+text+=`🚘 *${x.car.name}* (${x.category}) — R$ ${fmt(Number(x.total)*(classesOnlyRebootEnabled()?1:Number(r.eventMultiplier||1)))}${!classesOnlyRebootEnabled()&&Number(r.eventMultiplier||1)>1?` _(base R$ ${fmt(x.total)} ×${eventMultLabel(r.eventMultiplier)})_`:''}${x.tip?` (gorjeta base R$ ${fmt(x.tip)})`:''}\n`
 })
-text+=`${Number(r.eventMultiplier||1)>1?`\n🔥 *EVENTO ×${eventMultLabel(r.eventMultiplier)} APLICADO (+${Math.round((Number(r.eventMultiplier)-1)*100)}%)*`:''}\n💵 Bruto da frota: *R$ ${fmt(r.gross)}*\n🧾 *TAXADE te pegou* (${r.taxRate}%): *-R$ ${fmt(r.tax)}*${Number(r.operating||0)>0?`\n🔧 *Operação/desgaste:* -R$ ${fmt(r.operating)}`:''}\n💰 *LÍQUIDO RECEBIDO: R$ ${fmt(r.total)}*\n⏳ Nova rodada em ${Math.ceil(r.cooldown/60)} minutos.`
+text+=`${Number(r.eventMultiplier||1)>1?`\n🔥 *EVENTO ×${eventMultLabel(r.eventMultiplier)} APLICADO (+${Math.round((Number(r.eventMultiplier)-1)*100)}%)*`:''}${Number(r.levelIncomeBonus||0)>0?`\n📈 Bônus de nível: *+R$ ${fmt(r.levelIncomeBonus)}*`:''}\n💵 Bruto da frota: *R$ ${fmt(r.gross)}*\n🧾 *TAXADE te pegou* (${r.taxRate}%): *-R$ ${fmt(r.tax)}*${Number(r.operating||0)>0?`\n🔧 *Operação/desgaste:* -R$ ${fmt(r.operating)}`:''}\n💰 *LÍQUIDO RECEBIDO: R$ ${fmt(r.total)}*\n⏳ Nova rodada em ${Math.ceil(r.cooldown/60)} minutos.`
 await reply(text)
 }
 } else if(['depositar','deposit','dep'].includes(cmd)){
