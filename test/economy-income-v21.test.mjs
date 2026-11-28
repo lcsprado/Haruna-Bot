@@ -61,7 +61,7 @@ test('new mining cash curve, same quote and payout, previous contracts unchanged
  for(const [seconds,cash] of [[1800,2000],[3600,4500],[7200,10000],[14400,22000],[28800,48000],[43200,75000]]){
   assert.equal(miningSessionCash('aco',seconds),cash)
   for(const pickaxe_id of ['madeira','ferro','aco','ouro','diamante']){
-   const quote=miningSessionQuote(pickaxe_id,16,seconds)
+   const quote=miningSessionQuote(pickaxe_id,12,seconds)
    const row={pickaxe_id,started_at:100,ends_at:100+seconds,policy_version:3,roll_seed:'ab'.repeat(32)}
    assert.equal(miningSessionOutcome(row,row.ends_at).cash,quote.cash)
    assert.equal(miningSessionOutcome({...row,policy_version:2},row.ends_at).xp,quote.xp)
