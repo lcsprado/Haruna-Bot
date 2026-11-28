@@ -117,14 +117,14 @@ test('mineração: PostgreSQL REAL em banco efêmero e privado', {skip:!enabled}
      assert.equal(ready.ready,true)
      const first=await store.claimMiningExpedition(db,jid)
      assert.equal(first.status,'claimed')
-     assert.equal(first.cash,1500)
-     assert.equal(await money(),49500)
+     assert.equal(first.cash,2250)
+     assert.equal(await money(),50250)
      const xpBefore=Number((await db.query('SELECT exp FROM users WHERE jid=$1',[jid])).rows[0].exp)
      assert.ok(xpBefore>=0)
      const stonesBefore=(await db.query("SELECT COALESCE(SUM(quantity),0)::int AS n FROM inventories WHERE jid=$1 AND item_id LIKE 'pedra_%_alpha'",[jid])).rows[0].n
      const second=await store.claimMiningExpedition(db,jid)
      assert.equal(second.status,'none')
-     assert.equal(await money(),49500)
+     assert.equal(await money(),50250)
      const xpAfter=Number((await db.query('SELECT exp FROM users WHERE jid=$1',[jid])).rows[0].exp)
      assert.equal(xpAfter,xpBefore)
      const stonesAfter=(await db.query("SELECT COALESCE(SUM(quantity),0)::int AS n FROM inventories WHERE jid=$1 AND item_id LIKE 'pedra_%_alpha'",[jid])).rows[0].n
@@ -136,11 +136,11 @@ test('mineração: PostgreSQL REAL em banco efêmero e privado', {skip:!enabled}
      const data={jid,pickaxeId:'madeira',key:'test-repair-000001'}
      const r=await store.repairMiningPickaxe(db,data)
      assert.equal(r.costCash,300)
-     assert.equal(await money(),49200)
+     assert.equal(await money(),49950)
      assert.equal(await uses('madeira'),12)
      const retry=await store.repairMiningPickaxe(db,data)
      assert.equal(retry.repeated,true)
-     assert.equal(await money(),49200)
+     assert.equal(await money(),49950)
    })
    await t.test('Cerco Ouro e Evento Diamante exclusivos, idempotentes',async()=>{
      const gold=await store.grantMiningPickaxeReward(db,{jid,pickaxeId:'ouro',source:'cerco',key:'test-cerco-000001'})
@@ -216,13 +216,13 @@ test('mineração: PostgreSQL REAL em banco efêmero e privado', {skip:!enabled}
      await db.query("UPDATE mining_expeditions SET started_at=EXTRACT(EPOCH FROM NOW())::bigint-3605,ends_at=EXTRACT(EPOCH FROM NOW())::bigint-5 WHERE id=$1",[current.id])
      const due=await send('!minerar resgatar','homolog-claim-001')
      assert.match(due,/MINERAÇÃO CONCLUÍDA/)
-     assert.equal(await money(),cashBefore-7500+2000)
+     assert.equal(await money(),cashBefore-7500+3000)
      assert.match(await send('!minerar resgatar','homolog-claim-001'),/não tem mineração pendente/)
-     assert.equal(await money(),cashBefore-7500+2000)
+     assert.equal(await money(),cashBefore-7500+3000)
      const repair=await send('!repararpicareta ferro','homolog-repair-ferro-001')
      assert.match(repair,/PICARETA REPARADA/)
      assert.equal(await uses('ferro'),13)
-     assert.equal(await money(),cashBefore-7500+2000-600)
+     assert.equal(await money(),cashBefore-7500+3000-600)
    })
    await t.test('WhatsApp handler testado sem parear WhatsApp real',async()=>{
      const messages=[]
