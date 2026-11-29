@@ -27,3 +27,7 @@ A triagem não valida código de produção em execução, não prova que os can
 
 ## Configuração QA D
 A seleção experimental exige ALPHA_V2_TEN_CLASS_QA=candidate-d, classes_only, isolated-v2 e PostgreSQL local 127.0.0.1:5432/alpha_reboot_ci. Qualquer banco remoto ou WhatsApp real é bloqueado. Candidato D mantém os quatro perfis originais e testa correções por fase de até 12% somente em confrontos com classe retornante. Não é regra final. A troca V2 não revive HP zero. Gate automatizado em duas sementes, 27 checkpoints por semente, e teste PostgreSQL/Web local; resultados devem ser conferidos. Sem merge/deploy.
+
+
+## CI a439d4c
+22 testes puros passaram; 648.000 duelos, 40/54 cenários reprovados, equipamento +25% vence >=87,4%. Não reduzir os critérios. PostgreSQL confirmou troca das dez classes, consumo do pergaminho e HP zero preservado. API listou as dez classes; navegador falhou por asserção antiga de contagem 4 na troca de conta, corrigida; inicialização do schema diário antecipada para eliminar ruído de tabela inexistente. Reexecutar CI. Ainda não homologada a economia nem o balanceamento.

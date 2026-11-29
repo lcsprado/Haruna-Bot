@@ -46,6 +46,10 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     await initAwakening()
     await initRelics()
     await initEnchantments()
+    const {initProgression}=await import('../src/neon/progression.js')
+    const {initDailyV2}=await import('../src/neon/daily-v2.js')
+    await initProgression()
+    await initDailyV2()
     await initGames()
     await initRaidLoteStore(db)
     const catalog=getRaidCatalog(),cfg=catalog.find(r=>Number(r.level)===10)
@@ -364,7 +368,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal((await request('POST',root+'/auth/logout',{},fresh.body.token)).status,200)
     assert.equal((await request('GET',root+'/me/event-center',undefined,fresh.body.token)).status,401)
     // No secret, token, phone or password is included in the marker.
-    console.log('ALPHA_V2_WEB_HTTP_OK',JSON.stringify({passwordRequired:true,codeSingleUse:true,sessionIsolation:true,legacyTokenDenied:true,foreignPetDenied:true,recoveryRevokes:true,logoutRevokes:true,catalogFourClasses:true}))
+    console.log('ALPHA_V2_WEB_HTTP_OK',JSON.stringify({passwordRequired:true,codeSingleUse:true,sessionIsolation:true,legacyTokenDenied:true,foreignPetDenied:true,recoveryRevokes:true,logoutRevokes:true,catalogClasses:SELECTABLE_PLAYER_CLASS_IDS.length}))
     if(process.env.ALPHA_V2_BROWSER_CI==='1'){
       const {initProgression}=await import('../src/neon/progression.js')
       const {initLoans}=await import('../src/neon/loans.js')
@@ -447,7 +451,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         await page.locator('#nav [data-page=character]').click()
         await page.getByRole('heading',{name:'Seu personagem'}).waitFor()
         assert.equal(await page.locator('#sidebar').evaluate(el=>el.classList.contains('open')),false)
-        assert.equal(await page.locator('#content [data-character-select]').count(),4)
+        assert.equal(await page.locator('#content [data-character-select]').count(),SELECTABLE_PLAYER_CLASS_IDS.length)
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile horizontal overflow')
         await page.locator('#menuBtn').click()
         await page.locator('#logoutBtn').click()
@@ -456,7 +460,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         assert.equal(await page.evaluate(()=>localStorage.getItem('alphaWebTokenV1')),null)
         assert.deepEqual(jsErrors,[])
         assert.deepEqual(failures,[])
-        console.log('ALPHA_V2_CHROMIUM_OK',JSON.stringify({desktop:true,mobile390:true,fourClasses:true,oldAccountClearedOnCode:true,reloadRequiresPassword:true,accountSwitch:true,logout:true}))
+        console.log('ALPHA_V2_CHROMIUM_OK',JSON.stringify({desktop:true,mobile390:true,catalogClasses:SELECTABLE_PLAYER_CLASS_IDS.length,oldAccountClearedOnCode:true,reloadRequiresPassword:true,accountSwitch:true,logout:true}))
         await context.close()
         // A separate browser context allows the real service worker to install.
         // Seed a deliberately obsolete cache before loading the current shell.
