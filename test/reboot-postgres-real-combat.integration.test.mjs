@@ -701,7 +701,9 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
       // Same real item IDs, levels, stars, potion stock and stage for all classes.
       // No external accounts, no pets, no production data. Preserve all real payout policies.
       const {setPlayerClass}=await import('../src/neon/db.js')
-      const reports=[]
+      const reports=[],loteReports=[]
+      const {startTimedRaidLoteSession,reserveNextRaidLoteAttempt,settleRaidLoteAttempt,cancelRaidLote}=await import('../src/neon/raid-lote-store.js')
+      const {raidLoteQuote,raidLoteCashPayout,raidLoteRelativePolicy,raidLoteRelativeCash,raidLoteReward,raidLoteRelativeXp}=await import('../src/neon/raid-lote-policy.js')
       let seed=1873911
       Math.random=()=>{seed=(seed+0x6d2b79f5)>>>0;let y=Math.imul(seed^(seed>>>15),1|seed);y^=y+Math.imul(y^(y>>>7),61|y);return ((y^(y>>>14))>>>0)/4294967296}
       for(const [index,id] of SELECTABLE_PLAYER_CLASS_IDS.entries()){
@@ -746,10 +748,80 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
           assert.ok(Number(daily)<=1,'diário duplicado')
           reports.push({class:id,raid:lv,victory:Boolean(result?.victory),reason:result?.reason||null,rounds:state.round,remainingBossHp:state.hp,keyCost:Number(cfg.keyPrice),cash:Number(reward?.cash||0),xp:Number(reward?.awardedExp||0),potions:qty-remaining,consumableCost:spent,net:Number(reward?.cash||0)-Number(cfg.keyPrice)-spent})
           assert.ok(result?.victory||result?.failed,'Raid não terminou: '+id+'/'+lv)
+          // Two additional manual victories use the real engine, not fabricated
+          // transaction rows. Together with the measured manual raid, unlock the package.
+          const getCatalog=()=>catalog
+          const request={jid,level:lv,durationHours:1,requestKey:'qa-ten-class-'+id+'-'+lv,confirmed:true,usePet:false}
+          clock=realNow()+1000
+          await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+          await assert.rejects(startTimedRaidLoteSession(db,request,{getCatalog}),/3 vitórias manuais/)
+          for(let run=2;run<=3;run++){
+            const room=chat.replace('@g.us','-unlock-'+run+'@g.us')
+            await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+            await createRaid(room,jid,'QA '+id,lv)
+            await startRaid(room,jid,lv)
+            let done
+            for(let n=0;n<=Math.ceil(Number(cfg.durationMinutes)*60/8)+2;n++){
+              clock+=8000;done=await raidRound(room,lv)
+              if(done.victory||done.failed)break
+            }
+            assert.equal(done?.victory,true,'pré-requisito manual '+id+'/'+lv+'/'+run)
+          }
+          const manualWins=Number((await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_'+lv])).rows[0].n)
+          assert.equal(manualWins,3)
+          // NOW() in PostgreSQL is the real clock; align the test's simulated clock
+          // before buying a one-hour session and advance only actual round cadence.
+          clock=realNow()+1000
+          await db.query('UPDATE wallets SET cash=$2,bank=0 WHERE jid=$1',[jid,initial])
+          await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+          await db.query("UPDATE inventories SET quantity=0 WHERE jid=$1 AND item_id=$2",[jid,cfg.keyId])
+          await db.query("UPDATE inventories SET quantity=$2 WHERE jid=$1 AND item_id='elixir_supremo'",[jid,qty])
+          const playerLevel=Number((await db.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0].level)
+          const policy=raidLoteRelativePolicy(playerLevel,lv)
+          const session=await startTimedRaidLoteSession(db,{...request,quotedPlayerLevel:playerLevel},{getCatalog})
+          assert.equal(session.job.reward_rule_version,policy.version)
+          assert.equal(Number(session.job.reward_player_level),playerLevel)
+          const quote=raidLoteQuote(cfg.keyPrice,1,0)
+          assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial,'contratação não deve debitar antes da reserva')
+          const reserved=await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog})
+          assert.equal(reserved.status,'reserved')
+          const replay=await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog})
+          assert.equal(replay.status,'resume');assert.equal(replay.attempt.id,reserved.attempt.id)
+          assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial-quote.totalPrice,'chave/taxa duplicada')
+          const a=reserved.attempt
+          const startedLote=await startRaid(a.raid_chat,jid,lv,{loteAttemptId:a.id})
+          assert.equal(startedLote.mode,'lote');assert.equal(startedLote.hp,startedLote.maxHp)
+          let done
+          for(let n=0;n<=Math.ceil(Number(cfg.durationMinutes)*60/8)+2;n++){
+            clock+=8000;done=await raidRound(a.raid_chat,lv)
+            if(done.victory||done.failed)break
+          }
+          assert.equal(done?.victory,true,'Raidlote não venceu '+id+'/'+lv)
+          const settled=await settleRaidLoteAttempt(db,a.id)
+          assert.equal(settled.status,'won')
+          assert.equal((await settleRaidLoteAttempt(db,a.id)).status,'already_settled')
+          const payout=done.rewards.find(r=>r.jid===jid)
+          const receipt=(await db.query('SELECT reward_summary FROM raid_lote_attempts WHERE id=$1',[a.id])).rows[0].reward_summary
+          assert.equal(receipt.rewardRuleVersion,policy.version)
+          assert.equal(receipt.rewardPlayerLevel,playerLevel)
+          assert.equal(Number(payout.cash),raidLoteRelativeCash(raidLoteCashPayout(Number(reward.cash),Number(cfg.keyPrice)),Number(cfg.keyPrice),policy))
+          const paid=(await db.query("SELECT count(*)::int AS n,coalesce(sum(amount),0) AS cash FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_lote_'+lv])).rows[0]
+          assert.equal(Number(paid.n),1);assert.equal(Number(paid.cash),Number(payout.cash))
+          const rem=Number((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='elixir_supremo'",[jid])).rows[0].quantity)
+          const potionCost=(qty-rem)*V2_CONSUMABLE_PRICES.elixir_supremo
+          const row=(await db.query('SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type=$2',[a.raid_chat,'raid:'+lv])).rows[0].state
+          assert.ok(Number(payout.awardedExp)>0)
+          assert.equal(Number(receipt.rewards[0].exp),Number(payout.awardedExp))
+          assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial-quote.totalPrice+Number(payout.cash),'saldo líquido do pacote divergente')
+          loteReports.push({class:id,raid:lv,rounds:row.round,charged:quote.totalPrice,cash:payout.cash,xp:payout.awardedExp,fragments:receipt.rewards[0].material||null,potions:qty-rem,net:Number(payout.cash)-quote.totalPrice-potionCost,rewardRule:policy.version})
+          await cancelRaidLote(db,jid)
+          assert.equal((await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog})).status,'cancelled')
         }
       }
       assert.equal(reports.length,20)
       console.log('ALPHA_V2_TEN_CLASS_RAID_ECONOMY',JSON.stringify(reports))
+      assert.equal(loteReports.length,20)
+      console.log('ALPHA_V2_TEN_CLASS_RAIDLOTE_ECONOMY',JSON.stringify(loteReports))
       // Observational economic audit: net and efficiency require separate approval.
     }
     console.log('ALPHA_V2_REAL_CI',JSON.stringify({rounds,participants:4,damage:active.maxHp,cashPool:9440,xpTracked:quota.used,cooldownClaims:1,soloRaid70Blocked:true,legacyMultipliersBlocked:true,pvpBilateral:true,dungeon:true,potionConsumed:true,realPetEnergyAndVitalSynergy:true}))

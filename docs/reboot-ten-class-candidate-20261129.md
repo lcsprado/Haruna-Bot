@@ -40,3 +40,6 @@ Reclassificação passou novamente. A antecipação do schema diário expôs R$ 
 
 ## CI 40ed089
 PostgreSQL reclassificação, Raid70 (270 rodadas, prêmio 264.000, margem coletiva 16.750 após chave/consumíveis), API e Chromium desktop/mobile passaram. PWA reprovou por divergência entre CACHE 20261129-equipment-parity e assetVersion/WEB_ASSET_ID/CSS 20261126-duel-hp-v2. Sincronizados os identificadores na branch e adicionada regressão de versão. A auditoria das 20 Raids ainda não executou porque PWA interrompeu o teste antes dela. Sem publicação.
+
+## CI ed192221
+PostgreSQL completo aprovado (reclassificação, Web/Chromium, PWA, Cerco, eventos e 20 Raids manuais). Todas as classes venceram Raid25 em 19–23 rodadas (R$3.840 líquidos, 1.700 XP) e Raid40 em 58–69 rodadas (R$7.800 líquidos, 3.800 XP), sem poções, com gear máximo equivalente e sem pets. Não representa builds iniciantes. Experimento de cadência PvP (fatores 1/.85/.70/.55, 288.000 duelos) descartado: pares extremos 133/166/213/363; manter dano e iniciativa atuais. Adicionada homologação de 20 tentativas Raidlote reais B1 com pré-requisitos vencidos pelo motor, cobrança idempotente, liquidação idempotente, saldo e recibo; aguarda execução. Não publicar enquanto gate PvP reprovar.
