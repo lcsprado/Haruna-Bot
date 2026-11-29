@@ -2229,6 +2229,7 @@ elmo_imperador_alpha_20261020: {category:'helmet',atk:0,def:108,hp:260,crit:.025
 elmo_soberano_celestial_20261024: {category:'helmet',atk:0,def:112,hp:275,crit:.025,name:'Elmo do Soberano Celestial'},
 elmo_guardiao_nebular_20261026: {category:'helmet',atk:0,def:100,hp:330,crit:.035,name:'Elmo do Guardião Nebular'},
 armadura_vigia_crepusculo_20261027: {category:'armor',atk:0,def:88,hp:150,crit:.01,name:'Armadura do Vigia do Crepúsculo'},
+elmo_sentinela_cerco_20261128: {category:'helmet',atk:0,def:45,hp:120,crit:0,name:'Elmo da Sentinela de Ferro'},
 elmo_aurora: {category:'helmet',atk:0,def:40,hp:100,crit:0,name:'Elmo da Aurora'},
 elmo_soberano_golem: {category:'helmet',atk:0,def:85,hp:220,crit:0,name:'Elmo do Soberano Ancestral'},
 elmo_labirinto_alpha: {category:'helmet',atk:0,def:92,hp:240,crit:0,name:'Elmo do Labirinto Eterno'},
