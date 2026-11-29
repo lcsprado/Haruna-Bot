@@ -389,6 +389,43 @@ function resolveSiegeRoundV2(match,moves){
     finished,winner,result};
 }
 
+// Relatório visual: somente apresentação; o resultado autoritativo permanece em advance().
+export function formatSiegeRoundReport(match,r,clanNames={}){
+  const fmt=n=>(Number(n)||0).toLocaleString('pt-BR');
+  const names={blue:clanNames.blue||'Clã Azul',red:clanNames.red||'Clã Vermelho'};
+  const hpMax=side=>Number(match.rules_version||1)>=3?Number(match[side+'_fortress']?.maxHp||LIMIT_HP):LIMIT_HP;
+  const bar=(hp,max)=>{const filled=Math.max(0,Math.min(10,Math.ceil(10*hp/max)));return '█'.repeat(filled)+'░'.repeat(10-filled);};
+  const lines=['🏰 *CERCO AO CASTELO*',r.finished?'🏁 *RESULTADO FINAL — Rodada '+match.round+'/'+MAX_ROUNDS+'*':'⚔️ *RODADA '+match.round+'/'+MAX_ROUNDS+' CONCLUÍDA*'];
+  for(const side of ['blue','red']){
+    const icon=side==='blue'?'🔵':'🔴',max=hpMax(side),hp=r.hp[side],x=r.result;
+    lines.push('',icon+' *'+names[side]+'*','❤️ '+fmt(hp)+' / '+fmt(max)+' HP  ['+bar(hp,max)+']');
+    if(r.v4)lines.push('🚪 Portão '+r.v4.gate[side]+'/2  •  📦 Suprimentos '+r.v4.supplies[side]+'/3','🎯 Objetivos: '+fmt(r.v4.score[side]));
+    lines.push('⚔️ Dano causado: *'+fmt(x[side+'Damage'])+'*');
+    if(x[side+'Tactic'])lines.push('🎮 Ações: '+x[side+'Tactic']);
+    if(x[side+'Blocked']>0)lines.push('🛡️ Dano bloqueado: '+fmt(x[side+'Blocked']));
+    if(x[side+'Counter']>0)lines.push('↩️ Contra-ataque: '+fmt(x[side+'Counter'])+' (incluído no dano)');
+    if(x[side+'Heal']>0)lines.push('💚 HP recuperado: +'+fmt(x[side+'Heal']));
+    if(x[side+'GateRebuilt']>0)lines.push('🔨 Portão restaurado: +'+fmt(x[side+'GateRebuilt']));
+    if(x[side+'Repairs']>0)lines.push('🔨 Reparos usados nesta rodada: '+fmt(x[side+'Repairs']));
+    if(x[side+'Loot']>0)lines.push('📦 Suprimentos saqueados: '+fmt(x[side+'Loot']));
+    if(x[side+'SupplyGained']>0)lines.push('📦 Suprimentos coletados: '+fmt(x[side+'SupplyGained']));
+    if(x[side+'RepairWithoutEffect']?.length)lines.push('⚠️ Reparo sem efeito: '+x[side+'RepairWithoutEffect'].join(', '));
+    if(r.v4&&r.v4.gate[side]===0)lines.push('⚠️ Portão destruído: castelo vulnerável.');
+  }
+  lines.push('');
+  if(r.finished){
+    const winner=r.winner===null?'Empate':String(r.winner)===String(match.blue_clan_id)?names.blue:names.red;
+    const criteria={hp:'HP restante',objectives:'pontos por objetivos',gate:'integridade do portão',supplies:'suprimentos',tie:'empate total'};
+    lines.push('🏆 *'+(r.winner===null?'EMPATE':'CAMPEÃO: '+winner)+'*');
+    if(r.v4)lines.push('Critério: '+(criteria[r.result.victoryRule]||r.result.victoryRule));
+  }else{
+    const diff=r.hp.blue-r.hp.red;
+    lines.push(diff===0?'⚖️ HP empatado.':'📊 Vantagem: *'+names[diff>0?'blue':'red']+'* ('+fmt(Math.abs(diff))+' HP)');
+    lines.push('⏳ *Rodada '+(Number(match.round)+1)+'/'+MAX_ROUNDS+' aberta no Web.*');
+  }
+  return lines.join('\n');
+}
+
 async function advance(conn,match){
   if(!match||match.status!=='active')return match;
   for(let i=0;i<MAX_ROUNDS&&match.status==='active';i++){
@@ -428,30 +465,16 @@ async function advance(conn,match){
     // 14/11: claim idempotente na mesma transação de conclusão do Cerco.
     const shieldPrize=r.finished?await grantSiegeShieldReward(conn,updated):null;
     const helmetPrize=r.finished?await grantSiegeHelmetReward(conn,updated):null;
-    const winner=r.winner===null?'Empate':r.winner===String(match.blue_clan_id)?'Clã Azul':'Clã Vermelho';
+    const clanRows=(await conn.query('SELECT id,name FROM clans WHERE id=ANY($1::bigint[])',[[match.blue_clan_id,match.red_clan_id]])).rows;
+    const clanNames=Object.fromEntries(clanRows.map(row=>[String(row.id),String(row.name)]));
     await notice(conn,match.chat_jid,[
-      '🏰 *CERCO AO CASTELO — RODADA '+match.round+'/'+MAX_ROUNDS+'*',
-      '🔵 Azul: '+r.hp.blue+'/'+(Number(match.rules_version||1)>=3?Number(match.blue_fortress?.maxHp||LIMIT_HP):LIMIT_HP)+' HP • 🔴 Vermelho: '+r.hp.red+'/'+(Number(match.rules_version||1)>=3?Number(match.red_fortress?.maxHp||LIMIT_HP):LIMIT_HP)+' HP',
-      '⚔️ Dano: azul '+r.result.blueDamage+' • vermelho '+r.result.redDamage,
-      '🛡️ Defesas: '+r.result.blueDefends+' / '+r.result.redDefends,
-      Number(match.rules_version||1)>=TEAM_TACTICS_VERSION?
-        '🤝 Táticas: 🔵 '+r.result.blueTactic+' • 🔴 '+r.result.redTactic:'',
-      Number(match.rules_version||1)>=TEAM_TACTICS_VERSION?
-        '🛡️ Dano bloqueado: 🔵 '+r.result.blueBlocked+' • 🔴 '+r.result.redBlocked+
-        ' | ⚔️ Contra-ataque: 🔵 '+r.result.blueCounter+' • 🔴 '+r.result.redCounter:'',
-      '🔨 Reparos usados nesta rodada: 🔵 '+r.result.blueRepairs+' • 🔴 '+r.result.redRepairs,
-      r.v4?'💚 Recuperação REAL de HP: 🔵 +'+r.result.blueHeal+' • 🔴 +'+r.result.redHeal+' | 🚪 Portões reconstruídos: 🔵 +'+r.result.blueGateRebuilt+' • 🔴 +'+r.result.redGateRebuilt:'',
-      r.v4&&(r.result.blueRepairWithoutEffect?.length||r.result.redRepairWithoutEffect?.length)?
-        '⚠️ Reparos sem efeito: 🔵 '+(r.result.blueRepairWithoutEffect||[]).join(', ')+' • 🔴 '+(r.result.redRepairWithoutEffect||[]).join(', '):'',
-      r.v4?'🚪 Portões: 🔵 '+r.v4.gate.blue+'/2 • 🔴 '+r.v4.gate.red+'/2 | 📦 Suprimentos: 🔵 '+r.v4.supplies.blue+'/3 • 🔴 '+r.v4.supplies.red+'/3':'',
-      r.v4?'🎯 Pontos por objetivos: 🔵 '+r.v4.score.blue+' • 🔴 '+r.v4.score.red:'',
-      r.finished?'🏆 *Resultado: '+winner+'*'+(r.v4?' • critério: '+r.result.victoryRule:''):'⏳ Próxima rodada aberta no Web.',
+      formatSiegeRoundReport(match,r,{blue:clanNames[String(match.blue_clan_id)],red:clanNames[String(match.red_clan_id)]}),
       eventPrize?('🎁 *PRÊMIOS CREDITADOS:* '+
         (eventPrize.draws?'empate: '+eventPrize.draws+' × R$ 1.500.000.':
           eventPrize.winners+' campeões × R$ 5.000.000 + '+eventPrize.trophies+
           ' Troféus do Cerco V5; '+eventPrize.losers+' vices × R$ 1.000.000.')+
         ' Nenhuma insígnia foi entregue.'):
-        r.finished?'🏆 Cerco concluído. Sem insígnia automática.':'',
+        '',
       weeklyXp?(weeklyXp.paid?
         '🌟 *XP SEMANAL CREDITADO:* '+weeklyXp.winners+' campeões × '+SIEGE_WEEKLY_XP.winner.toLocaleString('pt-BR')+' XP; '+
         weeklyXp.losers+' vices × '+SIEGE_WEEKLY_XP.loser.toLocaleString('pt-BR')+' XP; '+
@@ -463,7 +486,7 @@ async function advance(conn,match){
         shieldPrize.delivered?
           '🛡️ *PRÊMIO ESPECIAL ENTREGUE:* '+shieldPrize.delivered+' escudo(s) Bastião do Eclipse aos campeões com no mínimo 2 rodadas.':
           '🛡️ Bastião do Eclipse: nenhum campeão atingiu as 2 rodadas mínimas.'):'',
-    ].join('\n'));
+    ].filter(Boolean).join('\n\n'));
     match=updated;
   }
   return match;
