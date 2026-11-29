@@ -1,0 +1,22 @@
+# Expansão das classes V2 — experimento de 29/11/2026
+
+## Escopo e proteção
+Ativas: Paladino, Necromante, Samurai, Berserker. Ocultas: Guerreiro, Assassino, Mago, Arqueiro, Monge e Druida. Nenhum herói, item ou raid de collab retornará. Este commit NÃO altera runtime, catálogo público, DB, economia, deploy ou níveis dos jogadores. O script opera em cópias descartáveis dos módulos puros e extrai o motor real de db.js, sem importá-lo.
+
+## Reprodução
+`node scripts/reboot-ten-class-candidate.mjs A --gate`
+`node scripts/reboot-ten-class-candidate.mjs C --gate`
+O gate é propositalmente reprovado até calibrar todos os cenários. Candidatos A/B/C são hipóteses de teste, não valores aprovados.
+
+## Resultados exploratórios (motor real, execução isolada)
+A: 16.200 duelos equivalentes, 13.500 com equipamento superior; 86–90% de vitórias do lado superior. Paladino/Arqueiro no Lv100 V com pet e escudo: 60/60 para Paladino. C: 32.400 equivalentes e 27.000 com equipamento superior, semente independente. Lado superior vence 88–90%. 13/270 pares-cenários fora da faixa de 25–75%; nenhum em Lv100 V com equipamento igual e sem pet/escudo. Com pet/escudo ainda há quatro extremos. No Lv21, Paladino/Arqueiro: 13% para Paladino; no Lv100 V pet/escudo, Paladino/Guerreiro: 83%. Sem homologação PvE, inventários reais ou sinergias.
+
+## Critérios propostos antes da seleção pública
+- Taxa agregada de 35–65% em cada cenário elegível; pares 25–75% como limite de triagem, alvo mais estreito para não-counters; 25% de equipamentos superiores com >=75% de vitórias agregadas, também medir por par. Counters devem ter direção explícita e ajuste pequeno.
+- Preservar mecânica e resultados da matriz das quatro classes existentes; calibração separada, não nerfar builds em uso para encaixar classes novas.
+- Repetir com duas sementes independentes, amostras maiores, todos os estágios elegíveis, ausência de gear, gear real, pets, sinergias, escudos, pedras, nível acima de 100 e disparidade de nível/equipamento. Validar HP persistente, fadiga sem limite de rodadas, zero consumo de poções PvP e troca de classe sem duplicação de atributos.
+- Homologar Raids manuais, Boss, masmorra, Raidlote e Cerco: dano/tempo, sobrevivência, cura, poções, EXP, prêmio e drops; não alterar as políticas econômicas para compensar classe desbalanceada. Validar passivas, Despertar I–V, checkpoints e transações de troca.
+- Depois de aprovação: unificar lista pública e lista permitida em catálogo/política, adaptar crescimento e papéis V2, calibrar PvP sem afetar V1 ou PvE, verificar Web/WhatsApp e atualizar testes. Manter bloqueios de collab e não resetar patrimônio. Ativação só depois de homologação e autorização de publicação.
+
+## Limitações
+A triagem não valida código de produção em execução, não prova que os candidatos servem para PvE e não valida trocas no banco. Não liberar nenhuma das seis classes com base nesta amostra.
