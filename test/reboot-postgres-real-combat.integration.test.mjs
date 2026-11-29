@@ -24,7 +24,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
   const {initEnchantments}=await import('../src/neon/enchantments-alpha.js')
   const {initRaidLoteStore}=await import('../src/neon/raid-lote-store.js')
   const {initGames,getRaidCatalog,createRaid,joinRaid,startRaid,raidRound,cancelRaid}=await import('../src/neon/games.js')
-  const {PLAYER_CLASSES}=await import('../src/neon/game-catalog.js')
+  const {PLAYER_CLASSES,SELECTABLE_PLAYER_CLASS_IDS}=await import('../src/neon/game-catalog.js')
   const {V2_CONSUMABLE_PRICES}=await import('../src/neon/reboot-progression-rewards.js')
   async function transaction(fn){
     const c=await db.connect()
@@ -49,6 +49,26 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     await initGames()
     await initRaidLoteStore(db)
     const catalog=getRaidCatalog(),cfg=catalog.find(r=>Number(r.level)===10)
+    if(process.env.ALPHA_V2_TEN_CLASS_QA==='candidate-d'){
+      const {setPlayerClass}=await import('../src/neon/db.js')
+      const jid='5511000099123@s.whatsapp.net',scroll='pergaminho_reclassificacao'
+      await ensureUser(jid,'QA Reclassificação')
+      const getStats=async()=> (await db.query('SELECT * FROM stats WHERE jid=$1',[jid])).rows[0]
+      const countScroll=async()=>Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,scroll])).rows[0]?.quantity||0)
+      const neutral=await getStats(),keys=['max_hp','atk','def','spd'],fields=['hp','atk','def','spd'];
+      const first=await setPlayerClass(jid,SELECTABLE_PLAYER_CLASS_IDS[0]);assert.equal(first.firstChoice,true);assert.equal(await countScroll(),0)
+      await assert.rejects(setPlayerClass(jid,SELECTABLE_PLAYER_CLASS_IDS[1]),/Pergaminho/)
+      await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=10',[jid,scroll])
+      await db.query('UPDATE stats SET hp=0 WHERE jid=$1',[jid]);
+      for(const [i,id] of SELECTABLE_PLAYER_CLASS_IDS.slice(1).entries()){
+        const swapped=await setPlayerClass(jid,id);assert.equal(swapped.consumedScroll,true);assert.equal(await countScroll(),9-i)
+        const st=await getStats();assert.equal(Number(st.hp),0);assert.equal(st.class_id,id);
+        for(const [k,f] of keys.map((k,i)=>[k,fields[i]]))assert.equal(Number(st[k])-Number(st['class_'+f+'_bonus']),Number(neutral[k])-Number(neutral['class_'+f+'_bonus']||0),id+'/'+k)
+        const same=await setPlayerClass(jid,id);assert.equal(same.unchanged,true);assert.equal(await countScroll(),9-i)
+      }
+      await assert.rejects(setPlayerClass(jid,'pecado_ban'),/Classe inválida/);assert.equal(await countScroll(),1)
+      console.log('ALPHA_V2_TEN_CLASS_RECLASS_OK',{classes:SELECTABLE_PLAYER_CLASS_IDS.length,deadHpPreserved:true,noDuplicateStats:true,scrollAtomic:true});
+    }
     assert.equal(cfg.keyPrice,2000)
     assert.equal(Number(cfg.hp),9500)
     assert.ok(!catalog.some(r=>Number(r.level)===75))
@@ -278,7 +298,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal((await request('GET',root+'/health')).status,200)
     const catalogResponse=await request('GET',root+'/catalog')
     assert.equal(catalogResponse.status,200)
-    assert.deepEqual(catalogResponse.body.data.classes.map(c=>c.id).sort(),roles.slice().sort())
+    assert.deepEqual(catalogResponse.body.data.classes.map(c=>c.id).sort(),[...SELECTABLE_PLAYER_CLASS_IDS].sort())
     assert.ok(!catalogResponse.body.data.raids.some(r=>Number(r.level)===75))
     assert.equal((await request('GET',root+'/me/event-center')).status,401)
     const codeA=await createWebLinkCode(jids[0]),codeB=await createWebLinkCode(jids[1])
@@ -403,7 +423,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         await page.locator('#nav [data-page=character]').click()
         await page.getByRole('heading',{name:'Seu personagem'}).waitFor()
         const classes=await page.locator('#content [data-character-select]').evaluateAll(buttons=>buttons.map(x=>x.dataset.characterSelect).sort())
-        assert.deepEqual(classes,roles.slice().sort())
+        assert.deepEqual(classes,[...SELECTABLE_PLAYER_CLASS_IDS].sort())
         assert.equal(await page.locator('#content .collab-hero-card').count(),0)
         // No group linked means no group raid buttons.
         await page.locator('#nav [data-page=raids]').click()

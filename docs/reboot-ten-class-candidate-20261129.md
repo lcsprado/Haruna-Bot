@@ -23,3 +23,7 @@ A triagem não valida código de produção em execução, não prova que os can
 
 ## Segunda etapa
 206.280 duelos exploratórios incluindo níveis 150/200 e busca de parâmetros por fase: 88–89% de vitórias com equipamento superior. Persistem extremos, inclusive no baseline Paladino/Samurai com pet/escudo. Correções por fase ainda não aprovadas. Integrada a cura cooperativa do Druida em commit 036f67c; 28 cenários isolados aprovados. Triagem PvE com HP fixo por checkpoint: 720 cenários, 86.400 rodadas, zero violações dos limites avaliados. O teste Node reproduz a triagem; não representa sobrevivência real, custo de poções ou economia. Não publicar.
+
+
+## Configuração QA D
+A seleção experimental exige ALPHA_V2_TEN_CLASS_QA=candidate-d, classes_only, isolated-v2 e PostgreSQL local 127.0.0.1:5432/alpha_reboot_ci. Qualquer banco remoto ou WhatsApp real é bloqueado. Candidato D mantém os quatro perfis originais e testa correções por fase de até 12% somente em confrontos com classe retornante. Não é regra final. A troca V2 não revive HP zero. Gate automatizado em duas sementes, 27 checkpoints por semente, e teste PostgreSQL/Web local; resultados devem ser conferidos. Sem merge/deploy.
