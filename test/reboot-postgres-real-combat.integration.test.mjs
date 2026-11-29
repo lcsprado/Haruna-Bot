@@ -751,7 +751,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
           // Two additional manual victories use the real engine, not fabricated
           // transaction rows. Together with the measured manual raid, unlock the package.
           const getCatalog=()=>catalog
-          const request={jid,level:lv,durationHours:1,requestKey:'qa-ten-class-'+id+'-'+lv,confirmed:true,usePet:false}
+          const request={jid,level:lv,durationHours:4,requestKey:'qa-ten-class-'+id+'-'+lv,confirmed:true,usePet:false}
           clock=realNow()+1000
           await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
           await assert.rejects(startTimedRaidLoteSession(db,request,{getCatalog}),/3 vitórias manuais/)
@@ -770,7 +770,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
           const manualWins=Number((await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_'+lv])).rows[0].n)
           assert.equal(manualWins,3)
           // NOW() in PostgreSQL is the real clock; align the test's simulated clock
-          // before buying a one-hour session and advance only actual round cadence.
+          // before buying a four-hour session and advance only actual round cadence.
           clock=realNow()+1000
           await db.query('UPDATE wallets SET cash=$2,bank=0 WHERE jid=$1',[jid,initial])
           await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])

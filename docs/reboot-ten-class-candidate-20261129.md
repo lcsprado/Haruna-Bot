@@ -43,3 +43,6 @@ PostgreSQL reclassificação, Raid70 (270 rodadas, prêmio 264.000, margem colet
 
 ## CI ed192221
 PostgreSQL completo aprovado (reclassificação, Web/Chromium, PWA, Cerco, eventos e 20 Raids manuais). Todas as classes venceram Raid25 em 19–23 rodadas (R$3.840 líquidos, 1.700 XP) e Raid40 em 58–69 rodadas (R$7.800 líquidos, 3.800 XP), sem poções, com gear máximo equivalente e sem pets. Não representa builds iniciantes. Experimento de cadência PvP (fatores 1/.85/.70/.55, 288.000 duelos) descartado: pares extremos 133/166/213/363; manter dano e iniciativa atuais. Adicionada homologação de 20 tentativas Raidlote reais B1 com pré-requisitos vencidos pelo motor, cobrança idempotente, liquidação idempotente, saldo e recibo; aguarda execução. Não publicar enquanto gate PvP reprovar.
+
+## CI 6cc1f87
+Regressões de reclassificação, Raid70, Web/PWA, Cerco e eventos passaram novamente. O novo cenário Raidlote parou na duração inválida de 1h, rejeitada corretamente pelo motor. Fixture alterada para duração suportada de 4h, sem mudar a regra de produção. Aguardam-se os resultados das vinte tentativas reais.
