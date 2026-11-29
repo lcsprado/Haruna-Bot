@@ -130,9 +130,17 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal(outcome.rewards.length,4)
     assert.equal(outcome.rewards.reduce((sum,p)=>sum+p.damage,0),active.maxHp)
     assert.equal(outcome.rewards.reduce((sum,p)=>sum+p.cash,0),4*cfg.keyPrice+1440)
+    const raidDailyCredit=async jid=>{
+      const rows=(await db.query("SELECT amount,note FROM transactions WHERE to_jid=$1 AND type='daily_v2' AND note LIKE 'daily:%'",[jid])).rows
+      assert.equal(rows.length,1,'a primeira atividade do dia deve pagar exatamente um diário')
+      assert.ok([4500,5000,5500,6000,6500].includes(Number(rows[0].amount)),'diário fora da tabela V2')
+      const claims=(await db.query("SELECT count(*)::int AS n FROM daily_reward_claims WHERE jid=$1 AND reward_type='daily'",[jid])).rows[0].n
+      assert.equal(Number(claims),1,'resgate diário duplicado')
+      return Number(rows[0].amount)
+    }
     for(const reward of outcome.rewards){
       const wallet=(await db.query('SELECT cash FROM wallets WHERE jid=$1',[reward.jid])).rows[0]
-      assert.equal(Number(wallet.cash),98000+reward.cash)
+      assert.equal(Number(wallet.cash),98000+reward.cash+await raidDailyCredit(reward.jid))
       assert.ok(reward.awardedExp>0)
       const qty=(await db.query("SELECT COUNT(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note='raid_10'",[reward.jid])).rows[0].n
       assert.equal(qty,1)
@@ -258,7 +266,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal(highOutcome.rewards.reduce((sum,r)=>sum+r.cash,0),264000)
     for(const reward of highOutcome.rewards){
       assert.ok(reward.damage>=highStart.maxHp*.05)
-      assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[reward.jid])).rows[0].cash),40000+reward.cash)
+      assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[reward.jid])).rows[0].cash),40000+reward.cash+await raidDailyCredit(reward.jid))
       assert.equal(Number((await db.query("SELECT COUNT(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note='raid_70'",[reward.jid])).rows[0].n),1)
     }
     clock+=8000
@@ -688,6 +696,61 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         assert.equal(await credit(['dinheiro','corre'],500),500)
         console.log('ALPHA_V2_OWNER_ALL_EVENTS_OK',JSON.stringify({scheduled:8,active:8,noStacking:true,budgeted:true,cancelled:8}))
       }finally{clock=priorClock}
+    }
+    if(process.env.ALPHA_V2_TEN_CLASS_QA==='candidate-d'){
+      // Same real item IDs, levels, stars, potion stock and stage for all classes.
+      // No external accounts, no pets, no production data. Preserve all real payout policies.
+      const {setPlayerClass}=await import('../src/neon/db.js')
+      const reports=[]
+      let seed=1873911
+      Math.random=()=>{seed=(seed+0x6d2b79f5)>>>0;let y=Math.imul(seed^(seed>>>15),1|seed);y^=y+Math.imul(y^(y>>>7),61|y);return ((y^(y>>>14))>>>0)/4294967296}
+      for(const [index,id] of SELECTABLE_PLAYER_CLASS_IDS.entries()){
+        const jid='5511000088'+String(index).padStart(3,'0')+'@s.whatsapp.net',cl=PLAYER_CLASSES[id]
+        await ensureUser(jid,'QA economia '+id)
+        await setPlayerClass(jid,id)
+        await db.query('UPDATE users SET level=100,exp=0 WHERE jid=$1',[jid])
+        await db.query('UPDATE player_class_levels SET level=100,xp=0 WHERE jid=$1 AND class_id=$2',[jid,id])
+        await db.query('INSERT INTO player_awakenings(jid,stage) VALUES($1,5) ON CONFLICT(jid) DO UPDATE SET stage=5',[jid])
+        const items=['foice_abismo','manto_abismo_eterno']
+        const max=100+99*8+cl.hp+215
+        const gearHp=items.reduce((sum,item)=>sum+equipmentStatsAtLevel(item,10,5).hp,0)
+        await db.query('UPDATE stats SET hp=$2,max_hp=$3,atk=$4,def=$5,spd=$6,weapon_id=$7,armor_id=$8 WHERE jid=$1',[jid,max+gearHp,max,10+99*2+cl.atk+43,5+99+cl.def+43,10+99+cl.spd,...items])
+        for(const item of items){
+          await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[jid,item])
+          await db.query('INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10',[jid,item])
+          await db.query('INSERT INTO equipment_star_forges(jid,item_id,stars,level) VALUES($1,$2,5,10) ON CONFLICT(jid,item_id) DO UPDATE SET stars=5,level=10',[jid,item])
+        }
+        for(const lv of [25,40]){
+          const cfg=catalog.find(r=>Number(r.level)===lv),chat='v2-qa-economy-'+id+'-'+lv+'@g.us',initial=1000000,qty=100
+          await db.query('UPDATE wallets SET cash=$2 WHERE jid=$1',[jid,initial])
+          await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+          await db.query("INSERT INTO inventories(jid,item_id,quantity) VALUES($1,'elixir_supremo',$2) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=$2",[jid,qty])
+          await createRaid(chat,jid,'QA '+id,lv)
+          const started=await startRaid(chat,jid,lv)
+          assert.equal(started.status,'active');assert.equal(started.hp,started.maxHp)
+          let result
+          for(let n=0;n<=Math.ceil(Number(started.durationMinutes||cfg.durationMinutes)*60/8)+2;n++){
+            clock+=8000
+            result=await raidRound(chat,lv)
+            if(result.victory||result.failed)break
+          }
+          const state=(await db.query('SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type=$2',[chat,'raid:'+lv])).rows[0].state
+          const remaining=Number((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='elixir_supremo'",[jid])).rows[0].quantity)
+          const spent=(qty-remaining)*V2_CONSUMABLE_PRICES.elixir_supremo
+          const reward=result?.rewards?.find(r=>r.jid===jid)
+          const ledger=(await db.query("SELECT count(*)::int AS n,coalesce(sum(amount),0) AS cash FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_'+lv])).rows[0]
+          assert.equal(Number(ledger.n),result?.victory?1:0,'liquidação duplicada/ausente '+id+'/'+lv)
+          assert.equal(Number(ledger.cash),Number(reward?.cash||0),'crédito real divergente '+id+'/'+lv)
+          if(result?.victory){assert.equal(Number(reward.damage),Number(started.maxHp));assert.ok(Number(reward.awardedExp)>0)}
+          const daily=(await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='daily_v2' AND note LIKE 'daily:%'",[jid])).rows[0].n
+          assert.ok(Number(daily)<=1,'diário duplicado')
+          reports.push({class:id,raid:lv,victory:Boolean(result?.victory),reason:result?.reason||null,rounds:state.round,remainingBossHp:state.hp,keyCost:Number(cfg.keyPrice),cash:Number(reward?.cash||0),xp:Number(reward?.awardedExp||0),potions:qty-remaining,consumableCost:spent,net:Number(reward?.cash||0)-Number(cfg.keyPrice)-spent})
+          assert.ok(result?.victory||result?.failed,'Raid não terminou: '+id+'/'+lv)
+        }
+      }
+      assert.equal(reports.length,20)
+      console.log('ALPHA_V2_TEN_CLASS_RAID_ECONOMY',JSON.stringify(reports))
+      // Observational economic audit: net and efficiency require separate approval.
     }
     console.log('ALPHA_V2_REAL_CI',JSON.stringify({rounds,participants:4,damage:active.maxHp,cashPool:9440,xpTracked:quota.used,cooldownClaims:1,soloRaid70Blocked:true,legacyMultipliersBlocked:true,pvpBilateral:true,dungeon:true,potionConsumed:true,realPetEnergyAndVitalSynergy:true}))
   }finally{

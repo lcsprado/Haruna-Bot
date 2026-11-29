@@ -34,3 +34,6 @@ A seleção experimental exige ALPHA_V2_TEN_CLASS_QA=candidate-d, classes_only, 
 
 ## Experimento de iniciativa (reprovado)
 54.000 duelos por variante, mesmos nove checkpoints e semente: D (ordem atual) 13 pares-cenário extremos, 88,32% vitórias gear superior; E (alternar iniciativa por rodada) 124 extremos, 81,56%; F (iniciativa ponderada por velocidade a cada rodada) 92 extremos, 81,52%. E/F descartados; não modificar o motor de turnos. Corrigida duplicação lexical de initProgression no teste integrado. Ainda não aprovado.
+
+## CI 39ab332 e próxima etapa
+Reclassificação passou novamente. A antecipação do schema diário expôs R$ 5.000 de crédito legítimo do resgate automático na primeira atividade, antes omitido pelo schema ausente. Fixture agora confere exatamente um crédito diário e um registro de resgate, separado da liquidação de Raid. Variante G (correção simétrica por estágio) descartada: 504.900 duelos incluindo treinamento e validação, 88 pares-cenário extremos vs 66 do D no mesmo holdout, 27/27 cenários reprovados vs 25/27 do D. Não flexibilizar aprovação. Adicionada auditoria econômica observacional de vinte Raids reais (25/40, dez classes, equipamento legítimo equivalente, sem pets, nível100/V), relatório de prêmio/EXP/rodadas/poções e margem após chave/poções. A auditoria não altera as regras econômicas e não aprova a expansão. Sem merge/deploy.
