@@ -104,3 +104,34 @@ test('relatório exibe técnicas simultâneas, bônus, escudo criado e absorvido
  const web=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
  assert.match(web,/x\.classTechniques/);assert.match(web,/x\.classShieldCreated/)
 })
+
+
+import {formatCompactPvpBattleReport} from '../src/neon/pvp-report.js';
+test('V2 compacto preserva dano efetivo, crítico, cura e HP salvo sem linhas zeradas',()=>{
+ const r=sample()
+ r.final={attackerHp:2100,attackerMaxHp:2504,defenderHp:500,defenderMaxHp:2000,noRoundLimit:true}
+ r.log[3].petExtraDamage=32
+ const before=JSON.stringify(r),msg=formatCompactPvpBattleReport(r)
+ assert.match(msg,/DUELO ALPHA.*3 rodadas/)
+ assert.match(msg,/1\.824 dano efetivo/)
+ assert.match(msg,/1200|1\.200/)
+ assert.match(msg,/964 efetivo/)
+ assert.match(msg,/\+32 dano direto/)
+ assert.match(msg,/HP salvo:.*2\.100\/2\.504.*500\/2\.000/)
+ assert.match(msg,/R\$ 928/)
+ assert.match(msg,/\+40 \/ \+15 EXP/)
+ assert.doesNotMatch(msg,/CONDIÇÕES INICIAIS|RESULTADO REAL DOS PETS|0 esquiva|0 HP curados/)
+ assert.equal(JSON.stringify(r),before)
+ assert.ok(msg.length<formatPvpBattleReport(r).length)
+})
+test('V2 compacto limita histórico longo sem reduzir total de dano',()=>{
+ const r=sample()
+ r.log=Array.from({length:50},(_,i)=>({round:i+1,from:'~LP🍀☘️',fromJid:'a',to:'João Pedro',toJid:'b',dmg:100,actualDamage:100,hp:0}))
+ r.roundCount=50
+ const msg=formatCompactPvpBattleReport(r)
+ assert.match(msg,/34 ações intermediárias/)
+ assert.match(msg,/5\.000 dano efetivo/)
+ assert.match(msg,/Rodada 50/)
+ assert.doesNotMatch(msg,/Rodada 25\*/)
+ assert.equal(app.split('formatCompactPvpBattleReport(r)').length-1,2)
+})
