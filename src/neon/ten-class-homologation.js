@@ -785,7 +785,7 @@ function nCurveValue(points,level){
 export function tenClassHomologationEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_TEN_CLASS_QA||'');
  const profile=String(env?.ALPHA_V2_TEN_CLASS_PROFILE||'');
- if(profile&&(!flag||!['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
+ if(profile&&(!flag||!['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
  if(!flag)return false;
  if(flag!=='candidate-d'||env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='isolated-v2'||env.ALPHA_REBOOT_ALLOW_WHATSAPP==='cutover-approved')throw Error('Expansão de classes bloqueada fora da homologação descartável.');
  let url;
@@ -800,19 +800,27 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
  const profile=process.env.ALPHA_V2_TEN_CLASS_PROFILE;
- if(['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o'].includes(profile)&&tenClassHomologationEnabled()){
+ if(['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile)&&tenClassHomologationEnabled()){
   const index=Math.max(0,Math.min(5,Math.floor(stage)));
   const l=(profile!=='targeted-k'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
-  if((['targeted-m','targeted-n','targeted-o'].includes(profile))&&Number(from.awakeningStage)===2&&Number(to.awakeningStage)===2&&Object.hasOwn(STAGE_II_M,key)){
+  if((['targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile))&&Number(from.awakeningStage)===2&&Number(to.awakeningStage)===2&&Object.hasOwn(STAGE_II_M,key)){
    const levels=[Number(from.generalLevel),Number(to.generalLevel)];
    if(levels.every(n=>Number.isSafeInteger(n)&&n>=25)){
     const t=Math.max(0,Math.min(1,(Math.min(...levels)-25)/25));
     return STAGE_II_M[key]*(1-t)+l*t;
    }
   }
-  if((profile==='targeted-n'||profile==='targeted-o')&&Number(from.awakeningStage)===Number(to.awakeningStage)){
+  if((['targeted-n','targeted-o','targeted-p'].includes(profile))&&Number(from.awakeningStage)===Number(to.awakeningStage)){
    const pts=N_CURVES[key+':'+index],levels=[Number(from.generalLevel),Number(to.generalLevel)];
-   if(pts&&levels.every(n=>Number.isSafeInteger(n)&&n>=pts[0][0]))return nCurveValue(pts,Math.min(...levels));
+   if(pts&&levels.every(n=>Number.isSafeInteger(n)&&n>=pts[0][0])){
+    const level=Math.min(...levels),v=nCurveValue(pts,level);
+    // P: minimal additional Warrior counter, fades out by Lv125.
+    if(profile==='targeted-p'&&index===5&&key==='warrior:druid'){
+     const t=Math.max(0,Math.min(1,(level-100)/25));
+     return .015*(1-t)+v*t;
+    }
+    return v;
+   }
   }
   return l;
  }
@@ -822,6 +830,6 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
 // O: shielded Paladin vs Assassin, both Awakening V only. The fifth attack
 // uses the existing Execution (not a critical hit or shield bypass).
 export function tenClassAssassinExecutionFallback({classId,applied,stage,index,opponentClassId,opponentStage,opponentApplied,opponentShield}={}){
- if(process.env.ALPHA_V2_TEN_CLASS_PROFILE!=='targeted-o'||!tenClassHomologationEnabled())return false;
+ if(!['targeted-o','targeted-p'].includes(process.env.ALPHA_V2_TEN_CLASS_PROFILE)||!tenClassHomologationEnabled())return false;
  return classId==='assassin'&&applied===true&&stage===5&&opponentClassId==='paladin'&&opponentApplied===true&&opponentStage===5&&opponentShield===true&&Number.isSafeInteger(index)&&index>0&&index%5===0;
 }

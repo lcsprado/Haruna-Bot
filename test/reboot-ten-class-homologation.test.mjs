@@ -176,3 +176,33 @@ test('O: execução alternativa restrita, sem crítico obrigatório, sem aumenta
   assert.equal(r.status,0,r.stderr||r.stdout);
  }
 })
+
+test('P: ajuste mínimo bilateral V Guerreiro/Druida, herda O e não altera os outros pares',()=>{
+ assert.equal(tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-p'}),true);
+ assert.throws(()=>tenClassHomologationEnabled({ALPHA_V2_TEN_CLASS_PROFILE:'targeted-p'}),/Expansão/);
+ assert.throws(()=>tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-p',DATABASE_URL:'postgresql://test:test@remote.example:5432/alpha_prod_v2'}),/Expansão/);
+ const code=`
+ import assert from 'node:assert/strict';
+ import {tenClassMatchupCorrection as c,tenClassAssassinExecutionFallback as fallback,TEN_CLASS_IDS} from './src/neon/ten-class-homologation.js';
+ const p=process.env.ALPHA_V2_TEN_CLASS_PROFILE==='targeted-p';
+ const f=(id,l,s=5)=>({classId:id,classApplied:true,generalLevel:l,awakeningStage:s});
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+ near(c(f('warrior',100),f('druid',100)),p?.015:0);
+ near(c(f('warrior',110),f('druid',110)),p?.009:0);
+ near(c(f('warrior',124),f('druid',150)),p?.0006:0);
+ near(c(f('warrior',125),f('druid',125)),0);
+ near(c(f('druid',100),f('warrior',100)),.03);
+ near(c(f('warrior',25,2),f('berserker',25,2)),.12);
+ near(c(f('necromancer',25,2),f('mage',25,2)),.06);
+ assert.equal(fallback({classId:'assassin',applied:true,stage:5,index:5,opponentClassId:'paladin',opponentStage:5,opponentApplied:true,opponentShield:true}),true);
+ for(const a of TEN_CLASS_IDS)for(const b of TEN_CLASS_IDS)for(const l of [100,110,125,150,300])for(let s=0;s<=5;s++){
+  const n=c(f(a,l,s),f(b,l,s));
+  assert.ok(Number.isFinite(n)&&n>=0&&n<=.12+1e-12);
+  if(a===b)assert.equal(n,0);
+ }
+ `;
+ for(const profile of ['targeted-o','targeted-p']){
+  const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:profile,ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr||r.stdout);
+ }
+})
