@@ -98,7 +98,7 @@ initLoans, startLoanCollector, createLoanOffer, acceptLoan, rejectLoan, payLoan,
 getLoanCredit, getLoanOverview, collectOverdueLoansForBorrower
 } from './loans.js'
 import { toStickerBuffer } from './sticker.js'
-import {formatPvpBattleReport} from './pvp-report.js'
+import {formatPvpBattleReport,formatCompactPvpBattleReport} from './pvp-report.js'
 import {formatClanDonors,formatClanDonationTotals,formatClanDonationOverview,formatOwnClanDonations} from './clan-donation-ranking.js'
 import {pvpCritChance} from './pvp-crit.js'
 import {BOSS_CRIT_RESISTANCE,raidBossCritResistance,critResistancePercent} from './boss-crit-resistance.js'
@@ -9515,7 +9515,7 @@ return true
 if(r.winner.jid===sender) await creditDailyActivity(sender,'battle',1,null,reply)
 if(String(chat).endsWith('@g.us')) await progressGroupMission(chat,sender,'battle')
 clearQuickFlow(chat,sender)
-await reply(formatPvpBattleReport(r),{mentions:[targetMention]})
+await reply((classesOnlyRebootEnabled()?formatCompactPvpBattleReport(r):formatPvpBattleReport(r)),{mentions:[targetMention]})
 return true
 }
 if(flow.stage==='rob_target'){
@@ -13189,7 +13189,7 @@ return await reply('⚠️ Não consegui identificar essa pessoa. Peça para ela
 await consolidateUserIdentity(target,targetIdentity.aliases)
 const r=await battle(sender,target)
 if(!r.ok) return await reply(`⏳ Você poderá batalhar novamente em ${duration(r.remaining)}.`)
-const text=formatPvpBattleReport(r)
+const text=(classesOnlyRebootEnabled()?formatCompactPvpBattleReport(r):formatPvpBattleReport(r))
 if(r.winner.jid===sender) await creditDailyActivity(sender,'battle',1,null,reply)
 if(isGroup) await progressGroupMission(chat,sender,'battle')
 await reply(text,{mentions:[target]})
