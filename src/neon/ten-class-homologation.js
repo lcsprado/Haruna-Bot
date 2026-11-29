@@ -318,8 +318,222 @@ const PHASE_CORRECTIONS=Object.freeze(Object.fromEntries(Object.entries({
     0
   ]
 }).map(([k,v])=>[k,Object.freeze(v)])));
+// Candidate K: targeted correction only, including a separately measured
+// Paladin/Samurai legacy matchup. Not a production rule.
+const TARGETED_K=Object.freeze(Object.fromEntries(Object.entries({
+  "paladin:monk": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "monk:paladin": [
+    0.08,
+    0,
+    0,
+    0,
+    0.04,
+    0.12
+  ],
+  "paladin:archer": [
+    0.04,
+    0.08,
+    0,
+    0,
+    0,
+    0
+  ],
+  "archer:paladin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.09
+  ],
+  "berserker:druid": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "druid:berserker": [
+    0.08,
+    0.08,
+    0.09,
+    0.09,
+    0.12,
+    0.08
+  ],
+  "necromancer:archer": [
+    0.12,
+    0.12,
+    0.12,
+    0.12,
+    0.12,
+    0.08
+  ],
+  "archer:necromancer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "paladin:mage": [
+    0.06,
+    0.06,
+    0,
+    0,
+    0.04,
+    0
+  ],
+  "mage:paladin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.12
+  ],
+  "paladin:druid": [
+    0.08,
+    0.08,
+    0.04,
+    0.08,
+    0.06,
+    0.04
+  ],
+  "druid:paladin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "druid:warrior": [
+    0,
+    0,
+    0.04,
+    0,
+    0.03,
+    0.04
+  ],
+  "warrior:druid": [
+    0.08,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "necromancer:druid": [
+    0,
+    0,
+    0.04,
+    0,
+    0,
+    0
+  ],
+  "druid:necromancer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.04
+  ],
+  "mage:druid": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "druid:mage": [
+    0.08,
+    0.08,
+    0.04,
+    0.04,
+    0.04,
+    0
+  ],
+  "mage:warrior": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "warrior:mage": [
+    0.12,
+    0.08,
+    0.08,
+    0.09,
+    0.08,
+    0.04
+  ],
+  "archer:druid": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "druid:archer": [
+    0.04,
+    0.06,
+    0.12,
+    0.08,
+    0.03,
+    0.04
+  ],
+  "necromancer:mage": [
+    0.08,
+    0,
+    0,
+    0.12,
+    0.08,
+    0.08
+  ],
+  "mage:necromancer": [
+    0,
+    0.03,
+    0,
+    0,
+    0,
+    0
+  ],
+  "paladin:samurai": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "samurai:paladin": [
+    0.04,
+    0.04,
+    0.08,
+    0.12,
+    0.08,
+    0.08
+  ]
+}).map(([k,v])=>[k,Object.freeze(v)])));
 export function tenClassHomologationEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_TEN_CLASS_QA||'');
+ const profile=String(env?.ALPHA_V2_TEN_CLASS_PROFILE||'');
+ if(profile&&(!flag||profile!=='targeted-k'))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
  if(!flag)return false;
  if(flag!=='candidate-d'||env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='isolated-v2'||env.ALPHA_REBOOT_ALLOW_WHATSAPP==='cutover-approved')throw Error('Expansão de classes bloqueada fora da homologação descartável.');
  let url;
@@ -331,5 +545,8 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
  if(!enabled||!from?.classApplied||!to?.classApplied||from.heroId||to.heroId||from.classId===to.classId)return 0;
  const stage=Math.min(Number(from.awakeningStage)||0,Number(to.awakeningStage)||0);
  const phase=stage<=1?0:stage<=3?1:2;
- return PHASE_CORRECTIONS[from.classId+':'+to.classId]?.[phase]||0;
+ const key=from.classId+':'+to.classId;
+ const base=PHASE_CORRECTIONS[key]?.[phase]||0;
+ if(process.env.ALPHA_V2_TEN_CLASS_PROFILE==='targeted-k'&&tenClassHomologationEnabled())return TARGETED_K[key]?.[Math.max(0,Math.min(5,Math.floor(stage)))]??base;
+ return base;
 }

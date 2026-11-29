@@ -6,6 +6,10 @@ const env={ALPHA_V2_TEN_CLASS_QA:'candidate-d',ALPHA_REBOOT_MODE:'classes_only',
 test('somente banco PostgreSQL local descartável pode habilitar o candidato',()=>{
  assert.equal(tenClassHomologationEnabled({}),false)
  assert.equal(tenClassHomologationEnabled(env),true)
+ assert.equal(tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-k'}),true)
+ assert.throws(()=>tenClassHomologationEnabled({ALPHA_V2_TEN_CLASS_PROFILE:'targeted-k'}),/Expansão/)
+ assert.throws(()=>tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'unknown'}),/Expansão/)
+ assert.throws(()=>tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-k',DATABASE_URL:'postgresql://test:test@remote.example:5432/alpha_prod_v2'}),/Expansão/)
  for(const x of [{DATABASE_URL:'postgresql://test:test@remote.example:5432/alpha_prod_v2'},{DATABASE_URL:'postgresql://test:test@127.0.0.1:5432/postgres'},{ALPHA_REBOOT_MODE:''},{ALPHA_REBOOT_DB_CONFIRMED:'existing-aiven-cutover'},{ALPHA_REBOOT_ALLOW_WHATSAPP:'cutover-approved'},{ALPHA_V2_TEN_CLASS_QA:'true'}])assert.throws(()=>tenClassHomologationEnabled({...env,...x}),/Expansão/)
 })
 test('catálogo, progressão e papéis usam a mesma seleção experimental, sem collab',()=>{
@@ -35,5 +39,26 @@ test('correções experimentais são limitadas, não afetam os quatro confrontos
   if(a===b||TEN_CLASS_IDS.indexOf(a)<4&&TEN_CLASS_IDS.indexOf(b)<4)assert.equal(n,0);
   assert.equal(tenClassMatchupCorrection(from,to,false),0);
   assert.equal(tenClassMatchupCorrection({...from,heroId:'pecado_ban'},to,true),0)
+ }
+})
+
+test('perfil K: correção limitada por estágio, somente QA, D preservado',()=>{
+ const code=`
+ import assert from 'node:assert/strict';
+ import {tenClassMatchupCorrection,TEN_CLASS_IDS} from './src/neon/ten-class-homologation.js';
+ const f=(id,s)=>({classId:id,classApplied:true,awakeningStage:s});
+ const k=process.env.ALPHA_V2_TEN_CLASS_PROFILE==='targeted-k';
+ assert.equal(tenClassMatchupCorrection(f('samurai',5),f('paladin',5)),k?.08:0);
+ assert.equal(tenClassMatchupCorrection(f('monk',0),f('paladin',0)),k?.08:0);
+ for(const a of TEN_CLASS_IDS)for(const b of TEN_CLASS_IDS)for(let s=0;s<=5;s++){
+  const v=tenClassMatchupCorrection(f(a,s),f(b,s));
+  assert.ok(Number.isFinite(v)&&v>=0&&v<=.12);
+  if(a===b||TEN_CLASS_IDS.indexOf(a)<4&&TEN_CLASS_IDS.indexOf(b)<4&&!(k&&a==='samurai'&&b==='paladin'))assert.equal(v,0);
+  assert.equal(tenClassMatchupCorrection({...f(a,s),heroId:'pecado_ban'},f(b,s)),0);
+ }
+ `;
+ for(const profile of ['', 'targeted-k']){
+  const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:profile,ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr||r.stdout);
  }
 })
