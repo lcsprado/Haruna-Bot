@@ -2184,7 +2184,12 @@ function inventoryEquipmentCopies(i){
     .map(t=>({level:Number(t.level),quantity:Number(t.quantity),stars:Number(t.stars||1),kind:t.stars!=null?'star':'normal',stats:t.stats||null}))
     .filter(t=>t.quantity>0);
   const strength=t=>t.stats&&Number.isFinite(Number(t.stats.mult))?Number(t.stats.mult)*Number(t.stats.starMult||1):(scale[t.level-1]||1)*(1+.04*(t.stars-1));
-  tiers.sort((a,b)=>strength(b)-strength(a)||Number(a.kind==='star')-Number(b.kind==='star'));
+  tiers.sort((a,b)=>{
+    if(i.category==='shield'&&a.stats&&b.stats){
+      return Number(b.stats.critResist||0)-Number(a.stats.critResist||0)||Number(b.stats.critGuard||0)-Number(a.stats.critGuard||0)||Number(b.stars>=3&&b.kind==='star')-Number(a.stars>=3&&a.kind==='star')||Number(a.kind==='star')-Number(b.kind==='star');
+    }
+    return strength(b)-strength(a)||Number(a.kind==='star')-Number(b.kind==='star');
+  });
   const best=tiers[0];
   const card=(t,quantity)=>({...i,quantity,equipment_level:t.level,equipment_stars:t.stars,forged_level:t.kind==='star'?t.level:0,sourceKind:t.kind,
     equipment_stats:t.stats||(Number(i.equipment_stats?.level||i.equipment_level)===t.level&&Number(i.equipment_stats?.stars||1)===t.stars?i.equipment_stats:null)});
