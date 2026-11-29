@@ -15,6 +15,7 @@ const TEAM_TACTICS_VERSION=2; // novas guerras apenas; partidas antigas preserva
 const DAILY_CREATED_BY='system:siege-daily-20h'; // Identificador histórico preservado para idempotência e premiações antigas.
 const DAILY_OPEN_GRACE_MS=15*60*1000; // Janela de recuperação da abertura automática.
 const EXTRA_SIEGE_DATE='2026-11-08'; // Exceção única: domingo, 19h, após cancelamento técnico em 07/11.
+const RECOVERY_SIEGE_DATE='2026-11-28'; // segunda janela excepcional, sem duplicar a guerra semanal
 const CANCELLED_SIEGE_DATE='2026-11-07'; // Não reabrir a partida cancelada.
 const ACTIONS=new Set(['attack','defend','repair','spy']);
 const siegeGroup=()=>String(process.env.ALPHA_CLAN_SIEGE_GROUP_JID||'').trim();
@@ -22,6 +23,7 @@ const ON=()=>process.env.ALPHA_CLAN_SIEGE_ENABLED==='1'&&/^[0-9-]+@g\.us$/.test(
 const V6_ON=()=>process.env.ALPHA_SIEGE_V6_ROSTER_ENABLED==='1'; // desativado ate a PWA V6 ser homologada
 const now=()=>Date.now();
 let schemaPromise=null;
+let lastRosterWarningMinute=-1;
 
 export const isClanSiegeEnabled=()=>ON();
 // Data na mesma zona do bot, sem depender da TZ do container (Render pode estar em UTC).
@@ -35,8 +37,10 @@ export function siegeDailySchedule(nowMs=now()){
   const startsAt=Date.parse(day+'T'+(special?'19:00:00':'21:30:00')+'-03:00');
   // Exceção de 08/11 às 19h; nenhum novo Cerco em 07/11 após cancelamento.
   const eligibleDate=special||(isSaturday&&day!==CANCELLED_SIEGE_DATE);
-  return {day,isSaturday,startsAt,endsAt:startsAt+24*60*60*1000,
-    opening:eligibleDate&&nowMs>=startsAt&&nowMs<startsAt+DAILY_OPEN_GRACE_MS};
+  const recoveryAt=day===RECOVERY_SIEGE_DATE?Date.parse(day+'T22:00:00-03:00'):0;
+  const recovery=!!recoveryAt&&nowMs>=recoveryAt&&nowMs<recoveryAt+DAILY_OPEN_GRACE_MS;
+  return {day,isSaturday,startsAt,endsAt:startsAt+24*60*60*1000,recovery,
+    opening:eligibleDate&&((nowMs>=startsAt&&nowMs<startsAt+DAILY_OPEN_GRACE_MS)||recovery)};
 }
 export async function ensureClanSiegeSchema(){
   if(!schemaPromise)schemaPromise=(async()=>{
@@ -208,7 +212,14 @@ export async function startDailyClanSiege(nowMs=now()){
     if(teams.length!==2||teams.some(t=>t.members<SIEGE_V6_MIN_PLAYERS||
       t.members>(expanded?SIEGE_V6_MAX_PLAYERS:2)||t.jids.length!==t.members||
       (expanded?t.linked!==t.members:t.jids.some(jid=>!approved.has(String(jid))))))
-      return {started:false,reason:'roster_not_ready'};
+      {
+        const minute=Math.floor(nowMs/60000);
+        if(lastRosterWarningMinute!==minute){
+          lastRosterWarningMinute=minute;
+          console.warn('[Cerco] Elenco indisponivel:',JSON.stringify(analyzeSiegeEligibility(teams,approved,{expanded})));
+        }
+        return {started:false,reason:'roster_not_ready'};
+      }
     const created=now();
     // Snapshot imutável: obras concluídas até o início valem nesta guerra;
     // upgrades comprados durante o Cerco só afetam guerras posteriores.
@@ -227,7 +238,7 @@ export async function startDailyClanSiege(nowMs=now()){
         [match.id,jid,team.id]);
     await notice(conn,chat,[
       '🏰 *CERCO AO CASTELO — GUERRA SEMANAL INICIADA!*',
-      '⏰ Início programado: *'+(schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':'sábado às 21h30')+'*, horário de Brasília.',
+      '⏰ Início programado: *'+(schedule.recovery?'sábado 28/11 às 22h':schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':'sábado às 21h30')+'*, horário de Brasília.',
       '🔵 '+teams[0].name+' × 🔴 '+teams[1].name,
       '🏰 Fortalezas: Azul '+blueFortress.maxHp+' HP / +'+Math.round(blueFortress.attackPct*100)+'% ATK / -'+(blueFortress.defensePct*100).toFixed(1)+'% dano; Vermelho '+redFortress.maxHp+' HP / +'+Math.round(redFortress.attackPct*100)+'% ATK / -'+(redFortress.defensePct*100).toFixed(1)+'% dano.',
       expanded
