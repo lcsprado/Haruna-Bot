@@ -36,7 +36,7 @@ import {rebootLevelReward} from './reboot-progression-rewards.js'
 import {dungeonCashV2} from './reboot-pve-policy.js'
 import {activeCombatPetTeam} from './reboot-pet-team.js'
 import {raidLoteRelativeXp} from './raid-lote-policy.js'
-import {reserveV2DailyXp,v2DailyXpStatus,assertV2PvpAccess} from './reboot-combat-progression.js'
+import {reserveV2DailyXp,v2DailyXpStatus,assertV2PvpAccess,playerLevelXpRequired,playerSleepBaseXp} from './reboot-combat-progression.js'
 import {applyV2PetXpEvent,applyV2OwnerEvent} from './reboot-pet-xp-event.js'
 import {effectivePetAltar,assertV2PetAltarAccess,petSummonStartLevel,petDuplicateCash,petAdventureCash,effectiveExpeditionPlans,petExpeditionLimit} from './reboot-pet-economy.js'
 import {equipmentUpgradeBase,equipmentUpgradeRefund} from './reboot-gear-economy.js'
@@ -1028,7 +1028,7 @@ WHERE u.jid=$1
 `, [jid])
 if(!reboot||!rows[0])return rows[0] ?? null
 const {daily_xp_state,...profile}=rows[0]
-return {...profile,daily_xp:v2DailyXpStatus(daily_xp_state)}
+return {...profile,exp_required:expNeeded(Number(profile.level)),daily_xp:v2DailyXpStatus(daily_xp_state)}
 }
 export async function setPlayerClass(jid,classId){
 await ensureUser(jid)
@@ -2353,7 +2353,7 @@ const high=Math.max(1,Number(raw.highMultiplier||1.5))
 return Number(level||1)<=maxLow?low:high
 }
 function expNeeded(level) {
-return Math.max(100, Number(level) * 100)
+return playerLevelXpRequired(level)
 }
 async function applyExp(client, jid, gain, options={}) {
 const numericGain=Number(gain)
@@ -4260,6 +4260,7 @@ const nextReward=levelRewardFor(nextMilestone)
 return {
 level,
 exp:Number(user?.exp||0),
+exp_required:expNeeded(level),
 claimed,
 nextMilestone,
 nextReward,
@@ -5259,7 +5260,7 @@ return {key,...effectiveSleepQuota(row?.value,now)}
 }
 function sleepBaseExp(level,plan){
 const lv=Math.min(MAX_LEVEL,Math.max(1,Number(level)||1))
-return lv>=MAX_LEVEL?0:Math.floor(expNeeded(lv)*plan.pct/100)
+return lv>=MAX_LEVEL?0:playerSleepBaseXp(lv,plan.pct)
 }
 export async function getSleepOptions(jid){
 await ensureUser(jid)

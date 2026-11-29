@@ -8,7 +8,7 @@ import {extractBusinessCatalog} from './reboot-economy-baseline.mjs';
 import {PROFILES} from './reboot-economy-sim.mjs';
 import {C4C_WINDOWS} from './reboot-economy-integrated.mjs';
 import {candidateBusinessCatalog,businessIntervalGrossV2,V2_BUSINESS_ECONOMY,businessSettlementV2} from '../src/neon/reboot-economy-policy.js';
-import {v2XpCredit} from '../src/neon/reboot-combat-progression.js';
+import {v2XpCredit,playerLevelXpRequired} from '../src/neon/reboot-combat-progression.js';
 import {classLevelAdvance} from '../src/neon/class-combat-balance.js';
 const DAY=86400;
 export function collectionStress(business,level){
@@ -27,16 +27,16 @@ export function collectionStress(business,level){
   grossBounded:runs.every(r=>r.gross<=runs[0].gross),netBounded:runs.every(r=>r.net<=runs[0].net)};
 }
 export function progressionStress(profile,rawDailyXp,dbSource){
- const formula=String(dbSource).match(/function expNeeded\(level\)\s*\{\s*return Math\.max\(100, Number\(level\) \* (\d+)\)\s*\}/);
+ const formula=/function expNeeded\(level\)\s*\{\s*return playerLevelXpRequired\(level\)\s*\}/.test(dbSource);
  const cap=String(dbSource).match(/const MAX_LEVEL=(\d+)/);
  if(!formula||!cap)throw Error('Curva de nível mudou: revisar modelo.');
- const multiplier=Number(formula[1]),maxLevel=Number(cap[1]);
+ const maxLevel=Number(cap[1]);
  let level=1,xp=0,cls={level:1,xp:0},credited=0;
  const milestones={},rows=[];
  for(let day=1;day<=120;day++){
   if((day-1)%7<profile.daysPerWeek){
    const gain=v2XpCredit(0,rawDailyXp,0,{now:new Date('2026-11-21T12:00:00Z')}).awarded;credited+=gain;xp+=gain;
-   while(level<maxLevel&&xp>=Math.max(100,level*multiplier)){xp-=Math.max(100,level*multiplier);level++}
+   while(level<maxLevel&&xp>=playerLevelXpRequired(level,{enabled:true})){xp-=playerLevelXpRequired(level,{enabled:true});level++}
    if(level>=maxLevel)xp=0;
    cls=classLevelAdvance(cls.level,cls.xp,gain);
    for(const m of [25,50,75,90,100])if(level>=m&&milestones[m]===undefined)milestones[m]=day;

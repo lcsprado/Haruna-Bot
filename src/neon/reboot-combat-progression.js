@@ -101,3 +101,18 @@ export function assertV2PvpAccess(attackerLevel,defenderLevel,{enabled=classesOn
    throw Error('🛡️ PROTEÇÃO DE INICIANTE: ambos os jogadores precisam estar no Lv.21 ou superior para participar do PvP.')
  return true
 }
+
+
+// V2.1 endgame: smooth threshold, not a reduction to credited XP.
+// Lv200 remains unchanged. Each following level adds 1 percentage point to
+// the multiplier, capped at 4x from Lv500. Existing levels/EXP are untouched.
+export function playerLevelXpRequired(level,{enabled=classesOnlyRebootEnabled()}={}){
+ const n=Number(level)
+ if(!Number.isSafeInteger(n)||n<1||n>999)throw new RangeError('Nível de personagem inválido')
+ const multiplierPercent=enabled?100+Math.min(300,Math.max(0,n-200)):100
+ return n*multiplierPercent
+}
+// Sleeping must not scale up with the new threshold; preserve old nominal XP.
+export function playerSleepBaseXp(level,pct){
+ return Math.floor(playerLevelXpRequired(level,{enabled:false})*pct/100)
+}
