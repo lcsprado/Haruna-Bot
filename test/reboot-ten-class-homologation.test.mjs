@@ -118,3 +118,34 @@ test('M: somente quatro pares em Despertar II bilateral, nível real, limite e f
  assert.equal(r.status,0,r.stderr||r.stdout);
  }
 })
+
+test('N: curvas bilaterais limitadas e preservação de M',()=>{
+ assert.equal(tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-n'}),true);
+ assert.throws(()=>tenClassHomologationEnabled({ALPHA_V2_TEN_CLASS_PROFILE:'targeted-n'}),/Expansão/);
+ assert.throws(()=>tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-n',DATABASE_URL:'postgresql://test:test@remote.example:5432/alpha_prod_v2'}),/Expansão/);
+ const code=`
+ import assert from 'node:assert/strict';
+ import {tenClassMatchupCorrection as c,TEN_CLASS_IDS} from './src/neon/ten-class-homologation.js';
+ const f=(id,level,stage=2)=>({classId:id,classApplied:true,awakeningStage:stage,generalLevel:level});
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+ near(c(f('necromancer',25),f('mage',25)),.06);
+ near(c(f('necromancer',27),f('mage',30)),.084);
+ near(c(f('mage',35),f('necromancer',35)),.03);
+ near(c(f('mage',50),f('necromancer',50)),0);
+ near(c(f('necromancer',25),f('mage',25,3)),.12);
+ near(c(f('necromancer',undefined),f('mage',25)),.12);
+ near(c(f('druid',100,5),f('warrior',100,5)),.03);
+ near(c(f('druid',150,5),f('warrior',200,5)),.06);
+ near(c(f('druid',300,5),f('warrior',300,5)),.04);
+ near(c(f('warrior',25),f('berserker',25)),.12);
+ near(c(f('assassin',150,5),f('paladin',150,5)),.12);
+ for(const a of TEN_CLASS_IDS)for(const b of TEN_CLASS_IDS)for(const l of [25,27,35,50,100,150,250,500])for(let s=0;s<=5;s++){
+  const n=c(f(a,l,s),f(b,l,s));
+  assert.ok(Number.isFinite(n)&&n>=0&&n<=.12+1e-12);
+  if(a===b)assert.equal(n,0);
+  assert.equal(c(f(a,l,s),f(b,l,s),false),0);
+ }
+ `;
+ const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-n',ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+ assert.equal(r.status,0,r.stderr||r.stdout);
+})

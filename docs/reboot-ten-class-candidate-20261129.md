@@ -61,3 +61,6 @@ L: PostgreSQL integral aprovado; gate original de 648.000 duelos com 52/54 cená
 
 ## Perfil M — progressão no Despertar II
 57.000 duelos focados (21.000 calibração, 36.000 validação). Com níveis 25/30/40/50, três cenários e 300 duelos por par/cenário, L→M: Berserker/Guerreiro 6→0 extremos, Mago/Monge 2→0, Monge/Guerreiro 4→0, Samurai/Assassino 2→0. Necromante/Mago 1→1 e pior extremo em Lv40; não aplicar nesse par. M exclusivo QA, restrito ao Despertar II bilateral e ao nível geral real já bloqueado na transação; interpolação 25→50 sem alterar stats persistidos. D/K/L preservados. Gates integrais originais e de precisão continuam obrigatórios; sem deploy.
+
+## CI M e candidato N
+M: PostgreSQL aprovado; gate original 52/54 (Druida/Guerreiro e Paladino/Assassino), precisão 34/36 (Necromante/Mago II Lv25 e Lv40 sem gear), 1.296.000 duelos, gear mínimo 87,64%, médias dentro da faixa. Nova calibração de 111.680 duelos direcionados, comparação independente por níveis e intermediários: Necromante/Mago 2→0 extremos (34,17–70,42% vitórias), Druida/Guerreiro 1→0 (34,17–72,92%); Paladino/Assassino 1→1, não alterado. N preserva M, opt-in QA, curvas limitadas a 12%, estágios bilaterais e nível válido, gates completos mantidos. Sem publicação.

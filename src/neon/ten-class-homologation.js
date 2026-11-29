@@ -766,10 +766,26 @@ const STAGE_II_M=Object.freeze({
  'monk:warrior':0,'warrior:monk':0,
  'samurai:assassin':0,'assassin:samurai':0
 });
+// N: only two independently improved matchups. Interpolate measured levels.
+// No persisted stat or PvE changes; fail back to M without valid levels.
+const N_CURVES=Object.freeze({
+ 'necromancer:mage:2':[[25,.06],[30,.12],[40,.12],[50,.12],[65,.12],[75,.12],[100,.12]],
+ 'mage:necromancer:2':[[25,.12],[30,.06],[40,0],[50,0],[65,0],[75,0],[100,0]],
+ 'druid:warrior:5':[[100,.03],[125,.03],[150,.06],[200,.06],[250,.04]],
+ 'warrior:druid:5':[[100,0],[125,0],[150,0],[200,0],[250,0]]
+});
+function nCurveValue(points,level){
+ if(level<=points[0][0])return points[0][1];
+ for(let i=1;i<points.length;i++){
+  const [a,b]=points[i-1],[c,d]=points[i];
+  if(level<=c)return b+(d-b)*(level-a)/(c-a);
+ }
+ return points.at(-1)[1];
+}
 export function tenClassHomologationEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_TEN_CLASS_QA||'');
  const profile=String(env?.ALPHA_V2_TEN_CLASS_PROFILE||'');
- if(profile&&(!flag||!['targeted-k','targeted-l','targeted-m'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
+ if(profile&&(!flag||!['targeted-k','targeted-l','targeted-m','targeted-n'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
  if(!flag)return false;
  if(flag!=='candidate-d'||env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='isolated-v2'||env.ALPHA_REBOOT_ALLOW_WHATSAPP==='cutover-approved')throw Error('Expansão de classes bloqueada fora da homologação descartável.');
  let url;
@@ -784,15 +800,19 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
  const profile=process.env.ALPHA_V2_TEN_CLASS_PROFILE;
- if(['targeted-k','targeted-l','targeted-m'].includes(profile)&&tenClassHomologationEnabled()){
+ if(['targeted-k','targeted-l','targeted-m','targeted-n'].includes(profile)&&tenClassHomologationEnabled()){
   const index=Math.max(0,Math.min(5,Math.floor(stage)));
   const l=(profile!=='targeted-k'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
-  if(profile==='targeted-m'&&Number(from.awakeningStage)===2&&Number(to.awakeningStage)===2&&Object.hasOwn(STAGE_II_M,key)){
+  if((profile==='targeted-m'||profile==='targeted-n')&&Number(from.awakeningStage)===2&&Number(to.awakeningStage)===2&&Object.hasOwn(STAGE_II_M,key)){
    const levels=[Number(from.generalLevel),Number(to.generalLevel)];
    if(levels.every(n=>Number.isSafeInteger(n)&&n>=25)){
     const t=Math.max(0,Math.min(1,(Math.min(...levels)-25)/25));
     return STAGE_II_M[key]*(1-t)+l*t;
    }
+  }
+  if(profile==='targeted-n'&&Number(from.awakeningStage)===Number(to.awakeningStage)){
+   const pts=N_CURVES[key+':'+index],levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(pts&&levels.every(n=>Number.isSafeInteger(n)&&n>=pts[0][0]))return nCurveValue(pts,Math.min(...levels));
   }
   return l;
  }
