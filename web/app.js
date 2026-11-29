@@ -1443,7 +1443,7 @@ function renderHome(){
     statCard('NÍVEL',num(raw.level),'EXP '+num(raw.exp))+
     statCard('ATK',num(p.effective_atk||p.atk),'Base '+num(p.base_atk||p.atk))+
     statCard('DEF',num(p.effective_def||p.def),'Base '+num(p.base_def||p.def))+
-    statCard('CRÍTICO',Math.round(Number(p.effective_crit||0)*100)+'%','VEL '+num(p.effective_spd||p.spd))+
+    statCard(p.pvp_crit!=null?'CRÍTICO PvP':'CRÍTICO',new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(p.pvp_crit??p.effective_crit??0)*100)+'%','Sem bônus de pet • VEL '+num(p.effective_spd||p.spd))+
   '</div>'+
   '<div class="section grid two">'+
     '<div class="card"><div class="section-title"><h3>Missões diárias</h3><small>'+ (Array.isArray(missions)?missions.length:(missions.missions||[]).length)+' missões</small></div>'+renderMissionList(missions)+'</div>'+
@@ -2114,6 +2114,14 @@ function equipmentSlotText(key){
   const slot=equipmentSlotData(key);
   return slot?esc(itemDisplayName(slot.item))+(slot.level!=null?' Lv.'+num(slot.level):'')+(slot.stars!=null?' • '+num(slot.stars)+' ⭐':''):'Vazio';
 }
+function duelGearProtection(p){
+  const percent=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v||0)*100);
+  const values=[];
+  if(p.pvp_crit!=null)values.push('🎯 '+percent(p.pvp_crit)+'% CRIT (sem pet)');
+  if(p.shield_id)values.push('🛡️ −'+percent(p.shield_crit_resist)+' p.p. CRIT inimigo','−'+percent(p.shield_crit_guard)+'% bônus crítico');
+  if(Number(p.enchant_damage)>0)values.push('💥 +'+percent(p.enchant_damage)+'% dano por encanto');
+  return values.length?'<div class="duel-stats">'+values.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>':'';
+}
 function equipmentBonusMarkup(){
   const p=ui.data?.combatProfile||{};
   const specs=[['equipment_hp','❤️ HP'],['equipment_atk','⚔️ ATK'],['equipment_def','🛡️ DEF'],['equipment_spd','💨 SPD'],['equipment_crit','⚡ CRIT']];
@@ -2617,14 +2625,14 @@ function renderDuelArena(members){
         '<div class="duel-character-art">'+duelFighterPortrait(mine)+'</div>'+
         '<strong>'+esc(me.push_name||'Você')+'</strong><small>'+esc(mine.name)+' • Lv.'+num(me.level||1)+'</small>'+
         '<div class="duel-hp"><span>❤️ '+num(myHp)+'/'+num(myMax)+'</span><div class="progress"><span style="width:'+pct(myHp/myMax*100)+'%"></span></div></div>'+
-        '<div class="duel-stats"><span>⚔️ '+num(myCombat.effective_atk||myCombat.atk)+'</span><span>🛡️ '+num(myCombat.effective_def||myCombat.def)+'</span><span>💨 '+num(myCombat.effective_spd||myCombat.spd)+'</span></div>'+
+        '<div class="duel-stats"><span>⚔️ '+num(myCombat.effective_atk??myCombat.atk)+'</span><span>🛡️ '+num(myCombat.effective_def??myCombat.def)+'</span><span>💨 '+num(myCombat.effective_spd??myCombat.spd)+'</span></div>'+duelGearProtection(myCombat)+
       '</div>'+
       '<div class="duel-versus">VS</div>'+
       '<div class="duel-fighter enemy">'+
         '<div class="duel-character-art">'+duelFighterPortrait(enemy)+'</div>'+
         '<strong>'+esc(target.push_name||'Jogador')+'</strong><small>'+esc(enemy.name)+' • Lv.'+num(target.level||1)+'</small>'+
         '<div class="duel-hp"><span>❤️ '+num(enemyHp)+'/'+num(enemyMax)+'</span><div class="progress"><span style="width:'+pct(enemyHp/enemyMax*100)+'%"></span></div></div>'+
-        '<div class="duel-stats"><span>⚔️ '+num(target.effective_atk??target.atk??0)+'</span><span>🛡️ '+num(target.effective_def??target.def??0)+'</span><span>💨 '+num(target.effective_spd??target.spd??0)+'</span></div>'+
+        '<div class="duel-stats"><span>⚔️ '+num(target.effective_atk??target.atk??0)+'</span><span>🛡️ '+num(target.effective_def??target.def??0)+'</span><span>💨 '+num(target.effective_spd??target.spd??0)+'</span></div>'+duelGearProtection(target)+
       '</div>'+
     '</div>'+
     duelSummary+
@@ -3154,7 +3162,7 @@ function renderProgression(){
         '<div class="list-row"><span>⚔️ ATK</span><strong>'+num(p.effective_atk||p.atk)+'</strong></div>'+
         '<div class="list-row"><span>🛡️ DEF</span><strong>'+num(p.effective_def||p.def)+'</strong></div>'+
         '<div class="list-row"><span>💨 SPD</span><strong>'+num(p.effective_spd||p.spd)+'</strong></div>'+
-        '<div class="list-row"><span>⚡ CRIT</span><strong>'+Math.round(Number(p.effective_crit||0)*100)+'%</strong></div>'+
+        '<div class="list-row"><span>⚡ CRIT PvP (sem pet)</span><strong>'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(p.pvp_crit??p.effective_crit??0)*100)+'%</strong></div>'+
         '<div class="list-row"><span>🏆 Vitórias</span><strong>'+num(p.win||p.wins||0)+'</strong></div>'+
         '<div class="list-row"><span>💀 Derrotas</span><strong>'+num(p.loss||p.losses||0)+'</strong></div>'+
       '</div></div>'+
