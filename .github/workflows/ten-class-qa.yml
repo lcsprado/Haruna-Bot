@@ -8,7 +8,7 @@ permissions:
 jobs:
   pure:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,6 +29,15 @@ jobs:
           ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
           DATABASE_URL: postgresql://alpha_ci:qa_only@127.0.0.1:5432/alpha_reboot_ci
         run: node scripts/reboot-ten-class-runtime-audit.mjs
+      - name: Gate adicional de precisão e Despertar II (não substitui o original)
+        if: ${{ !cancelled() }}
+        env:
+          ALPHA_V2_TEN_CLASS_QA: candidate-d
+          ALPHA_V2_TEN_CLASS_PROFILE: targeted-l
+          ALPHA_REBOOT_MODE: classes_only
+          ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+          DATABASE_URL: postgresql://alpha_ci:qa_only@127.0.0.1:5432/alpha_reboot_ci
+        run: node scripts/reboot-ten-class-precision-audit.mjs
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
