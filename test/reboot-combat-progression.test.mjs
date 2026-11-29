@@ -112,3 +112,36 @@ test('perfil WA/Web sem quota e pergaminhos usam a mesma regra da madrugada',()=
  assert.match(scroll,/Number\(user.level\)>=MAX_LEVEL/)
  assert.ok(scroll.indexOf('await applyExp(client,jid,effect.xp')<scroll.indexOf('UPDATE inventories SET quantity=quantity-1'))
 })
+
+
+import {playerLevelXpRequired,playerSleepBaseXp} from '../src/neon/reboot-combat-progression.js';
+test('endgame: curva contínua acima do 200 e limite de multiplicador 4x',()=>{
+ for(let level=1;level<=999;level++){
+   const required=playerLevelXpRequired(level,{enabled:true})
+   assert.equal(playerLevelXpRequired(level,{enabled:false}),level*100)
+   if(level<=200)assert.equal(required,level*100)
+   if(level>1)assert.ok(required>playerLevelXpRequired(level-1,{enabled:true}))
+   assert.ok(required<=level*400)
+ }
+ for(const [level,xp] of [[200,20000],[201,20301],[225,28125],[250,37500],[300,60000],[400,120000],[500,200000],[999,399600]])
+   assert.equal(playerLevelXpRequired(level,{enabled:true}),xp)
+ for(const invalid of [0,1000,1.5,NaN])assert.throws(()=>playerLevelXpRequired(invalid,{enabled:true}),RangeError)
+});
+test('endgame: sono mantém XP nominal e não cresce junto com a nova curva',()=>{
+ assert.equal(playerSleepBaseXp(250,12),3000)
+ assert.equal(playerSleepBaseXp(500,12),6000)
+ assert.equal(playerSleepBaseXp(100,12),1200)
+});
+test('endgame: motor, perfil e interfaces usam o requisito compartilhado',()=>{
+ const db=readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8')
+ const index=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
+ const web=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ assert.match(db,/function expNeeded\(level\)\s*\{\s*return playerLevelXpRequired\(level\)/)
+ assert.match(db,/exp_required:expNeeded\(Number\(profile.level\)\)/)
+ assert.match(db,/exp_required:expNeeded\(level\)/)
+ assert.match(db,/return lv>=MAX_LEVEL\?0:playerSleepBaseXp\(lv,plan.pct\)/)
+ assert.match(index,/r\.exp_required\?\?r\.level\*100/)
+ assert.match(index,/p\.exp_required\?\?p\.level\*100/)
+ assert.match(web,/raw\.exp_required\?\?\(level\*100\)/)
+ assert.equal((web.match(/raw\.exp_required/g)||[]).length,3)
+});
