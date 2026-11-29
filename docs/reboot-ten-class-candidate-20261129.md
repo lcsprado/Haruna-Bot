@@ -31,3 +31,6 @@ A seleção experimental exige ALPHA_V2_TEN_CLASS_QA=candidate-d, classes_only, 
 
 ## CI a439d4c
 22 testes puros passaram; 648.000 duelos, 40/54 cenários reprovados, equipamento +25% vence >=87,4%. Não reduzir os critérios. PostgreSQL confirmou troca das dez classes, consumo do pergaminho e HP zero preservado. API listou as dez classes; navegador falhou por asserção antiga de contagem 4 na troca de conta, corrigida; inicialização do schema diário antecipada para eliminar ruído de tabela inexistente. Reexecutar CI. Ainda não homologada a economia nem o balanceamento.
+
+## Experimento de iniciativa (reprovado)
+54.000 duelos por variante, mesmos nove checkpoints e semente: D (ordem atual) 13 pares-cenário extremos, 88,32% vitórias gear superior; E (alternar iniciativa por rodada) 124 extremos, 81,56%; F (iniciativa ponderada por velocidade a cada rodada) 92 extremos, 81,52%. E/F descartados; não modificar o motor de turnos. Corrigida duplicação lexical de initProgression no teste integrado. Ainda não aprovado.
