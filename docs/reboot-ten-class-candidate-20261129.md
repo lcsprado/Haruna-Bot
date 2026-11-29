@@ -46,3 +46,6 @@ PostgreSQL completo aprovado (reclassificação, Web/Chromium, PWA, Cerco, event
 
 ## CI 6cc1f87
 Regressões de reclassificação, Raid70, Web/PWA, Cerco e eventos passaram novamente. O novo cenário Raidlote parou na duração inválida de 1h, rejeitada corretamente pelo motor. Fixture alterada para duração suportada de 4h, sem mudar a regra de produção. Aguardam-se os resultados das vinte tentativas reais.
+
+## CI f246f5b
+PostgreSQL integral aprovado novamente. As 20 tentativas reais Raidlote B1 venceram, com desbloqueio por 3 vitórias reais, cobrança e liquidação idempotentes. Raid25: chave+taxa 6.600, prêmio 8.520, líquido 1.920, XP714, 2–3 materiais, 18–24 rodadas; Raid40: chave+taxa 15.400, prêmio 19.300, líquido 3.900, XP2.280, 4 materiais, 57–70 rodadas; zero poções no gear máximo sem pet. Não extrapolar para hora de pacote real. Experimento de compressão de atributos de classe (sete variantes, 504.000 duelos) não aprovado: melhor 95 vs 105 extremos do D, todos 24 checkpoints reprovados. Preservar D e não alterar PvE. Adicionada matriz observacional de 1.080 duelos completos no PostgreSQL (equipamento real equivalente, vantagem de armadura, escudo+sinergia vital de três pets), persistência de HP e nenhuma poção; não substitui gate. Sem deploy.

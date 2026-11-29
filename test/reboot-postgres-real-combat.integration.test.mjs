@@ -822,6 +822,81 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
       console.log('ALPHA_V2_TEN_CLASS_RAID_ECONOMY',JSON.stringify(reports))
       assert.equal(loteReports.length,20)
       console.log('ALPHA_V2_TEN_CLASS_RAIDLOTE_ECONOMY',JSON.stringify(loteReports))
+      // Observational PvP audit using real battle(), locked SQL stats, gear,
+      // actual shield and full vital team. NOT a substitute for the large gate.
+      const matrixIds=SELECTABLE_PLAYER_CLASS_IDS.map((_,index)=>'5511000088'+String(index).padStart(3,'0')+'@s.whatsapp.net')
+      const specs=['cervo_aurora_viva','guardiao_nucleo_vital','quimera_rubra']
+      const auditMatrix=[]
+      const arm='manto_abismo_eterno',weapon='foice_abismo',shield='escudo_runico'
+      const gearMax=equipmentStatsAtLevel(weapon,10,5).hp+equipmentStatsAtLevel(arm,10,5).hp
+      const potionSnapshot=async()=> (await db.query("SELECT jid,item_id,quantity FROM inventories WHERE jid=ANY($1::text[]) AND (item_id LIKE 'pocao%' OR item_id='elixir_supremo') ORDER BY jid,item_id",[matrixIds])).rows
+      const beforePotions=await potionSnapshot()
+      const resetFighter=async(index,withPets,weak=false)=>{
+        const jid=matrixIds[index],id=SELECTABLE_PLAYER_CLASS_IDS[index],cl=PLAYER_CLASSES[id],baseHp=100+99*8+cl.hp+215
+        const actualGearHp=weak?equipmentStatsAtLevel(weapon,10,5).hp:gearMax
+        await db.query('UPDATE users SET level=100,exp=0 WHERE jid=$1',[jid])
+        await db.query('UPDATE stats SET hp=$2,max_hp=$3,atk=$4,def=$5,spd=$6,weapon_id=$7,armor_id=$8,shield_id=$9 WHERE jid=$1',[jid,baseHp+actualGearHp,baseHp,10+99*2+cl.atk+43,5+99+cl.def+43,10+99+cl.spd,weapon,weak?null:arm,withPets?shield:null])
+        await db.query('DELETE FROM cooldowns WHERE key=$1',['battle:'+jid])
+        if(withPets){
+          await db.query('UPDATE pet_collection SET hp=max_hp,energy=$2 WHERE jid=$1',[jid,petMaxEnergy(100,specs[0])])
+          await db.query('UPDATE pets SET hp=max_hp,energy=$2 WHERE jid=$1',[jid,petMaxEnergy(100,specs[0])])
+        }
+        return jid
+      }
+      for(const scenario of ['equalGear','gearAdvantage','vitalShield']){
+        const withPets=scenario==='vitalShield'
+        if(withPets){
+          for(const jid of matrixIds){
+            await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[jid,shield])
+            await db.query('INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10',[jid,shield])
+            for(const [slot,sp] of specs.entries()){
+              const xp=9900,hp=petMaxHp(100,xp,sp),energy=petMaxEnergy(100,sp)
+              const {rows}=await db.query('INSERT INTO pet_collection(jid,species,name,level,xp,hp,max_hp,energy,active) VALUES($1,$2,$2,100,$3,$4,$4,$5,$6) RETURNING id',[jid,sp,xp,hp,energy,slot===0])
+              await db.query('INSERT INTO pet_team(jid,slot,pet_id) VALUES($1,$2,$3)',[jid,slot+1,rows[0].id])
+              if(slot===0)await db.query('INSERT INTO pets(jid,species,name,level,xp,hp,max_hp,energy) VALUES($1,$2,$2,100,$3,$4,$4,$5)',[jid,sp,xp,hp,energy])
+            }
+          }
+        }
+        const rows=[],counts=Object.fromEntries(SELECTABLE_PLAYER_CLASS_IDS.map(id=>[id,0]))
+        let gearWins=0,maxRounds=0
+        for(let i=0;i<matrixIds.length;i++)for(let j=i+1;j<matrixIds.length;j++){
+          let aWins=0
+          for(let k=0;k<4;k++)for(const flip of [false,true]){
+            const attackerIndex=flip?j:i,defenderIndex=flip?i:j
+            // Alternate stronger side independently of the attacker/defender order.
+            const strong=scenario==='gearAdvantage'?(k%2===0?i:j):null
+            const a=await resetFighter(attackerIndex,withPets,strong!==null&&strong!==attackerIndex)
+            const b=await resetFighter(defenderIndex,withPets,strong!==null&&strong!==defenderIndex)
+            let s=(87129317+i*100000+j*1000+k*17+(flip?1:0))>>>0
+            Math.random=()=>{s=(s+0x6d2b79f5)>>>0;let y=Math.imul(s^(s>>>15),1|s);y^=y+Math.imul(y^(y>>>7),61|y);return ((y^(y>>>14))>>>0)/4294967296}
+            clock+=1000
+            const result=await battle(a,b)
+            assert.equal(result.ok,true);assert.equal(result.decidedByLimit,false)
+            assert.equal(result.final.noRoundLimit,true);assert.equal(result.final.noPotions,true)
+            assert.ok(result.ending.attackerHp===0||result.ending.defenderHp===0)
+            const persisted=(await db.query('SELECT jid,hp FROM stats WHERE jid=ANY($1::text[])',[a===b?[a]:[a,b]])).rows
+            assert.equal(Number(persisted.find(p=>p.jid===a).hp),result.final.attackerHp)
+            assert.equal(Number(persisted.find(p=>p.jid===b).hp),result.final.defenderHp)
+            if(withPets){
+              for(const p of [result.opening.attacker,result.opening.defender]){
+                assert.ok(p.vitalPulseRate>0,'sinergia vital não aplicada')
+                assert.ok(p.shieldCritResist>0||p.shieldCritGuard>0,'escudo não aplicado')
+              }
+            }
+            assert.ok(matrixIds.includes(result.winner.jid))
+            const index=matrixIds.indexOf(result.winner.jid)
+            counts[SELECTABLE_PLAYER_CLASS_IDS[index]]++
+            if(index===i)aWins++
+            if(index===strong)gearWins++
+            maxRounds=Math.max(maxRounds,result.roundCount)
+          }
+          rows.push({a:SELECTABLE_PLAYER_CLASS_IDS[i],b:SELECTABLE_PLAYER_CLASS_IDS[j],aWins,duels:8})
+        }
+        auditMatrix.push({scenario,duels:360,gearWins:scenario==='gearAdvantage'?gearWins:null,counts,maxRounds,pairs:rows})
+      }
+      assert.deepEqual(await potionSnapshot(),beforePotions,'PvP não pode consumir poções')
+      console.log('ALPHA_V2_REAL_PVP_MATRIX',JSON.stringify(auditMatrix))
+
       // Observational economic audit: net and efficiency require separate approval.
     }
     console.log('ALPHA_V2_REAL_CI',JSON.stringify({rounds,participants:4,damage:active.maxHp,cashPool:9440,xpTracked:quota.used,cooldownClaims:1,soloRaid70Blocked:true,legacyMultipliersBlocked:true,pvpBilateral:true,dungeon:true,potionConsumed:true,realPetEnergyAndVitalSynergy:true}))
