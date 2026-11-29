@@ -20,3 +20,6 @@ A: 16.200 duelos equivalentes, 13.500 com equipamento superior; 86–90% de vit�
 
 ## Limitações
 A triagem não valida código de produção em execução, não prova que os candidatos servem para PvE e não valida trocas no banco. Não liberar nenhuma das seis classes com base nesta amostra.
+
+## Segunda etapa
+206.280 duelos exploratórios incluindo níveis 150/200 e busca de parâmetros por fase: 88–89% de vitórias com equipamento superior. Persistem extremos, inclusive no baseline Paladino/Samurai com pet/escudo. Correções por fase ainda não aprovadas. Integrada a cura cooperativa do Druida em commit 036f67c; 28 cenários isolados aprovados. Triagem PvE com HP fixo por checkpoint: 720 cenários, 86.400 rodadas, zero violações dos limites avaliados. O teste Node reproduz a triagem; não representa sobrevivência real, custo de poções ou economia. Não publicar.
