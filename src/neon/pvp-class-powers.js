@@ -4,6 +4,7 @@
 import {classAttack,classDefense,classCritBonus} from './game-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {V2_PVP_ROLES,v2PvpDamageAdjustment} from './reboot-combat-progression.js'
+import {tenClassAssassinExecutionFallback} from './ten-class-homologation.js'
 
 const stageOf=(applied,stage)=>applied?Math.max(0,Math.min(5,Math.floor(Number(stage)||0))):0
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,Number(v)||0))
@@ -33,7 +34,8 @@ export function classPvpCritBonus(classId,applied=true,awakeningStage=0){
 
 export function classPvpAttack({
   classId,applied=true,damage=0,critical=false,hp=1,maxHp=1,
-  attackIndex=1,lastProcAttack=0,roll=Math.random(),awakeningStage=0,awakeningState={}
+  attackIndex=1,lastProcAttack=0,roll=Math.random(),awakeningStage=0,awakeningState={},
+  opponentClassId=null,opponentStage=0,opponentApplied=false,opponentShield=false
 }={}){
   const id=String(classId||'').toLowerCase(),stage=stageOf(applied,awakeningStage)
   const base=classAttack({classId:id,applied,damage,critical,hp,maxHp,
@@ -55,7 +57,7 @@ export function classPvpAttack({
     if(stage>=5&&ratio<.30&&!state.banner){state.banner=true;addShield(state,maxHp,.04);trigger('Último Estandarte')}
   }else if(id==='assassin'){
     if(stage>=2){
-      if(state.executionReady){
+      if(state.executionReady||tenClassAssassinExecutionFallback({classId:id,applied,stage,index,opponentClassId,opponentStage,opponentApplied,opponentShield})){
         bonus+=stage>=5?.20:.12;state.executionReady=false
         state.crits=stage>=5?1:0;trigger('Execução')
         if(stage>=3)state.bleed=2

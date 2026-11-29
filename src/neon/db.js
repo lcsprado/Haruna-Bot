@@ -3551,6 +3551,7 @@ const adjustedNoPet=Math.max(1,Math.round(raw*damageWithoutPet))
 const classRoll=Math.random()
 const oldLastProcAttack=from.lastProcAttack
 const attackArgs={classId:from.classId,applied:from.classApplied,critical:crit,
+opponentClassId:to.heroId?null:to.classId,opponentStage:Number(to.awakeningStage||0),opponentApplied:Boolean(to.classApplied)&&!to.heroId,opponentShield:Number(to.shieldCritResist||0)>0||Number(to.shieldCritGuard||0)>0,
 hp:from.hp,maxHp:from.maxHp,attackIndex:from.attackIndex,
 lastProcAttack:oldLastProcAttack,roll:classRoll,awakeningStage:from.awakeningStage,awakeningState:from.awakeningState}
 const initialState=from.heroState;

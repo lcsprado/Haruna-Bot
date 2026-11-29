@@ -149,3 +149,30 @@ test('N: curvas bilaterais limitadas e preservação de M',()=>{
  const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-n',ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
  assert.equal(r.status,0,r.stderr||r.stdout);
 })
+
+test('O: execução alternativa restrita, sem crítico obrigatório, sem aumentar o limite de dano',()=>{
+ assert.equal(tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-o'}),true);
+ assert.throws(()=>tenClassHomologationEnabled({ALPHA_V2_TEN_CLASS_PROFILE:'targeted-o'}),/Expansão/);
+ const code=`
+ import assert from 'node:assert/strict';
+ import {tenClassAssassinExecutionFallback as fallback,tenClassMatchupCorrection as c} from './src/neon/ten-class-homologation.js';
+ import {classPvpAttack} from './src/neon/pvp-class-powers.js';
+ const o=process.env.ALPHA_V2_TEN_CLASS_PROFILE==='targeted-o';
+ const args={classId:'assassin',applied:true,stage:5,index:5,opponentClassId:'paladin',opponentStage:5,opponentApplied:true,opponentShield:true};
+ assert.equal(fallback(args),o);
+ for(const v of [{index:4},{index:0},{stage:4},{opponentStage:4},{opponentApplied:false},{opponentShield:false},{opponentClassId:'archer'},{classId:'mage'},{applied:false}])assert.equal(fallback({...args,...v}),false);
+ const input={classId:'assassin',applied:true,awakeningStage:5,attackIndex:5,critical:false,damage:1000,hp:100,maxHp:100,roll:.99,awakeningState:{},opponentClassId:'paladin',opponentStage:5,opponentApplied:true,opponentShield:true};
+ const result=classPvpAttack(input);
+ assert.equal(result.techniques.includes('Execução'),o);
+ assert.ok(result.skillBonusPct<=.22);
+ assert.equal(classPvpAttack({...input,opponentShield:false}).techniques.includes('Execução'),false);
+ assert.equal(classPvpAttack({...input,opponentClassId:'archer'}).techniques.includes('Execução'),false);
+ const f=(id,l,s)=>({classId:id,classApplied:true,generalLevel:l,awakeningStage:s});
+ assert.ok(Math.abs(c(f('necromancer',25,2),f('mage',25,2))-.06)<1e-10);
+ assert.ok(Math.abs(c(f('warrior',25,2),f('berserker',25,2))-.12)<1e-10);
+ `;
+ for(const profile of ['targeted-n','targeted-o']){
+  const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:profile,ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr||r.stdout);
+ }
+})

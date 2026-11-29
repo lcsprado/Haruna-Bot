@@ -24,7 +24,7 @@ jobs:
       - name: Gate de balanceamento experimental (falha bloqueia publicação)
         env:
           ALPHA_V2_TEN_CLASS_QA: candidate-d
-          ALPHA_V2_TEN_CLASS_PROFILE: targeted-n
+          ALPHA_V2_TEN_CLASS_PROFILE: targeted-o
           ALPHA_REBOOT_MODE: classes_only
           ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
           DATABASE_URL: postgresql://alpha_ci:qa_only@127.0.0.1:5432/alpha_reboot_ci
@@ -33,7 +33,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           ALPHA_V2_TEN_CLASS_QA: candidate-d
-          ALPHA_V2_TEN_CLASS_PROFILE: targeted-n
+          ALPHA_V2_TEN_CLASS_PROFILE: targeted-o
           ALPHA_REBOOT_MODE: classes_only
           ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
           DATABASE_URL: postgresql://alpha_ci:qa_only@127.0.0.1:5432/alpha_reboot_ci
@@ -61,7 +61,7 @@ jobs:
       ALPHA_REBOOT_MODE: classes_only
       ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
       ALPHA_V2_TEN_CLASS_QA: candidate-d
-      ALPHA_V2_TEN_CLASS_PROFILE: targeted-n
+      ALPHA_V2_TEN_CLASS_PROFILE: targeted-o
       RAID_LOTE_V1_ENABLED: 'false'
       ALPHA_V2_BROWSER_CI: '1'
     steps:
