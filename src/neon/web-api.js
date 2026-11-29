@@ -1,4 +1,5 @@
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
+import {pvpCritChance} from './pvp-crit.js'
 import {listAppliedStoneUpgrades,upgradeAppliedStone} from './enchantments-alpha.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
@@ -16,7 +17,7 @@ import {
   petStyleLabel, getEquipmentInfo, equipmentStatsAtLevel, getDoubleRewardEvent, getLuckyBoxEvent,
   claimDaily, work, deposit, withdraw, buyItem, sellItem, equipItem, upgradeEquipment, listStarForgeWeapons, forgeWeaponStar,
   usePotion, usePetPotion, usePetEnergyItem, adoptPet, selectPet, renamePet, petAction,
-  setPetTeam, summonLegendaryPet, getPetCollarCatalog,buyPetCollar,craftPetCollar,equipPetCollar,getCombatProfile, setPlayerClass, getGroupSettings, resolvePlayerSleep, petTeamSynergy,
+  setPetTeam, summonLegendaryPet, getPetCollarCatalog,buyPetCollar,craftPetCollar,equipPetCollar,getCombatProfile,calculateCombatEquipment, setPlayerClass, getGroupSettings, resolvePlayerSleep, petTeamSynergy,
   transfer, battle, petDuel, dungeon, robPlayer,
   createMarketListing, listMarket, buyMarketListing, cancelMarketListing,
   openLootBoxes, openLuckyBoxes, sellDuplicateEquipment, sellItemsBatch,
@@ -455,37 +456,52 @@ async function groupSnapshot(chatJid){
   const rosterJids=(baseRoster||[]).map(x=>x.jid).filter(Boolean)
   let roster=baseRoster||[]
   if(rosterJids.length){
-    const [detailRows,upgradeRows,forgeRows]=await Promise.all([
+    const reboot=classesOnlyRebootEnabled()
+    const [detailRows,upgradeRows,forgeRows,enchantRows]=await Promise.all([
       db.query(`
         SELECT u.jid,u.level,
                s.class_id,s.class_applied,s.hp,s.max_hp,s.atk,s.def,s.spd,
-               s.weapon_id,s.armor_id,s.boot_id,s.helmet_id,
+               s.weapon_id,s.armor_id,s.boot_id,s.helmet_id,s.shield_id,
                COALESCE(cl.level,1)::int AS class_level,
+               COALESCE(pa.stage,0)::int AS awakening_stage,
                p.name AS pet_name,p.species AS pet_species,p.level AS pet_level,
                p.hp AS pet_hp,p.max_hp AS pet_max_hp
         FROM users u
         LEFT JOIN stats s ON s.jid=u.jid
         LEFT JOIN player_class_levels cl ON cl.jid=s.jid AND cl.class_id=s.class_id
         LEFT JOIN pets p ON p.jid=u.jid
+        LEFT JOIN player_awakenings pa ON pa.jid=u.jid
         WHERE u.jid=ANY($1::text[])
       `,[rosterJids]),
       db.query(
         'SELECT jid,item_id,level FROM equipment_upgrades WHERE jid=ANY($1::text[])',
         [rosterJids]
       ),
-      db.query('SELECT jid,item_id,stars,level FROM equipment_star_forges WHERE jid=ANY($1::text[])',[rosterJids])
+      db.query('SELECT jid,item_id,stars,level FROM equipment_star_forges WHERE jid=ANY($1::text[])',[rosterJids]),
+      reboot?db.query(`SELECT e.jid,e.item_id,e.stone_id,e.quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE e.jid=ANY($1::text[]) AND EXISTS (SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0)
+        UNION ALL SELECT jid,NULL::text,'selo_poder_5pct_alpha_20261019'::text,1::integer,'[]'::jsonb FROM inventories WHERE jid=ANY($1::text[]) AND item_id='selo_poder_5pct_alpha_20261019' AND quantity>0`,[rosterJids]):Promise.resolve({rows:[]})
     ])
     const levelFor=(jid,itemId)=>Number(
       upgradeRows.rows.find(r=>r.jid===jid&&r.item_id===itemId)?.level||1
     )
     const starFor=(jid,itemId)=>{const r=forgeRows.rows.find(r=>r.jid===jid&&r.item_id===itemId);return r&&Number(r.level)===levelFor(jid,itemId)?Number(r.stars):1}
     const details=detailRows.rows.map(row=>{
+      if(reboot){
+        const ids=[row.weapon_id,row.armor_id,row.boot_id,row.helmet_id,row.shield_id].filter(Boolean)
+        const enchantedIds=[row.weapon_id,row.armor_id,row.boot_id,row.helmet_id].filter(Boolean)
+        const levels=Object.fromEntries(ids.map(id=>[id,levelFor(row.jid,id)]))
+        const stars=Object.fromEntries(ids.map(id=>[id,starFor(row.jid,id)]))
+        const enchants=enchantRows.rows.filter(e=>e.jid===row.jid&&(enchantedIds.includes(e.item_id)||e.stone_id==='selo_poder_5pct_alpha_20261019'&&e.item_id===null))
+        const combat=calculateCombatEquipment(row,levels,stars,enchants)
+        const {class_info,class_passive,...display}=combat
+        const pvpCrit=pvpCritChance({equipmentCrit:combat.equipment_crit,classId:row.class_id,classApplied:row.class_applied,awakeningStage:row.awakening_stage})
+        return {...row,...display,pvp_crit:pvpCrit}
+      }
       const zero={atk:0,def:0,hp:0,spd:0,crit:0}
       const weapon=row.weapon_id?equipmentStatsAtLevel(row.weapon_id,levelFor(row.jid,row.weapon_id),starFor(row.jid,row.weapon_id)):zero
       const armor=row.armor_id?equipmentStatsAtLevel(row.armor_id,levelFor(row.jid,row.armor_id),starFor(row.jid,row.armor_id)):zero
       const boots=row.boot_id?equipmentStatsAtLevel(row.boot_id,levelFor(row.jid,row.boot_id)):zero
       const helmet=row.helmet_id?equipmentStatsAtLevel(row.helmet_id,levelFor(row.jid,row.helmet_id),starFor(row.jid,row.helmet_id)):zero
-      const reboot=classesOnlyRebootEnabled()
       const gearHp=Number(weapon?.hp||0)+Number(armor?.hp||0)+(reboot?Number(boots?.hp||0)+Number(helmet?.hp||0):0)
       const persistentMaxHp=Number(row.max_hp||0)+gearHp
       const effectiveMaxHp=reboot?classCombatStats(row,row.class_id,row.class_level,Boolean(row.class_applied)).maxHp+gearHp:persistentMaxHp
