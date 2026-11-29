@@ -99,8 +99,14 @@ export function classifyRebootTables(names){
 }
 
 // Lê apenas o catálogo atual. Não importa o bot nem abre conexões.
-export function readSelectableClassIds(source){
-  const match=String(source||'').match(/export const SELECTABLE_PLAYER_CLASS_IDS\s*=\s*Object\.freeze\(\[([^\]]+)\]\)/);
+export function readSelectableClassIds(source,policySource){
+  const text=String(source||'');
+  let match=text.match(/export const SELECTABLE_PLAYER_CLASS_IDS\s*=\s*Object\.freeze\(\[([^\]]+)\]\)/);
+  if(!match&&/export const SELECTABLE_PLAYER_CLASS_IDS\s*=\s*REBOOT_CLASS_IDS\s*;/.test(text)&&/import\s*\{[^}]*\bREBOOT_CLASS_IDS\b[^}]*\}\s*from\s*['"]\.\/reboot-classes-policy\.js['"]/.test(text)){
+    // Read the disabled-by-default roster only. Never execute runtime flags.
+    const policy=policySource??readFileSync(new URL('../src/neon/reboot-classes-policy.js',import.meta.url),'utf8');
+    match=String(policy).match(/export const REBOOT_CLASS_IDS\s*=\s*tenClassRuntimeEnabled\(\)\s*\?\s*TEN_CLASS_IDS\s*:\s*Object\.freeze\(\[([^\]]+)\]\)/);
+  }
   if(!match)throw new Error('Catálogo de classes selecionáveis não encontrado.');
   return [...match[1].matchAll(/'([^']+)'/g)].map(x=>x[1]);
 }
