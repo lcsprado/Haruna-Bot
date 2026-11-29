@@ -12,7 +12,7 @@ const growthB={mage:{hp:205,atk:36,def:12,spd:9},archer:{hp:215,atk:39,def:16,sp
 const roles={mage:{attack:.14,defense:.07},archer:{attack:.13,defense:.07},assassin:{attack:.14,defense:.06},druid:{attack:.07,defense:.13},monk:{attack:.10,defense:.10},warrior:{attack:.10,defense:.10}};
 const baseOverrides={warrior:{hp:82,atk:17,def:13},mage:{hp:55,atk:23,def:9},archer:{hp:60,atk:19,def:10},monk:{hp:72,atk:11},druid:{atk:11},assassin:{def:8}};
 const counters={"mage:paladin":.028,"archer:paladin":.052,"assassin:paladin":.083,"paladin:druid":.063,"monk:paladin":.043,"necromancer:mage":.044,"necromancer:archer":.08,"necromancer:monk":.04,"mage:samurai":.042,"archer:samurai":.05,"samurai:assassin":.05,"monk:samurai":.048,"warrior:samurai":.018,"berserker:mage":.078,"berserker:archer":.057,"druid:berserker":.068,"berserker:monk":.017,"mage:archer":.077,"mage:assassin":.02,"druid:mage":.022,"mage:monk":.058,"warrior:mage":.067,"druid:archer":.04,"monk:archer":.088,"warrior:archer":.057,"assassin:druid":.032,"monk:assassin":.037,"assassin:warrior":.038,"warrior:monk":.033};
-const files=['game-catalog.js','reboot-classes-policy.js','reboot-combat-progression.js','class-combat-balance.js','pvp-class-powers.js','pvp-equipment-counter-policy.js','pvp-outcome-policy.js','v2-pvp-hp-policy.js','vital-pets.js','anti-crit-shields.js','reboot-pet-economy.js','sete-pecados-catalog.js','reboot-pve-policy.js','equipment-growth-v2.js','poco-abismo-gear.js','reboot-gear-economy.js'];
+const files=['ten-class-homologation.js','game-catalog.js','reboot-classes-policy.js','reboot-combat-progression.js','class-combat-balance.js','pvp-class-powers.js','pvp-equipment-counter-policy.js','pvp-outcome-policy.js','v2-pvp-hp-policy.js','vital-pets.js','anti-crit-shields.js','reboot-pet-economy.js','sete-pecados-catalog.js','reboot-pve-policy.js','equipment-growth-v2.js','poco-abismo-gear.js','reboot-gear-economy.js'];
 const candidate=process.argv[2]||'C';
 if(!['A','B','C'].includes(candidate))throw Error('Escolha A, B ou C');
 const points=[[21,0,'gear'],[25,1,'gear'],[50,3,'gear'],[75,4,'gear'],[100,5,'gear'],[100,5,'petShield']];
@@ -21,8 +21,10 @@ function replaceOne(s,pattern,replacement){if(!s.includes(pattern))throw Error('
 function rng(seed){let x=seed>>>0;return()=>{x=(x+0x6d2b79f5)>>>0;let y=Math.imul(x^(x>>>15),1|x);y^=y+Math.imul(y^(y>>>7),61|y);return((y^(y>>>14))>>>0)/4294967296}}
 const dir=mkdtempSync(join(tmpdir(),'alpha-ten-class-audit-'));
 const previous=process.env.ALPHA_REBOOT_MODE;
+const previousQa=process.env.ALPHA_V2_TEN_CLASS_QA;
 try{
  process.env.ALPHA_REBOOT_MODE='classes_only';
+ delete process.env.ALPHA_V2_TEN_CLASS_QA;
  mkdirSync(join(dir,'src','neon'),{recursive:true});mkdirSync(join(dir,'scripts'));
  writeFileSync(join(dir,'package.json'),'{"type":"module"}');
  for(const f of files){
@@ -43,7 +45,7 @@ try{
    }
   }
   if(f==='pvp-equipment-counter-policy.js'&&candidate==='C'){
-   const old='return rawMatchupAdjustment(from,to,enabled)*(earlyMatch(from,to)?.7:1)';
+   const old='return rawMatchupAdjustment(from,to,enabled)*(earlyMatch(from,to)?.7:1)+(enabled?tenClassMatchupCorrection(from,to):0)';
    s=replaceOne(s,old,"const correction=enabled&&from?.classApplied&&to?.classApplied&&!from.heroId&&!to.heroId?("+JSON.stringify(counters)+")[from.classId+':'+to.classId]||0:0; "+old+"+correction");
   }
   writeFileSync(join(dir,'src','neon',f),s);
@@ -80,5 +82,6 @@ try{
  if(process.argv.includes('--gate')&&!passed)process.exitCode=1;
 }finally{
  if(previous===undefined)delete process.env.ALPHA_REBOOT_MODE;else process.env.ALPHA_REBOOT_MODE=previous;
+ if(previousQa===undefined)delete process.env.ALPHA_V2_TEN_CLASS_QA;else process.env.ALPHA_V2_TEN_CLASS_QA=previousQa;
  rmSync(dir,{recursive:true,force:true});
 }

@@ -1,0 +1,39 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {tenClassHomologationEnabled,tenClassMatchupCorrection,TEN_CLASS_IDS} from '../src/neon/ten-class-homologation.js'
+const env={ALPHA_V2_TEN_CLASS_QA:'candidate-d',ALPHA_REBOOT_MODE:'classes_only',ALPHA_REBOOT_DB_CONFIRMED:'isolated-v2',DATABASE_URL:'postgresql://test:test@127.0.0.1:5432/alpha_reboot_ci'};
+test('somente banco PostgreSQL local descartável pode habilitar o candidato',()=>{
+ assert.equal(tenClassHomologationEnabled({}),false)
+ assert.equal(tenClassHomologationEnabled(env),true)
+ for(const x of [{DATABASE_URL:'postgresql://test:test@remote.example:5432/alpha_prod_v2'},{DATABASE_URL:'postgresql://test:test@127.0.0.1:5432/postgres'},{ALPHA_REBOOT_MODE:''},{ALPHA_REBOOT_DB_CONFIRMED:'existing-aiven-cutover'},{ALPHA_REBOOT_ALLOW_WHATSAPP:'cutover-approved'},{ALPHA_V2_TEN_CLASS_QA:'true'}])assert.throws(()=>tenClassHomologationEnabled({...env,...x}),/Expansão/)
+})
+test('catálogo, progressão e papéis usam a mesma seleção experimental, sem collab',()=>{
+ const program=`
+ import assert from 'node:assert/strict';
+ import {REBOOT_CLASS_IDS,assertRebootDatabaseTarget,assertRebootWhatsappPermission,eligiblePlayableHero,raidEnabledInReboot,assertRebootItemAllowed} from './src/neon/reboot-classes-policy.js';
+ import {PLAYER_CLASSES,SELECTABLE_PLAYER_CLASS_IDS,getClassPassive,getAwakeningSkillDescriptions} from './src/neon/game-catalog.js';
+ import {V2_CLASS_GROWTH,V2_PVP_ROLES} from './src/neon/reboot-combat-progression.js';
+ const qa=Boolean(process.env.ALPHA_V2_TEN_CLASS_QA);
+ assert.equal(REBOOT_CLASS_IDS.length,qa?10:4);assert.deepEqual(SELECTABLE_PLAYER_CLASS_IDS,REBOOT_CLASS_IDS);
+ assert.equal(Object.keys(V2_CLASS_GROWTH).length,qa?10:4);assert.equal(Object.keys(V2_PVP_ROLES).length,qa?10:4);
+ for(const id of REBOOT_CLASS_IDS){assert.ok(PLAYER_CLASSES[id]);assert.ok(getClassPassive(id));assert.equal(getAwakeningSkillDescriptions(id).length,5);}
+ assert.equal(eligiblePlayableHero('pecado_ban'),null);assert.equal(raidEnabledInReboot({level:75,collab:true}),false);
+ assert.throws(()=>assertRebootItemAllowed('pecado_ban'));
+ if(qa){assert.equal(assertRebootDatabaseTarget().databaseName,'alpha_reboot_ci');assert.throws(()=>assertRebootWhatsappPermission());}
+ `;
+ for(const flag of ['', 'candidate-d']){
+  const child=spawnSync(process.execPath,['--input-type=module','-e',program],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_QA:flag,ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+  assert.equal(child.status,0,child.stderr||child.stdout)
+ }
+})
+test('correções experimentais são limitadas, não afetam os quatro confrontos originais nem heróis',()=>{
+ for(const a of TEN_CLASS_IDS)for(const b of TEN_CLASS_IDS)for(let s=0;s<=5;s++){
+  const from={classId:a,classApplied:true,awakeningStage:s},to={classId:b,classApplied:true,awakeningStage:s};
+  const n=tenClassMatchupCorrection(from,to,true)
+  assert.ok(n>=0&&n<=.12)
+  if(a===b||TEN_CLASS_IDS.indexOf(a)<4&&TEN_CLASS_IDS.indexOf(b)<4)assert.equal(n,0);
+  assert.equal(tenClassMatchupCorrection(from,to,false),0);
+  assert.equal(tenClassMatchupCorrection({...from,heroId:'pecado_ban'},to,true),0)
+ }
+})

@@ -4,6 +4,7 @@
 // RaidLote ja recebe 60% no motor de Raids: nunca reduzir novamente.
 // Apenas XP do jogador; XP dos pets, drops e economia permanecem intactos.
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
+import {TEN_CLASS_GROWTH,TEN_CLASS_ROLES,tenClassHomologationEnabled} from './ten-class-homologation.js'
 export const V2_XP_NIGHT_RATE=.80
 export const V2_XP_DAY_RATE=1
 export function brazilProgressionDay(now=new Date()){
@@ -55,12 +56,14 @@ export async function reserveV2DailyXp(client,jid,base,bonus,{
  return {...out,day}
 }
 export const V2_CLASS_GROWTH=Object.freeze({
+ ...(tenClassHomologationEnabled()?TEN_CLASS_GROWTH:{}),
  paladin:Object.freeze({hp:360,atk:0,def:40,spd:0}),
  berserker:Object.freeze({hp:170,atk:45,def:8,spd:4}),
  samurai:Object.freeze({hp:210,atk:32,def:12,spd:24}),
  necromancer:Object.freeze({hp:240,atk:25,def:18,spd:6})
 })
 export const V2_PVP_ROLES=Object.freeze({
+ ...(tenClassHomologationEnabled()?TEN_CLASS_ROLES:{}),
  paladin:Object.freeze({attack:.08,defense:.12}),
  berserker:Object.freeze({attack:.16,defense:.07}),
  samurai:Object.freeze({attack:.13,defense:.07}),

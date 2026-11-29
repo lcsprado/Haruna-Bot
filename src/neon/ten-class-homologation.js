@@ -1,0 +1,335 @@
+// Experimental candidate D. Never enabled on production or a remote database.
+export const TEN_CLASS_IDS=Object.freeze(["paladin","necromancer","samurai","berserker","mage","archer","assassin","druid","monk","warrior"]);
+export const TEN_CLASS_GROWTH=Object.freeze(Object.fromEntries(Object.entries({
+  "mage": {
+    "hp": 205,
+    "atk": 36,
+    "def": 12,
+    "spd": 9
+  },
+  "archer": {
+    "hp": 215,
+    "atk": 39,
+    "def": 16,
+    "spd": 19
+  },
+  "assassin": {
+    "hp": 165,
+    "atk": 35,
+    "def": 8,
+    "spd": 28
+  },
+  "druid": {
+    "hp": 300,
+    "atk": 16,
+    "def": 34,
+    "spd": 4
+  },
+  "monk": {
+    "hp": 250,
+    "atk": 27,
+    "def": 20,
+    "spd": 16
+  },
+  "warrior": {
+    "hp": 245,
+    "atk": 15,
+    "def": 24,
+    "spd": 10
+  }
+}).map(([k,v])=>[k,Object.freeze(v)])));
+export const TEN_CLASS_ROLES=Object.freeze(Object.fromEntries(Object.entries({
+  "mage": {
+    "attack": 0.14,
+    "defense": 0.07
+  },
+  "archer": {
+    "attack": 0.13,
+    "defense": 0.07
+  },
+  "assassin": {
+    "attack": 0.14,
+    "defense": 0.06
+  },
+  "druid": {
+    "attack": 0.07,
+    "defense": 0.13
+  },
+  "monk": {
+    "attack": 0.1,
+    "defense": 0.1
+  },
+  "warrior": {
+    "attack": 0.1,
+    "defense": 0.1
+  }
+}).map(([k,v])=>[k,Object.freeze(v)])));
+export const TEN_CLASS_BASE_OVERRIDES=Object.freeze(Object.fromEntries(Object.entries({
+  "warrior": {
+    "hp": 82,
+    "atk": 17,
+    "def": 13
+  },
+  "mage": {
+    "hp": 55,
+    "atk": 23,
+    "def": 9
+  },
+  "archer": {
+    "hp": 60,
+    "atk": 19,
+    "def": 10
+  },
+  "monk": {
+    "hp": 72,
+    "atk": 11
+  },
+  "druid": {
+    "atk": 11
+  },
+  "assassin": {
+    "def": 8
+  }
+}).map(([k,v])=>[k,Object.freeze(v)])));
+const PHASE_CORRECTIONS=Object.freeze(Object.fromEntries(Object.entries({
+  "paladin:mage": [
+    0.06,
+    0,
+    0
+  ],
+  "mage:paladin": [
+    0,
+    0,
+    0.06
+  ],
+  "paladin:archer": [
+    0.09,
+    0,
+    0
+  ],
+  "archer:paladin": [
+    0,
+    0,
+    0.09
+  ],
+  "assassin:paladin": [
+    0.12,
+    0.09,
+    0.12
+  ],
+  "paladin:druid": [
+    0.06,
+    0,
+    0.06
+  ],
+  "paladin:monk": [
+    0.06,
+    0.06,
+    0
+  ],
+  "monk:paladin": [
+    0,
+    0,
+    0.12
+  ],
+  "paladin:warrior": [
+    0.09,
+    0,
+    0
+  ],
+  "necromancer:mage": [
+    0,
+    0.09,
+    0.12
+  ],
+  "mage:necromancer": [
+    0.03,
+    0,
+    0
+  ],
+  "necromancer:archer": [
+    0.12,
+    0.06,
+    0.12
+  ],
+  "necromancer:assassin": [
+    0.03,
+    0,
+    0.03
+  ],
+  "druid:necromancer": [
+    0,
+    0,
+    0.09
+  ],
+  "necromancer:monk": [
+    0.03,
+    0.12,
+    0.12
+  ],
+  "warrior:necromancer": [
+    0,
+    0.03,
+    0.06
+  ],
+  "mage:samurai": [
+    0,
+    0.06,
+    0.06
+  ],
+  "archer:samurai": [
+    0,
+    0.06,
+    0.06
+  ],
+  "samurai:assassin": [
+    0.06,
+    0.12,
+    0.03
+  ],
+  "monk:samurai": [
+    0.12,
+    0.09,
+    0.06
+  ],
+  "samurai:warrior": [
+    0.03,
+    0,
+    0
+  ],
+  "warrior:samurai": [
+    0,
+    0.03,
+    0
+  ],
+  "berserker:mage": [
+    0.09,
+    0.03,
+    0.09
+  ],
+  "berserker:archer": [
+    0.09,
+    0.06,
+    0.03
+  ],
+  "assassin:berserker": [
+    0.03,
+    0.03,
+    0.03
+  ],
+  "druid:berserker": [
+    0.09,
+    0.09,
+    0
+  ],
+  "monk:berserker": [
+    0,
+    0,
+    0.03
+  ],
+  "berserker:warrior": [
+    0,
+    0,
+    0.06
+  ],
+  "warrior:berserker": [
+    0.03,
+    0,
+    0
+  ],
+  "mage:archer": [
+    0.09,
+    0.09,
+    0.06
+  ],
+  "mage:assassin": [
+    0,
+    0,
+    0.06
+  ],
+  "druid:mage": [
+    0.03,
+    0.09,
+    0
+  ],
+  "mage:monk": [
+    0.03,
+    0.12,
+    0.06
+  ],
+  "warrior:mage": [
+    0.12,
+    0.09,
+    0
+  ],
+  "assassin:archer": [
+    0.03,
+    0.03,
+    0
+  ],
+  "druid:archer": [
+    0.06,
+    0.03,
+    0.03
+  ],
+  "monk:archer": [
+    0.12,
+    0.12,
+    0.12
+  ],
+  "warrior:archer": [
+    0.09,
+    0.12,
+    0.06
+  ],
+  "assassin:druid": [
+    0.09,
+    0.06,
+    0.03
+  ],
+  "monk:assassin": [
+    0,
+    0.03,
+    0.06
+  ],
+  "assassin:warrior": [
+    0.09,
+    0,
+    0
+  ],
+  "monk:druid": [
+    0,
+    0.03,
+    0.03
+  ],
+  "druid:warrior": [
+    0,
+    0,
+    0.03
+  ],
+  "warrior:druid": [
+    0.03,
+    0.03,
+    0
+  ],
+  "warrior:monk": [
+    0,
+    0.12,
+    0
+  ]
+}).map(([k,v])=>[k,Object.freeze(v)])));
+export function tenClassHomologationEnabled(env=process.env){
+ const flag=String(env?.ALPHA_V2_TEN_CLASS_QA||'');
+ if(!flag)return false;
+ if(flag!=='candidate-d'||env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='isolated-v2'||env.ALPHA_REBOOT_ALLOW_WHATSAPP==='cutover-approved')throw Error('Expansão de classes bloqueada fora da homologação descartável.');
+ let url;
+ try{url=new URL(env.DATABASE_URL||'')}catch{throw Error('Expansão de classes exige banco local descartável.')}
+ if(!['postgres:','postgresql:'].includes(url.protocol)||url.hostname!=='127.0.0.1'||url.port!=='5432'||url.pathname!=='/alpha_reboot_ci'||url.search||url.hash)throw Error('Expansão de classes exige banco local descartável.');
+ return true;
+}
+export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEnabled()){
+ if(!enabled||!from?.classApplied||!to?.classApplied||from.heroId||to.heroId||from.classId===to.classId)return 0;
+ const stage=Math.min(Number(from.awakeningStage)||0,Number(to.awakeningStage)||0);
+ const phase=stage<=1?0:stage<=3?1:2;
+ return PHASE_CORRECTIONS[from.classId+':'+to.classId]?.[phase]||0;
+}

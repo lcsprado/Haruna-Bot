@@ -1098,7 +1098,7 @@ const atk=Math.max(1,neutralAtk+Number(next.atk||0))
 const def=Math.max(1,neutralDef+Number(next.def||0))
 const spd=Math.max(1,neutralSpd+Number(next.spd||0))
 const convertedHp=classHpWithEquipment(st.hp,oldMax,maxHp,gearHp)
-const hp=Math.max(1,convertedHp.hp)
+const hp=classesOnlyRebootEnabled()&&Number(st.hp)<=0?0:Math.max(1,convertedHp.hp)
 await client.query(
 'UPDATE stats SET hp=$1,max_hp=$2,atk=$3,def=$4,spd=$5,class_id=$6,class_applied=TRUE,class_hp_bonus=$7,class_atk_bonus=$8,class_def_bonus=$9,class_spd_bonus=$10,updated_at='+nowSql+' WHERE jid=$11',
 [hp,maxHp,atk,def,spd,next.id,Number(next.hp||0),Number(next.atk||0),Number(next.def||0),Number(next.spd||0),jid]
