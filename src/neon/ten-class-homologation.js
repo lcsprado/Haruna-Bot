@@ -530,10 +530,237 @@ const TARGETED_K=Object.freeze(Object.fromEntries(Object.entries({
     0.08
   ]
 }).map(([k,v])=>[k,Object.freeze(v)])));
+// L: follow-up calibration, based on independent holdout. D and K preserved.
+const TARGETED_L=Object.freeze(Object.fromEntries(Object.entries({
+  "necromancer:mage": [
+    0.08,
+    0,
+    0.12,
+    0.12,
+    0.08,
+    0.08
+  ],
+  "mage:necromancer": [
+    0,
+    0.03,
+    0.06,
+    0,
+    0,
+    0
+  ],
+  "berserker:warrior": [
+    0,
+    0,
+    0,
+    0,
+    0.06,
+    0.06
+  ],
+  "warrior:berserker": [
+    0.03,
+    0.06,
+    0,
+    0,
+    0,
+    0
+  ],
+  "druid:monk": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "monk:druid": [
+    0,
+    0.03,
+    0.03,
+    0.03,
+    0.03,
+    0.03
+  ],
+  "necromancer:monk": [
+    0.03,
+    0.03,
+    0.12,
+    0.12,
+    0.12,
+    0.09
+  ],
+  "monk:necromancer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.03
+  ],
+  "paladin:warrior": [
+    0.09,
+    0.09,
+    0,
+    0,
+    0,
+    0
+  ],
+  "warrior:paladin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.03
+  ],
+  "necromancer:samurai": [
+    0.06,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "samurai:necromancer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "paladin:samurai": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "samurai:paladin": [
+    0.04,
+    0.04,
+    0.08,
+    0.06,
+    0.08,
+    0.08
+  ],
+  "monk:warrior": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "warrior:monk": [
+    0,
+    0,
+    0.12,
+    0.12,
+    0.03,
+    0
+  ],
+  "druid:warrior": [
+    0,
+    0,
+    0.04,
+    0,
+    0.03,
+    0.04
+  ],
+  "warrior:druid": [
+    0.08,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "assassin:druid": [
+    0.09,
+    0.09,
+    0.06,
+    0.06,
+    0.03,
+    0.06
+  ],
+  "druid:assassin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "necromancer:warrior": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.03
+  ],
+  "warrior:necromancer": [
+    0,
+    0,
+    0.03,
+    0.03,
+    0.06,
+    0
+  ],
+  "mage:archer": [
+    0.09,
+    0.09,
+    0.09,
+    0.09,
+    0.06,
+    0.09
+  ],
+  "archer:mage": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "paladin:assassin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "assassin:paladin": [
+    0.12,
+    0.12,
+    0.09,
+    0.09,
+    0.12,
+    0.12
+  ],
+  "paladin:druid": [
+    0.08,
+    0.08,
+    0.04,
+    0.08,
+    0.06,
+    0.03
+  ],
+  "druid:paladin": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}).map(([k,v])=>[k,Object.freeze(v)])));
 export function tenClassHomologationEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_TEN_CLASS_QA||'');
  const profile=String(env?.ALPHA_V2_TEN_CLASS_PROFILE||'');
- if(profile&&(!flag||profile!=='targeted-k'))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
+ if(profile&&(!flag||!['targeted-k','targeted-l'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
  if(!flag)return false;
  if(flag!=='candidate-d'||env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='isolated-v2'||env.ALPHA_REBOOT_ALLOW_WHATSAPP==='cutover-approved')throw Error('Expansão de classes bloqueada fora da homologação descartável.');
  let url;
@@ -547,6 +774,10 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
  const phase=stage<=1?0:stage<=3?1:2;
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
- if(process.env.ALPHA_V2_TEN_CLASS_PROFILE==='targeted-k'&&tenClassHomologationEnabled())return TARGETED_K[key]?.[Math.max(0,Math.min(5,Math.floor(stage)))]??base;
+ const profile=process.env.ALPHA_V2_TEN_CLASS_PROFILE;
+ if((profile==='targeted-k'||profile==='targeted-l')&&tenClassHomologationEnabled()){
+  const index=Math.max(0,Math.min(5,Math.floor(stage)));
+  return (profile==='targeted-l'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
+ }
  return base;
 }

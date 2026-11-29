@@ -62,3 +62,27 @@ test('perfil K: correção limitada por estágio, somente QA, D preservado',()=>
   assert.equal(r.status,0,r.stderr||r.stdout);
  }
 })
+
+test('perfil L mantém isolamento e teto de 12% e preserva K',()=>{
+ assert.equal(tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-l'}),true);
+ assert.throws(()=>tenClassHomologationEnabled({ALPHA_V2_TEN_CLASS_PROFILE:'targeted-l'}),/Expansão/);
+ assert.throws(()=>tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-l',DATABASE_URL:'postgresql://test:test@remote.example:5432/alpha_prod_v2'}),/Expansão/);
+ const code=`
+ import assert from 'node:assert/strict';
+ import {tenClassMatchupCorrection,TEN_CLASS_IDS} from './src/neon/ten-class-homologation.js';
+ const f=(id,s)=>({classId:id,classApplied:true,awakeningStage:s});
+ assert.equal(tenClassMatchupCorrection(f('necromancer',2),f('mage',2)),.12);
+ assert.equal(tenClassMatchupCorrection(f('mage',2),f('necromancer',2)),.06);
+ assert.equal(tenClassMatchupCorrection(f('samurai',3),f('paladin',3)),.06);
+ assert.equal(tenClassMatchupCorrection(f('necromancer',0),f('samurai',0)),.06);
+ for(const a of TEN_CLASS_IDS)for(const b of TEN_CLASS_IDS)for(let s=0;s<=5;s++){
+  const n=tenClassMatchupCorrection(f(a,s),f(b,s));
+  assert.ok(Number.isFinite(n)&&n>=0&&n<=.12);
+  if(a===b)assert.equal(n,0);
+  assert.equal(tenClassMatchupCorrection({...f(a,s),heroId:'pecado_ban'},f(b,s)),0);
+  assert.equal(tenClassMatchupCorrection(f(a,s),f(b,s),false),0);
+ }
+ `;
+ const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-l',ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+ assert.equal(r.status,0,r.stderr||r.stdout);
+})
