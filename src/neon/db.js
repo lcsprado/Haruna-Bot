@@ -1016,12 +1016,14 @@ SELECT u.jid,u.push_name,u.level,u.exp,u.premium,u.created_at,
 w.cash,w.bank,w.bank_limit,
 s.hp,s.max_hp,s.atk,s.def,s.spd,s.weapon_id,s.armor_id,s.boot_id,s.helmet_id,s.shield_id,s.class_id,s.class_applied,
 s.class_hp_bonus,s.class_atk_bonus,s.class_def_bonus,s.class_spd_bonus,s.win,s.loss,
-COALESCE(cl.level,1)::int AS class_level,COALESCE(cl.xp,0)::int AS class_xp
+COALESCE(cl.level,1)::int AS class_level,COALESCE(cl.xp,0)::int AS class_xp,
+COALESCE(pa.stage,0)::int AS awakening_stage
 ${reboot?",(SELECT value FROM trevo_settings WHERE key='reboot_xp_daily:' || u.jid) AS daily_xp_state":""}
 FROM users u
 JOIN wallets w ON w.jid=u.jid
 JOIN stats s ON s.jid=u.jid
 LEFT JOIN player_class_levels cl ON cl.jid=s.jid AND cl.class_id=s.class_id
+LEFT JOIN player_awakenings pa ON pa.jid=u.jid
 WHERE u.jid=$1
 `, [jid])
 if(!reboot||!rows[0])return rows[0] ?? null
@@ -3273,6 +3275,7 @@ equipment_spd:Number(b.spd||0)+Number(w.spd||0)+Number(a.spd||0)+Number(h.spd||0
 effective_spd:cls.spd+Number(b.spd||0)+Number(w.spd||0)+Number(a.spd||0)+Number(h.spd||0)+ench.spd,
 equipment_crit:Number(w.crit||0)+Number(a.crit||0)+Number(b.crit||0)+Number(h.crit||0)+ench.crit,
 base_crit:0.10,
+pvp_crit:pvpCritChance({equipmentCrit:Number(w.crit||0)+Number(a.crit||0)+Number(b.crit||0)+Number(h.crit||0)+ench.crit,classId:p.class_id,classApplied:classActive,awakeningStage:p.awakening_stage}),
 effective_crit:Math.max(0,.10+Number(w.crit||0)+Number(a.crit||0)+Number(b.crit||0)+Number(h.crit||0)+ench.crit+classCritBonus(p.class_id,classActive)),
 effective_max_hp:effectiveMaxHp,
 effective_hp:effectiveHp,
