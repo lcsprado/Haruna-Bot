@@ -1037,6 +1037,13 @@ if(!PLAYER_CLASSES[key]) throw new Error('Classe inválida.')
 const next=getPlayerClass(key)
 const RECLASS_ITEM='pergaminho_reclassificacao'
 return transaction(async client=>{
+// Same membership lock as Raid create/join and Raidlote reservation. Users
+// precede stats, matching combat/EXP lock ordering. Do not lock a room
+// after stats: Raid rounds already hold room locks before player locks.
+if(classesOnlyRebootEnabled()){
+ await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['raid-membership:'+jid])
+ await client.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
+}
 const st=(await client.query(
 'SELECT hp,max_hp,atk,def,spd,class_id,class_applied,class_hp_bonus,class_atk_bonus,class_def_bonus,class_spd_bonus,weapon_id,armor_id,boot_id,helmet_id FROM stats WHERE jid=$1 FOR UPDATE',
 [jid]
@@ -1058,13 +1065,26 @@ const applied=Boolean(st.class_applied)
 if(applied&&String(st.class_id)===next.id){
 await client.query('UPDATE player_hero_mode SET hero_species=NULL,updated_at='+nowSql+' WHERE jid=$1',[jid])
 return {ok:true,unchanged:true,firstChoice:false,classId:next.id,classInfo:next,stats:{
-hp:currentDisplay.hp,maxHp:currentDisplay.maxHp,atk:Number(st.atk),def:Number(st.def),spd:Number(st.spd)
+hp:classesOnlyRebootEnabled()&&Number(st.hp)<=0?0:currentDisplay.hp,maxHp:currentDisplay.maxHp,atk:Number(st.atk),def:Number(st.def),spd:Number(st.spd)
 }}
 }
 // Jogadores de classes antigas mantêm os atributos, Despertares e o registro.
 // Não permitir escolher uma classe oculta, mas manter consultas/no-op da atual.
 if(!isSelectablePlayerClass(next.id)){
   throw new Error('Essa classe não está disponível para novas escolhas. Classes antigas continuam preservadas.');
+}
+// Validate before touching the scroll or class stats. A same-class no-op
+// returned above is allowed. Expired lobbies do not block a new choice.
+if(classesOnlyRebootEnabled()){
+ const lote=(await client.query("SELECT 1 FROM raid_lote_jobs WHERE jid=$1 AND status IN ('queued','running') LIMIT 1",[jid])).rows[0]
+ if(lote)throw new Error('Finalize ou cancele o Raidlote antes de trocar de classe.')
+ const raid=(await client.query(`SELECT 1 FROM trevo_games
+ WHERE (game_type='raid' OR game_type LIKE 'raid:%')
+ AND COALESCE(state->'players','{}'::jsonb) ? $1
+ AND (state->>'status'='active' OR (state->>'status'='lobby' AND
+ CASE WHEN jsonb_typeof(state->'expiresAt')='number' THEN (state->>'expiresAt')::numeric>$2 ELSE FALSE END))
+ LIMIT 1`,[jid,Date.now()])).rows[0]
+ if(raid)throw new Error('Finalize ou saia da Raid antes de trocar de classe.')
 }
 let consumedScroll=false
 let nextChangeAt=null

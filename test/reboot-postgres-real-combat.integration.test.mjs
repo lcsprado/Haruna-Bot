@@ -66,9 +66,26 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         const swapped=await setPlayerClass(jid,id);assert.equal(swapped.consumedScroll,true);assert.equal(await countScroll(),9-i)
         const st=await getStats();assert.equal(Number(st.hp),0);assert.equal(st.class_id,id);
         for(const [k,f] of keys.map((k,i)=>[k,fields[i]]))assert.equal(Number(st[k])-Number(st['class_'+f+'_bonus']),Number(neutral[k])-Number(neutral['class_'+f+'_bonus']||0),id+'/'+k)
-        const same=await setPlayerClass(jid,id);assert.equal(same.unchanged,true);assert.equal(await countScroll(),9-i)
+        const same=await setPlayerClass(jid,id);assert.equal(same.unchanged,true);assert.equal(same.stats.hp,0);assert.equal(await countScroll(),9-i)
       }
       await assert.rejects(setPlayerClass(jid,'pecado_ban'),/Classe inválida/);assert.equal(await countScroll(),1)
+      // Real lobby/active raid must not consume the last scroll or modify class.
+      await db.query('UPDATE users SET level=100 WHERE jid=$1',[jid])
+      await db.query('UPDATE stats SET hp=max_hp WHERE jid=$1',[jid])
+      await db.query('UPDATE wallets SET cash=10000 WHERE jid=$1',[jid])
+      const room='v2-qa-class-lock@g.us',oldClass=(await getStats()).class_id,newClass=SELECTABLE_PLAYER_CLASS_IDS[0]
+      await createRaid(room,jid,'QA Reclassificação',10)
+      const before=await getStats()
+      await assert.rejects(setPlayerClass(jid,newClass),/Raid/)
+      assert.equal(await countScroll(),1);assert.deepEqual(await getStats(),before)
+      await startRaid(room,jid,10)
+      await assert.rejects(setPlayerClass(jid,newClass),/Raid/)
+      assert.equal(await countScroll(),1);assert.equal((await getStats()).class_id,oldClass)
+      const {withdrawRaid}=await import('../src/neon/games.js')
+      await withdrawRaid(room,jid,10)
+      const swapped=await setPlayerClass(jid,newClass)
+      assert.equal(swapped.consumedScroll,true);assert.equal(await countScroll(),0)
+      console.log('ALPHA_V2_RECLASS_RAID_LOCK_OK',{lobbyBlocked:true,activeBlocked:true,scrollPreserved:true,afterExitAllowed:true})
       console.log('ALPHA_V2_TEN_CLASS_RECLASS_OK',{classes:SELECTABLE_PLAYER_CLASS_IDS.length,deadHpPreserved:true,noDuplicateStats:true,scrollAtomic:true});
     }
     assert.equal(cfg.keyPrice,2000)
@@ -779,6 +796,13 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
           const playerLevel=Number((await db.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0].level)
           const policy=raidLoteRelativePolicy(playerLevel,lv)
           const session=await startTimedRaidLoteSession(db,{...request,quotedPlayerLevel:playerLevel},{getCatalog})
+          // A real queued package must reject reclassification, even if the
+          // player owns a scroll; the old combat build and inventory survive.
+          const scroll='pergaminho_reclassificacao',other=SELECTABLE_PLAYER_CLASS_IDS.find(c=>c!==id)
+          await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[jid,scroll])
+          await assert.rejects(setPlayerClass(jid,other),/Raidlote/)
+          assert.equal((await db.query('SELECT class_id FROM stats WHERE jid=$1',[jid])).rows[0].class_id,id)
+          assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,scroll])).rows[0].quantity),1)
           assert.equal(session.job.reward_rule_version,policy.version)
           assert.equal(Number(session.job.reward_player_level),playerLevel)
           const quote=raidLoteQuote(cfg.keyPrice,1,0)
@@ -790,6 +814,8 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
           assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial-quote.totalPrice,'chave/taxa duplicada')
           const a=reserved.attempt
           const startedLote=await startRaid(a.raid_chat,jid,lv,{loteAttemptId:a.id})
+          await assert.rejects(setPlayerClass(jid,other),/Raidlote/)
+          assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,scroll])).rows[0].quantity),1)
           assert.equal(startedLote.mode,'lote');assert.equal(startedLote.hp,startedLote.maxHp)
           let done
           for(let n=0;n<=Math.ceil(Number(cfg.durationMinutes)*60/8)+2;n++){
