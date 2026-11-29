@@ -1,0 +1,82 @@
+name: Alpha V2 - dez classes QA (sem deploy)
+on:
+  push:
+    branches: ['test/v2-ten-class-balance-20261129']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Testes isolados e regressão das quatro classes
+        run: |
+          node --check src/neon/db.js
+          node --check src/neon/games.js
+          node --test test/ten-class-release.test.mjs test/ten-class-qa-pwa-assets.test.mjs test/reboot-ten-class-homologation.test.mjs test/reboot-ten-class-pve-skills.test.mjs test/reboot-ten-class-druid-support.test.mjs test/reboot-classes-policy.test.mjs test/class-visibility-20261027.test.mjs
+      - name: Gate de balanceamento experimental (falha bloqueia publicação)
+        env:
+          ALPHA_V2_TEN_CLASS_QA: candidate-d
+          ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+          ALPHA_REBOOT_MODE: classes_only
+          ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+          DATABASE_URL: postgresql://alpha_ci:qa_only@127.0.0.1:5432/alpha_reboot_ci
+        run: node scripts/reboot-ten-class-runtime-audit.mjs
+      - name: Gate adicional de precisão e Despertar II (não substitui o original)
+        if: ${{ !cancelled() }}
+        env:
+          ALPHA_V2_TEN_CLASS_QA: candidate-d
+          ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+          ALPHA_REBOOT_MODE: classes_only
+          ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+          DATABASE_URL: postgresql://alpha_ci:qa_only@127.0.0.1:5432/alpha_reboot_ci
+        run: node scripts/reboot-ten-class-precision-audit.mjs
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: v2_disposable_ci_only
+          POSTGRES_DB: alpha_reboot_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_reboot_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ALPHA_V2_TEST_DATABASE_URL: postgresql://alpha_ci:v2_disposable_ci_only@127.0.0.1:5432/alpha_reboot_ci
+      DATABASE_URL: postgresql://alpha_ci:v2_disposable_ci_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_REBOOT_MODE: classes_only
+      ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      ALPHA_V2_TEN_CLASS_QA: candidate-d
+      ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+      RAID_LOTE_V1_ENABLED: 'false'
+      ALPHA_V2_BROWSER_CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dependências isoladas
+        run: |
+          mkdir -p "$RUNNER_TEMP/alpha-v2-pg"
+          npm install --prefix "$RUNNER_TEMP/alpha-v2-pg" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund pg@8.13.0 dotenv@16.4.7 playwright@1.51.1
+          ln -s "$RUNNER_TEMP/alpha-v2-pg/node_modules" "$GITHUB_WORKSPACE/node_modules"
+      - name: Chromium local
+        run: node node_modules/playwright/cli.js install --with-deps chromium
+      - name: PostgreSQL real e navegador local; sem WhatsApp, sem produção
+        run: node --test test/reboot-postgres-real-combat.integration.test.mjs

@@ -1037,6 +1037,13 @@ if(!PLAYER_CLASSES[key]) throw new Error('Classe inválida.')
 const next=getPlayerClass(key)
 const RECLASS_ITEM='pergaminho_reclassificacao'
 return transaction(async client=>{
+// Same membership lock as Raid create/join and Raidlote reservation. Users
+// precede stats, matching combat/EXP lock ordering. Do not lock a room
+// after stats: Raid rounds already hold room locks before player locks.
+if(classesOnlyRebootEnabled()){
+ await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['raid-membership:'+jid])
+ await client.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
+}
 const st=(await client.query(
 'SELECT hp,max_hp,atk,def,spd,class_id,class_applied,class_hp_bonus,class_atk_bonus,class_def_bonus,class_spd_bonus,weapon_id,armor_id,boot_id,helmet_id FROM stats WHERE jid=$1 FOR UPDATE',
 [jid]
@@ -1058,13 +1065,26 @@ const applied=Boolean(st.class_applied)
 if(applied&&String(st.class_id)===next.id){
 await client.query('UPDATE player_hero_mode SET hero_species=NULL,updated_at='+nowSql+' WHERE jid=$1',[jid])
 return {ok:true,unchanged:true,firstChoice:false,classId:next.id,classInfo:next,stats:{
-hp:currentDisplay.hp,maxHp:currentDisplay.maxHp,atk:Number(st.atk),def:Number(st.def),spd:Number(st.spd)
+hp:classesOnlyRebootEnabled()&&Number(st.hp)<=0?0:currentDisplay.hp,maxHp:currentDisplay.maxHp,atk:Number(st.atk),def:Number(st.def),spd:Number(st.spd)
 }}
 }
 // Jogadores de classes antigas mantêm os atributos, Despertares e o registro.
 // Não permitir escolher uma classe oculta, mas manter consultas/no-op da atual.
 if(!isSelectablePlayerClass(next.id)){
   throw new Error('Essa classe não está disponível para novas escolhas. Classes antigas continuam preservadas.');
+}
+// Validate before touching the scroll or class stats. A same-class no-op
+// returned above is allowed. Expired lobbies do not block a new choice.
+if(classesOnlyRebootEnabled()){
+ const lote=(await client.query("SELECT 1 FROM raid_lote_jobs WHERE jid=$1 AND status IN ('queued','running') LIMIT 1",[jid])).rows[0]
+ if(lote)throw new Error('Finalize ou cancele o Raidlote antes de trocar de classe.')
+ const raid=(await client.query(`SELECT 1 FROM trevo_games
+ WHERE (game_type='raid' OR game_type LIKE 'raid:%')
+ AND COALESCE(state->'players','{}'::jsonb) ? $1
+ AND (state->>'status'='active' OR (state->>'status'='lobby' AND
+ CASE WHEN jsonb_typeof(state->'expiresAt')='number' THEN (state->>'expiresAt')::numeric>$2 ELSE FALSE END))
+ LIMIT 1`,[jid,Date.now()])).rows[0]
+ if(raid)throw new Error('Finalize ou saia da Raid antes de trocar de classe.')
 }
 let consumedScroll=false
 let nextChangeAt=null
@@ -1098,7 +1118,7 @@ const atk=Math.max(1,neutralAtk+Number(next.atk||0))
 const def=Math.max(1,neutralDef+Number(next.def||0))
 const spd=Math.max(1,neutralSpd+Number(next.spd||0))
 const convertedHp=classHpWithEquipment(st.hp,oldMax,maxHp,gearHp)
-const hp=Math.max(1,convertedHp.hp)
+const hp=classesOnlyRebootEnabled()&&Number(st.hp)<=0?0:Math.max(1,convertedHp.hp)
 await client.query(
 'UPDATE stats SET hp=$1,max_hp=$2,atk=$3,def=$4,spd=$5,class_id=$6,class_applied=TRUE,class_hp_bonus=$7,class_atk_bonus=$8,class_def_bonus=$9,class_spd_bonus=$10,updated_at='+nowSql+' WHERE jid=$11',
 [hp,maxHp,atk,def,spd,next.id,Number(next.hp||0),Number(next.atk||0),Number(next.def||0),Number(next.spd||0),jid]
@@ -3458,7 +3478,7 @@ const beH=b.helmet_id?equipmentStatsAtLevel(b.helmet_id,eqLevel(defenderJid,b.he
 const aeS=a.shield_id?equipmentStatsAtLevel(a.shield_id,eqLevel(attackerJid,a.shield_id),starLevel(attackerJid,a.shield_id)):{critResist:0,critGuard:0}
 const beS=b.shield_id?equipmentStatsAtLevel(b.shield_id,eqLevel(defenderJid,b.shield_id),starLevel(defenderJid,b.shield_id)):{critResist:0,critGuard:0}
 const A={
-jid:attackerJid,name:au?.push_name||'Jogador',
+jid:attackerJid,name:au?.push_name||'Jogador',generalLevel:Number(au?.level||0),
 hp:aHeroStats?heroEffectiveCombatHp(a,aHeroStats,Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)):classCombatHp(a.hp,Number(a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),Number(aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)),maxHp:Number(aHeroStats?.maxHp??aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),
 atk:Math.round((Number(aHeroStats?.atk??aClassStats?.atk??a.atk)+Number(aeW.atk||0)+Number(aeA.atk||0)+Number(aeB.atk||0)+Number(aeH.atk||0)+aEn.atk)*(1+aEn.attackPct)),
 def:Number(aHeroStats?.def??aClassStats?.def??a.def)+Number(aeW.def||0)+Number(aeA.def||0)+Number(aeB.def||0)+Number(aeH.def||0)+aEn.def,
@@ -3471,7 +3491,7 @@ shieldName:aeS.name||null,shieldCritResist:Number(aeS.critResist||0),shieldCritG
 petBonus:aPetBonus,petSpecies:ap?.species||null,petName:aPetBonus?ap?.name||ap?.species:null,petHealUses:0
 }
 const B={
-jid:defenderJid,name:bu?.push_name||'Jogador',
+jid:defenderJid,name:bu?.push_name||'Jogador',generalLevel:Number(bu?.level||0),
 hp:bHeroStats?heroEffectiveCombatHp(b,bHeroStats,Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0)):classCombatHp(b.hp,Number(b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),Number(bClassStats?.maxHp??b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0)),maxHp:Number(bHeroStats?.maxHp??bClassStats?.maxHp??b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),
 atk:Math.round((Number(bHeroStats?.atk??bClassStats?.atk??b.atk)+Number(beW.atk||0)+Number(beA.atk||0)+Number(beB.atk||0)+Number(beH.atk||0)+bEn.atk)*(1+bEn.attackPct)),
 def:Number(bHeroStats?.def??bClassStats?.def??b.def)+Number(beW.def||0)+Number(beA.def||0)+Number(beB.def||0)+Number(beH.def||0)+bEn.def,
@@ -3551,6 +3571,7 @@ const adjustedNoPet=Math.max(1,Math.round(raw*damageWithoutPet))
 const classRoll=Math.random()
 const oldLastProcAttack=from.lastProcAttack
 const attackArgs={classId:from.classId,applied:from.classApplied,critical:crit,
+opponentClassId:to.heroId?null:to.classId,opponentStage:Number(to.awakeningStage||0),opponentApplied:Boolean(to.classApplied)&&!to.heroId,opponentShield:Number(to.shieldCritResist||0)>0||Number(to.shieldCritGuard||0)>0,
 hp:from.hp,maxHp:from.maxHp,attackIndex:from.attackIndex,
 lastProcAttack:oldLastProcAttack,roll:classRoll,awakeningStage:from.awakeningStage,awakeningState:from.awakeningState}
 const initialState=from.heroState;

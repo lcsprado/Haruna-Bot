@@ -24,7 +24,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
   const {initEnchantments}=await import('../src/neon/enchantments-alpha.js')
   const {initRaidLoteStore}=await import('../src/neon/raid-lote-store.js')
   const {initGames,getRaidCatalog,createRaid,joinRaid,startRaid,raidRound,cancelRaid}=await import('../src/neon/games.js')
-  const {PLAYER_CLASSES}=await import('../src/neon/game-catalog.js')
+  const {PLAYER_CLASSES,SELECTABLE_PLAYER_CLASS_IDS}=await import('../src/neon/game-catalog.js')
   const {V2_CONSUMABLE_PRICES}=await import('../src/neon/reboot-progression-rewards.js')
   async function transaction(fn){
     const c=await db.connect()
@@ -46,9 +46,48 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     await initAwakening()
     await initRelics()
     await initEnchantments()
+    await (await import('../src/neon/progression.js')).initProgression()
+    await (await import('../src/neon/daily-v2.js')).initDailyV2()
     await initGames()
     await initRaidLoteStore(db)
     const catalog=getRaidCatalog(),cfg=catalog.find(r=>Number(r.level)===10)
+    if(process.env.ALPHA_V2_TEN_CLASS_QA==='candidate-d'){
+      const {setPlayerClass}=await import('../src/neon/db.js')
+      const jid='5511000099123@s.whatsapp.net',scroll='pergaminho_reclassificacao'
+      await ensureUser(jid,'QA Reclassificação')
+      const getStats=async()=> (await db.query('SELECT * FROM stats WHERE jid=$1',[jid])).rows[0]
+      const countScroll=async()=>Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,scroll])).rows[0]?.quantity||0)
+      const neutral=await getStats(),keys=['max_hp','atk','def','spd'],fields=['hp','atk','def','spd'];
+      const first=await setPlayerClass(jid,SELECTABLE_PLAYER_CLASS_IDS[0]);assert.equal(first.firstChoice,true);assert.equal(await countScroll(),0)
+      await assert.rejects(setPlayerClass(jid,SELECTABLE_PLAYER_CLASS_IDS[1]),/Pergaminho/)
+      await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=10',[jid,scroll])
+      await db.query('UPDATE stats SET hp=0 WHERE jid=$1',[jid]);
+      for(const [i,id] of SELECTABLE_PLAYER_CLASS_IDS.slice(1).entries()){
+        const swapped=await setPlayerClass(jid,id);assert.equal(swapped.consumedScroll,true);assert.equal(await countScroll(),9-i)
+        const st=await getStats();assert.equal(Number(st.hp),0);assert.equal(st.class_id,id);
+        for(const [k,f] of keys.map((k,i)=>[k,fields[i]]))assert.equal(Number(st[k])-Number(st['class_'+f+'_bonus']),Number(neutral[k])-Number(neutral['class_'+f+'_bonus']||0),id+'/'+k)
+        const same=await setPlayerClass(jid,id);assert.equal(same.unchanged,true);assert.equal(same.stats.hp,0);assert.equal(await countScroll(),9-i)
+      }
+      await assert.rejects(setPlayerClass(jid,'pecado_ban'),/Classe inválida/);assert.equal(await countScroll(),1)
+      // Real lobby/active raid must not consume the last scroll or modify class.
+      await db.query('UPDATE users SET level=100 WHERE jid=$1',[jid])
+      await db.query('UPDATE stats SET hp=max_hp WHERE jid=$1',[jid])
+      await db.query('UPDATE wallets SET cash=10000 WHERE jid=$1',[jid])
+      const room='v2-qa-class-lock@g.us',oldClass=(await getStats()).class_id,newClass=SELECTABLE_PLAYER_CLASS_IDS[0]
+      await createRaid(room,jid,'QA Reclassificação',10)
+      const before=await getStats()
+      await assert.rejects(setPlayerClass(jid,newClass),/Raid/)
+      assert.equal(await countScroll(),1);assert.deepEqual(await getStats(),before)
+      await startRaid(room,jid,10)
+      await assert.rejects(setPlayerClass(jid,newClass),/Raid/)
+      assert.equal(await countScroll(),1);assert.equal((await getStats()).class_id,oldClass)
+      const {withdrawRaid}=await import('../src/neon/games.js')
+      await withdrawRaid(room,jid,10)
+      const swapped=await setPlayerClass(jid,newClass)
+      assert.equal(swapped.consumedScroll,true);assert.equal(await countScroll(),0)
+      console.log('ALPHA_V2_RECLASS_RAID_LOCK_OK',{lobbyBlocked:true,activeBlocked:true,scrollPreserved:true,afterExitAllowed:true})
+      console.log('ALPHA_V2_TEN_CLASS_RECLASS_OK',{classes:SELECTABLE_PLAYER_CLASS_IDS.length,deadHpPreserved:true,noDuplicateStats:true,scrollAtomic:true});
+    }
     assert.equal(cfg.keyPrice,2000)
     assert.equal(Number(cfg.hp),9500)
     assert.ok(!catalog.some(r=>Number(r.level)===75))
@@ -108,9 +147,17 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal(outcome.rewards.length,4)
     assert.equal(outcome.rewards.reduce((sum,p)=>sum+p.damage,0),active.maxHp)
     assert.equal(outcome.rewards.reduce((sum,p)=>sum+p.cash,0),4*cfg.keyPrice+1440)
+    const raidDailyCredit=async jid=>{
+      const rows=(await db.query("SELECT amount,note FROM transactions WHERE to_jid=$1 AND type='daily_v2' AND note LIKE 'daily:%'",[jid])).rows
+      assert.equal(rows.length,1,'a primeira atividade do dia deve pagar exatamente um diário')
+      assert.ok([4500,5000,5500,6000,6500].includes(Number(rows[0].amount)),'diário fora da tabela V2')
+      const claims=(await db.query("SELECT count(*)::int AS n FROM daily_reward_claims WHERE jid=$1 AND reward_type='daily'",[jid])).rows[0].n
+      assert.equal(Number(claims),1,'resgate diário duplicado')
+      return Number(rows[0].amount)
+    }
     for(const reward of outcome.rewards){
       const wallet=(await db.query('SELECT cash FROM wallets WHERE jid=$1',[reward.jid])).rows[0]
-      assert.equal(Number(wallet.cash),98000+reward.cash)
+      assert.equal(Number(wallet.cash),98000+reward.cash+await raidDailyCredit(reward.jid))
       assert.ok(reward.awardedExp>0)
       const qty=(await db.query("SELECT COUNT(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note='raid_10'",[reward.jid])).rows[0].n
       assert.equal(qty,1)
@@ -236,7 +283,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal(highOutcome.rewards.reduce((sum,r)=>sum+r.cash,0),264000)
     for(const reward of highOutcome.rewards){
       assert.ok(reward.damage>=highStart.maxHp*.05)
-      assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[reward.jid])).rows[0].cash),40000+reward.cash)
+      assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[reward.jid])).rows[0].cash),40000+reward.cash+await raidDailyCredit(reward.jid))
       assert.equal(Number((await db.query("SELECT COUNT(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note='raid_70'",[reward.jid])).rows[0].n),1)
     }
     clock+=8000
@@ -278,7 +325,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal((await request('GET',root+'/health')).status,200)
     const catalogResponse=await request('GET',root+'/catalog')
     assert.equal(catalogResponse.status,200)
-    assert.deepEqual(catalogResponse.body.data.classes.map(c=>c.id).sort(),roles.slice().sort())
+    assert.deepEqual(catalogResponse.body.data.classes.map(c=>c.id).sort(),[...SELECTABLE_PLAYER_CLASS_IDS].sort())
     assert.ok(!catalogResponse.body.data.raids.some(r=>Number(r.level)===75))
     assert.equal((await request('GET',root+'/me/event-center')).status,401)
     const codeA=await createWebLinkCode(jids[0]),codeB=await createWebLinkCode(jids[1])
@@ -344,7 +391,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal((await request('POST',root+'/auth/logout',{},fresh.body.token)).status,200)
     assert.equal((await request('GET',root+'/me/event-center',undefined,fresh.body.token)).status,401)
     // No secret, token, phone or password is included in the marker.
-    console.log('ALPHA_V2_WEB_HTTP_OK',JSON.stringify({passwordRequired:true,codeSingleUse:true,sessionIsolation:true,legacyTokenDenied:true,foreignPetDenied:true,recoveryRevokes:true,logoutRevokes:true,catalogFourClasses:true}))
+    console.log('ALPHA_V2_WEB_HTTP_OK',JSON.stringify({passwordRequired:true,codeSingleUse:true,sessionIsolation:true,legacyTokenDenied:true,foreignPetDenied:true,recoveryRevokes:true,logoutRevokes:true,catalogClasses:SELECTABLE_PLAYER_CLASS_IDS.length}))
     if(process.env.ALPHA_V2_BROWSER_CI==='1'){
       const {initProgression}=await import('../src/neon/progression.js')
       const {initLoans}=await import('../src/neon/loans.js')
@@ -403,7 +450,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         await page.locator('#nav [data-page=character]').click()
         await page.getByRole('heading',{name:'Seu personagem'}).waitFor()
         const classes=await page.locator('#content [data-character-select]').evaluateAll(buttons=>buttons.map(x=>x.dataset.characterSelect).sort())
-        assert.deepEqual(classes,roles.slice().sort())
+        assert.deepEqual(classes,[...SELECTABLE_PLAYER_CLASS_IDS].sort())
         assert.equal(await page.locator('#content .collab-hero-card').count(),0)
         // No group linked means no group raid buttons.
         await page.locator('#nav [data-page=raids]').click()
@@ -427,7 +474,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         await page.locator('#nav [data-page=character]').click()
         await page.getByRole('heading',{name:'Seu personagem'}).waitFor()
         assert.equal(await page.locator('#sidebar').evaluate(el=>el.classList.contains('open')),false)
-        assert.equal(await page.locator('#content [data-character-select]').count(),4)
+        assert.equal(await page.locator('#content [data-character-select]').count(),SELECTABLE_PLAYER_CLASS_IDS.length)
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile horizontal overflow')
         await page.locator('#menuBtn').click()
         await page.locator('#logoutBtn').click()
@@ -436,7 +483,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         assert.equal(await page.evaluate(()=>localStorage.getItem('alphaWebTokenV1')),null)
         assert.deepEqual(jsErrors,[])
         assert.deepEqual(failures,[])
-        console.log('ALPHA_V2_CHROMIUM_OK',JSON.stringify({desktop:true,mobile390:true,fourClasses:true,oldAccountClearedOnCode:true,reloadRequiresPassword:true,accountSwitch:true,logout:true}))
+        console.log('ALPHA_V2_CHROMIUM_OK',JSON.stringify({desktop:true,mobile390:true,catalogClasses:SELECTABLE_PLAYER_CLASS_IDS.length,oldAccountClearedOnCode:true,reloadRequiresPassword:true,accountSwitch:true,logout:true}))
         await context.close()
         // A separate browser context allows the real service worker to install.
         // Seed a deliberately obsolete cache before loading the current shell.
@@ -666,6 +713,217 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
         assert.equal(await credit(['dinheiro','corre'],500),500)
         console.log('ALPHA_V2_OWNER_ALL_EVENTS_OK',JSON.stringify({scheduled:8,active:8,noStacking:true,budgeted:true,cancelled:8}))
       }finally{clock=priorClock}
+    }
+    if(process.env.ALPHA_V2_TEN_CLASS_QA==='candidate-d'){
+      // Same real item IDs, levels, stars, potion stock and stage for all classes.
+      // No external accounts, no pets, no production data. Preserve all real payout policies.
+      const {setPlayerClass}=await import('../src/neon/db.js')
+      const reports=[],loteReports=[]
+      const {startTimedRaidLoteSession,reserveNextRaidLoteAttempt,settleRaidLoteAttempt,cancelRaidLote}=await import('../src/neon/raid-lote-store.js')
+      const {raidLoteQuote,raidLoteCashPayout,raidLoteRelativePolicy,raidLoteRelativeCash,raidLoteReward,raidLoteRelativeXp}=await import('../src/neon/raid-lote-policy.js')
+      let seed=1873911
+      Math.random=()=>{seed=(seed+0x6d2b79f5)>>>0;let y=Math.imul(seed^(seed>>>15),1|seed);y^=y+Math.imul(y^(y>>>7),61|y);return ((y^(y>>>14))>>>0)/4294967296}
+      for(const [index,id] of SELECTABLE_PLAYER_CLASS_IDS.entries()){
+        const jid='5511000088'+String(index).padStart(3,'0')+'@s.whatsapp.net',cl=PLAYER_CLASSES[id]
+        await ensureUser(jid,'QA economia '+id)
+        await setPlayerClass(jid,id)
+        await db.query('UPDATE users SET level=100,exp=0 WHERE jid=$1',[jid])
+        await db.query('UPDATE player_class_levels SET level=100,xp=0 WHERE jid=$1 AND class_id=$2',[jid,id])
+        await db.query('INSERT INTO player_awakenings(jid,stage) VALUES($1,5) ON CONFLICT(jid) DO UPDATE SET stage=5',[jid])
+        const items=['foice_abismo','manto_abismo_eterno']
+        const max=100+99*8+cl.hp+215
+        const gearHp=items.reduce((sum,item)=>sum+equipmentStatsAtLevel(item,10,5).hp,0)
+        await db.query('UPDATE stats SET hp=$2,max_hp=$3,atk=$4,def=$5,spd=$6,weapon_id=$7,armor_id=$8 WHERE jid=$1',[jid,max+gearHp,max,10+99*2+cl.atk+43,5+99+cl.def+43,10+99+cl.spd,...items])
+        for(const item of items){
+          await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[jid,item])
+          await db.query('INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10',[jid,item])
+          await db.query('INSERT INTO equipment_star_forges(jid,item_id,stars,level) VALUES($1,$2,5,10) ON CONFLICT(jid,item_id) DO UPDATE SET stars=5,level=10',[jid,item])
+        }
+        for(const lv of [25,40]){
+          const cfg=catalog.find(r=>Number(r.level)===lv),chat='v2-qa-economy-'+id+'-'+lv+'@g.us',initial=1000000,qty=100
+          await db.query('UPDATE wallets SET cash=$2 WHERE jid=$1',[jid,initial])
+          await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+          await db.query("INSERT INTO inventories(jid,item_id,quantity) VALUES($1,'elixir_supremo',$2) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=$2",[jid,qty])
+          await createRaid(chat,jid,'QA '+id,lv)
+          const started=await startRaid(chat,jid,lv)
+          assert.equal(started.status,'active');assert.equal(started.hp,started.maxHp)
+          let result
+          for(let n=0;n<=Math.ceil(Number(started.durationMinutes||cfg.durationMinutes)*60/8)+2;n++){
+            clock+=8000
+            result=await raidRound(chat,lv)
+            if(result.victory||result.failed)break
+          }
+          const state=(await db.query('SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type=$2',[chat,'raid:'+lv])).rows[0].state
+          const remaining=Number((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='elixir_supremo'",[jid])).rows[0].quantity)
+          const spent=(qty-remaining)*V2_CONSUMABLE_PRICES.elixir_supremo
+          const reward=result?.rewards?.find(r=>r.jid===jid)
+          const ledger=(await db.query("SELECT count(*)::int AS n,coalesce(sum(amount),0) AS cash FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_'+lv])).rows[0]
+          assert.equal(Number(ledger.n),result?.victory?1:0,'liquidação duplicada/ausente '+id+'/'+lv)
+          assert.equal(Number(ledger.cash),Number(reward?.cash||0),'crédito real divergente '+id+'/'+lv)
+          if(result?.victory){assert.equal(Number(reward.damage),Number(started.maxHp));assert.ok(Number(reward.awardedExp)>0)}
+          const daily=(await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='daily_v2' AND note LIKE 'daily:%'",[jid])).rows[0].n
+          assert.ok(Number(daily)<=1,'diário duplicado')
+          reports.push({class:id,raid:lv,victory:Boolean(result?.victory),reason:result?.reason||null,rounds:state.round,remainingBossHp:state.hp,keyCost:Number(cfg.keyPrice),cash:Number(reward?.cash||0),xp:Number(reward?.awardedExp||0),potions:qty-remaining,consumableCost:spent,net:Number(reward?.cash||0)-Number(cfg.keyPrice)-spent})
+          assert.ok(result?.victory||result?.failed,'Raid não terminou: '+id+'/'+lv)
+          // Two additional manual victories use the real engine, not fabricated
+          // transaction rows. Together with the measured manual raid, unlock the package.
+          const getCatalog=()=>catalog
+          const request={jid,level:lv,durationHours:4,requestKey:'qa-ten-class-'+id+'-'+lv,confirmed:true,usePet:false}
+          clock=realNow()+1000
+          await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+          await assert.rejects(startTimedRaidLoteSession(db,request,{getCatalog}),/3 vitórias manuais/)
+          for(let run=2;run<=3;run++){
+            const room=chat.replace('@g.us','-unlock-'+run+'@g.us')
+            await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+            await createRaid(room,jid,'QA '+id,lv)
+            await startRaid(room,jid,lv)
+            let done
+            for(let n=0;n<=Math.ceil(Number(cfg.durationMinutes)*60/8)+2;n++){
+              clock+=8000;done=await raidRound(room,lv)
+              if(done.victory||done.failed)break
+            }
+            assert.equal(done?.victory,true,'pré-requisito manual '+id+'/'+lv+'/'+run)
+          }
+          const manualWins=Number((await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_'+lv])).rows[0].n)
+          assert.equal(manualWins,3)
+          // NOW() in PostgreSQL is the real clock; align the test's simulated clock
+          // before buying a four-hour session and advance only actual round cadence.
+          clock=realNow()+1000
+          await db.query('UPDATE wallets SET cash=$2,bank=0 WHERE jid=$1',[jid,initial])
+          await db.query('UPDATE stats SET hp=$2 WHERE jid=$1',[jid,max+gearHp])
+          await db.query("UPDATE inventories SET quantity=0 WHERE jid=$1 AND item_id=$2",[jid,cfg.keyId])
+          await db.query("UPDATE inventories SET quantity=$2 WHERE jid=$1 AND item_id='elixir_supremo'",[jid,qty])
+          const playerLevel=Number((await db.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0].level)
+          const policy=raidLoteRelativePolicy(playerLevel,lv)
+          const session=await startTimedRaidLoteSession(db,{...request,quotedPlayerLevel:playerLevel},{getCatalog})
+          // A real queued package must reject reclassification, even if the
+          // player owns a scroll; the old combat build and inventory survive.
+          const scroll='pergaminho_reclassificacao',other=SELECTABLE_PLAYER_CLASS_IDS.find(c=>c!==id)
+          await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[jid,scroll])
+          await assert.rejects(setPlayerClass(jid,other),/Raidlote/)
+          assert.equal((await db.query('SELECT class_id FROM stats WHERE jid=$1',[jid])).rows[0].class_id,id)
+          assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,scroll])).rows[0].quantity),1)
+          assert.equal(session.job.reward_rule_version,policy.version)
+          assert.equal(Number(session.job.reward_player_level),playerLevel)
+          const quote=raidLoteQuote(cfg.keyPrice,1,0)
+          assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial,'contratação não deve debitar antes da reserva')
+          const reserved=await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog})
+          assert.equal(reserved.status,'reserved')
+          const replay=await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog})
+          assert.equal(replay.status,'resume');assert.equal(replay.attempt.id,reserved.attempt.id)
+          assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial-quote.totalPrice,'chave/taxa duplicada')
+          const a=reserved.attempt
+          const startedLote=await startRaid(a.raid_chat,jid,lv,{loteAttemptId:a.id})
+          await assert.rejects(setPlayerClass(jid,other),/Raidlote/)
+          assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,scroll])).rows[0].quantity),1)
+          assert.equal(startedLote.mode,'lote');assert.equal(startedLote.hp,startedLote.maxHp)
+          let done
+          for(let n=0;n<=Math.ceil(Number(cfg.durationMinutes)*60/8)+2;n++){
+            clock+=8000;done=await raidRound(a.raid_chat,lv)
+            if(done.victory||done.failed)break
+          }
+          assert.equal(done?.victory,true,'Raidlote não venceu '+id+'/'+lv)
+          const settled=await settleRaidLoteAttempt(db,a.id)
+          assert.equal(settled.status,'won')
+          assert.equal((await settleRaidLoteAttempt(db,a.id)).status,'already_settled')
+          const payout=done.rewards.find(r=>r.jid===jid)
+          const receipt=(await db.query('SELECT reward_summary FROM raid_lote_attempts WHERE id=$1',[a.id])).rows[0].reward_summary
+          assert.equal(receipt.rewardRuleVersion,policy.version)
+          assert.equal(receipt.rewardPlayerLevel,playerLevel)
+          assert.equal(Number(payout.cash),raidLoteRelativeCash(raidLoteCashPayout(Number(reward.cash),Number(cfg.keyPrice)),Number(cfg.keyPrice),policy))
+          const paid=(await db.query("SELECT count(*)::int AS n,coalesce(sum(amount),0) AS cash FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_lote_'+lv])).rows[0]
+          assert.equal(Number(paid.n),1);assert.equal(Number(paid.cash),Number(payout.cash))
+          const rem=Number((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='elixir_supremo'",[jid])).rows[0].quantity)
+          const potionCost=(qty-rem)*V2_CONSUMABLE_PRICES.elixir_supremo
+          const row=(await db.query('SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type=$2',[a.raid_chat,'raid:'+lv])).rows[0].state
+          assert.ok(Number(payout.awardedExp)>0)
+          assert.equal(Number(receipt.rewards[0].exp),Number(payout.awardedExp))
+          assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),initial-quote.totalPrice+Number(payout.cash),'saldo líquido do pacote divergente')
+          loteReports.push({class:id,raid:lv,rounds:row.round,charged:quote.totalPrice,cash:payout.cash,xp:payout.awardedExp,fragments:receipt.rewards[0].material||null,potions:qty-rem,net:Number(payout.cash)-quote.totalPrice-potionCost,rewardRule:policy.version})
+          await cancelRaidLote(db,jid)
+          assert.equal((await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog})).status,'cancelled')
+        }
+      }
+      assert.equal(reports.length,20)
+      console.log('ALPHA_V2_TEN_CLASS_RAID_ECONOMY',JSON.stringify(reports))
+      assert.equal(loteReports.length,20)
+      console.log('ALPHA_V2_TEN_CLASS_RAIDLOTE_ECONOMY',JSON.stringify(loteReports))
+      // Observational PvP audit using real battle(), locked SQL stats, gear,
+      // actual shield and full vital team. NOT a substitute for the large gate.
+      const matrixIds=SELECTABLE_PLAYER_CLASS_IDS.map((_,index)=>'5511000088'+String(index).padStart(3,'0')+'@s.whatsapp.net')
+      const specs=['cervo_aurora_viva','guardiao_nucleo_vital','quimera_rubra']
+      const auditMatrix=[]
+      const arm='manto_abismo_eterno',weapon='foice_abismo',shield='escudo_runico'
+      const gearMax=equipmentStatsAtLevel(weapon,10,5).hp+equipmentStatsAtLevel(arm,10,5).hp
+      const potionSnapshot=async()=> (await db.query("SELECT jid,item_id,quantity FROM inventories WHERE jid=ANY($1::text[]) AND (item_id LIKE 'pocao%' OR item_id='elixir_supremo') ORDER BY jid,item_id",[matrixIds])).rows
+      const beforePotions=await potionSnapshot()
+      const resetFighter=async(index,withPets,weak=false)=>{
+        const jid=matrixIds[index],id=SELECTABLE_PLAYER_CLASS_IDS[index],cl=PLAYER_CLASSES[id],baseHp=100+99*8+cl.hp+215
+        const actualGearHp=weak?equipmentStatsAtLevel(weapon,10,5).hp:gearMax
+        await db.query('UPDATE users SET level=100,exp=0 WHERE jid=$1',[jid])
+        await db.query('UPDATE stats SET hp=$2,max_hp=$3,atk=$4,def=$5,spd=$6,weapon_id=$7,armor_id=$8,shield_id=$9 WHERE jid=$1',[jid,baseHp+actualGearHp,baseHp,10+99*2+cl.atk+43,5+99+cl.def+43,10+99+cl.spd,weapon,weak?null:arm,withPets?shield:null])
+        await db.query('DELETE FROM cooldowns WHERE key=$1',['battle:'+jid])
+        if(withPets){
+          await db.query('UPDATE pet_collection SET hp=max_hp,energy=$2 WHERE jid=$1',[jid,petMaxEnergy(100,specs[0])])
+          await db.query('UPDATE pets SET hp=max_hp,energy=$2 WHERE jid=$1',[jid,petMaxEnergy(100,specs[0])])
+        }
+        return jid
+      }
+      for(const scenario of ['equalGear','gearAdvantage','vitalShield']){
+        const withPets=scenario==='vitalShield'
+        if(withPets){
+          for(const jid of matrixIds){
+            await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[jid,shield])
+            await db.query('INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10',[jid,shield])
+            for(const [slot,sp] of specs.entries()){
+              const xp=9900,hp=petMaxHp(100,xp,sp),energy=petMaxEnergy(100,sp)
+              const {rows}=await db.query('INSERT INTO pet_collection(jid,species,name,level,xp,hp,max_hp,energy,active) VALUES($1,$2,$2,100,$3,$4,$4,$5,$6) RETURNING id',[jid,sp,xp,hp,energy,slot===0])
+              await db.query('INSERT INTO pet_team(jid,slot,pet_id) VALUES($1,$2,$3)',[jid,slot+1,rows[0].id])
+              if(slot===0)await db.query('INSERT INTO pets(jid,species,name,level,xp,hp,max_hp,energy) VALUES($1,$2,$2,100,$3,$4,$4,$5)',[jid,sp,xp,hp,energy])
+            }
+          }
+        }
+        const rows=[],counts=Object.fromEntries(SELECTABLE_PLAYER_CLASS_IDS.map(id=>[id,0]))
+        let gearWins=0,maxRounds=0
+        for(let i=0;i<matrixIds.length;i++)for(let j=i+1;j<matrixIds.length;j++){
+          let aWins=0
+          for(let k=0;k<4;k++)for(const flip of [false,true]){
+            const attackerIndex=flip?j:i,defenderIndex=flip?i:j
+            // Alternate stronger side independently of the attacker/defender order.
+            const strong=scenario==='gearAdvantage'?(k%2===0?i:j):null
+            const a=await resetFighter(attackerIndex,withPets,strong!==null&&strong!==attackerIndex)
+            const b=await resetFighter(defenderIndex,withPets,strong!==null&&strong!==defenderIndex)
+            let s=(87129317+i*100000+j*1000+k*17+(flip?1:0))>>>0
+            Math.random=()=>{s=(s+0x6d2b79f5)>>>0;let y=Math.imul(s^(s>>>15),1|s);y^=y+Math.imul(y^(y>>>7),61|y);return ((y^(y>>>14))>>>0)/4294967296}
+            clock+=1000
+            const result=await battle(a,b)
+            assert.equal(result.ok,true);assert.equal(result.decidedByLimit,false)
+            assert.equal(result.final.noRoundLimit,true);assert.equal(result.final.noPotions,true)
+            assert.ok(result.ending.attackerHp===0||result.ending.defenderHp===0)
+            const persisted=(await db.query('SELECT jid,hp FROM stats WHERE jid=ANY($1::text[])',[a===b?[a]:[a,b]])).rows
+            assert.equal(Number(persisted.find(p=>p.jid===a).hp),result.final.attackerHp)
+            assert.equal(Number(persisted.find(p=>p.jid===b).hp),result.final.defenderHp)
+            if(withPets){
+              for(const p of [result.opening.attacker,result.opening.defender]){
+                assert.ok(p.vitalPulseRate>0,'sinergia vital não aplicada')
+                assert.ok(p.shieldCritResist>0||p.shieldCritGuard>0,'escudo não aplicado')
+              }
+            }
+            assert.ok(matrixIds.includes(result.winner.jid))
+            const index=matrixIds.indexOf(result.winner.jid)
+            counts[SELECTABLE_PLAYER_CLASS_IDS[index]]++
+            if(index===i)aWins++
+            if(index===strong)gearWins++
+            maxRounds=Math.max(maxRounds,result.roundCount)
+          }
+          rows.push({a:SELECTABLE_PLAYER_CLASS_IDS[i],b:SELECTABLE_PLAYER_CLASS_IDS[j],aWins,duels:8})
+        }
+        auditMatrix.push({scenario,duels:360,gearWins:scenario==='gearAdvantage'?gearWins:null,counts,maxRounds,pairs:rows})
+      }
+      assert.deepEqual(await potionSnapshot(),beforePotions,'PvP não pode consumir poções')
+      console.log('ALPHA_V2_REAL_PVP_MATRIX',JSON.stringify(auditMatrix))
+
+      // Observational economic audit: net and efficiency require separate approval.
     }
     console.log('ALPHA_V2_REAL_CI',JSON.stringify({rounds,participants:4,damage:active.maxHp,cashPool:9440,xpTracked:quota.used,cooldownClaims:1,soloRaid70Blocked:true,legacyMultipliersBlocked:true,pvpBilateral:true,dungeon:true,potionConsumed:true,realPetEnergyAndVitalSynergy:true}))
   }finally{
