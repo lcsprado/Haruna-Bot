@@ -6,6 +6,7 @@ import {siegeBetaAuthorizedSet} from './clan-siege-beta-access.js';
 import {ensureSiegeEventRewardsSchema,grantSiegeEventRewards,brtSiegeDay,SIEGE_EVENT_DATE} from './clan-siege-event-rewards-20261104.js';
 import {ensureSiegeWeeklyXpSchema,grantSiegeWeeklyXp,SIEGE_WEEKLY_XP} from './clan-siege-weekly-xp.js';
 import {ensureSiegeShieldRewardSchema,grantSiegeShieldReward,SIEGE_SHIELD_REWARD_DATE} from './clan-siege-shield-reward-20261114.js';
+import {ensureSiegeHelmetRewardSchema,grantSiegeHelmetReward,SIEGE_HELMET_REWARD_DATE} from './clan-siege-helmet-reward-20261128.js';
 import {ensureClanFortressSchema,clanFortressCombatSnapshot,clanFortressStatus,clanFortressUpgrade} from './clan-fortress.js';
 import {resolveSiegeRoundV4,validateSiegeV4Move} from './clan-siege-v4.js';
 import {siegeV6ActivePlayers,siegeV6NextTurns,SIEGE_V6_MIN_PLAYERS,SIEGE_V6_MAX_PLAYERS} from './clan-siege-v6-roster.js';
@@ -108,6 +109,7 @@ export async function ensureClanSiegeSchema(){
     await ensureSiegeEventRewardsSchema(db);
     await ensureSiegeWeeklyXpSchema(db);
     await ensureSiegeShieldRewardSchema(db);
+    await ensureSiegeHelmetRewardSchema(db);
     // Prepara a tabela de upgrades na inicialização, mesmo sem alguém abrir o Web.
     await ensureClanFortressSchema();
   })().catch(e=>{schemaPromise=null;throw e});
@@ -240,6 +242,7 @@ export async function startDailyClanSiege(nowMs=now()){
       '🏰 *CERCO AO CASTELO — GUERRA SEMANAL INICIADA!*',
       '⏰ Início programado: *'+(schedule.recovery?'sábado 28/11 às 22h':schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':'sábado às 21h30')+'*, horário de Brasília.',
       '🔵 '+teams[0].name+' × 🔴 '+teams[1].name,
+      schedule.day===SIEGE_HELMET_REWARD_DATE?'🪖 Prêmio exclusivo de hoje: Elmo da Sentinela de Ferro (épico, +45 DEF e +120 HP) para cada campeão com no mínimo 2 rodadas.':'',
       '🏰 Fortalezas: Azul '+blueFortress.maxHp+' HP / +'+Math.round(blueFortress.attackPct*100)+'% ATK / -'+(blueFortress.defensePct*100).toFixed(1)+'% dano; Vermelho '+redFortress.maxHp+' HP / +'+Math.round(redFortress.attackPct*100)+'% ATK / -'+(redFortress.defensePct*100).toFixed(1)+'% dano.',
       expanded
         ? '⚔️ 6 rodadas de 5 minutos. Até 6 jogadores por clã; a cada rodada 2 por clã atuam em rodízio justo. Cada participante recebe pelo menos 2 turnos.'
@@ -424,6 +427,7 @@ async function advance(conn,match){
     const weeklyXp=r.finished?await grantSiegeWeeklyXp(conn,updated):null;
     // 14/11: claim idempotente na mesma transação de conclusão do Cerco.
     const shieldPrize=r.finished?await grantSiegeShieldReward(conn,updated):null;
+    const helmetPrize=r.finished?await grantSiegeHelmetReward(conn,updated):null;
     const winner=r.winner===null?'Empate':r.winner===String(match.blue_clan_id)?'Clã Azul':'Clã Vermelho';
     await notice(conn,match.chat_jid,[
       '🏰 *CERCO AO CASTELO — RODADA '+match.round+'/'+MAX_ROUNDS+'*',
@@ -453,6 +457,7 @@ async function advance(conn,match){
         weeklyXp.losers+' vices × '+SIEGE_WEEKLY_XP.loser.toLocaleString('pt-BR')+' XP; '+
         weeklyXp.draws+' empates × '+SIEGE_WEEKLY_XP.draw.toLocaleString('pt-BR')+' XP. Mínimo 2 rodadas jogadas por pessoa.':
         '🌟 XP semanal: ninguém atingiu as 2 rodadas mínimas para premiação.'):'',
+      helmetPrize?(helmetPrize.draw?'⚔️ Elmo da Sentinela de Ferro: empate, nenhum elmo entregue.':helmetPrize.delivered?'🪖 *PRÊMIO ESPECIAL ENTREGUE:* '+helmetPrize.delivered+' Elmo(s) da Sentinela de Ferro aos campeões com no mínimo 2 rodadas.':'🪖 Nenhum campeão atingiu as 2 rodadas mínimas para receber o elmo.'):'',
       shieldPrize?(shieldPrize.draw?
         '🛡️ Bastião do Eclipse: empate, nenhum escudo entregue.':
         shieldPrize.delivered?
