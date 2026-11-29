@@ -1805,8 +1805,8 @@ ${bonusSummary}
 🔥 Daily: *${Number(streak.streak||0)} dia(s)* • Recorde: *${Number(streak.bestStreak||0)}*
 🗡️ Arma: *${p.weapon_name||'Sem arma'} Lv.${Number(p.weapon_level||1)}${Number(p.weapon_stars||1)>1?' • 🌟 '+Number(p.weapon_stars)+'/5':''}*
 🥋 Armadura: *${p.armor_name||'Sem armadura'} Lv.${Number(p.armor_level||1)}${Number(p.armor_stars||1)>1?' • 🌟 '+Number(p.armor_stars)+'/5':''}*
-👢 Botas: *${p.boot_name||'Sem botas'} Lv.${Number(p.boot_level||1)}*
-🪖 Elmo: *${p.helmet_name||'Nenhum'}*
+👢 Botas: *${p.boot_name||'Sem botas'}*${p.boot_id?' Lv.'+Number(p.boot_level||1)+(Number(p.boot_stars||1)>1?' • 🌟 '+Number(p.boot_stars)+'/5':''):''}
+🪖 Elmo: *${p.helmet_name||'Nenhum'}*${p.helmet_id?' Lv.'+Number(p.helmet_level||1)+(Number(p.helmet_stars||1)>1?' • 🌟 '+Number(p.helmet_stars)+'/5':''):''}
 🛡️ Escudo: *${p.shield_name||'Nenhum'}*${p.shield_id?' Lv.'+p.shield_level+' • 🌟 '+formatProfileShieldStars(p.shield_stars||1)+' • -'+pct(p.shield_crit_resist*100)+' p.p. chance CRIT inimigo • -'+pct(p.shield_crit_guard*100)+'% bônus dano CRIT':''}
 ⚜️ Insígnia: *${relics.active?.name||'Nenhuma ativa'}*
 ${relics.active?'✨ Efeito: '+relics.active.effect+'\n':''}${petLine}
@@ -4587,7 +4587,7 @@ const equipmentCopyLabel=i=>i.sourceKind==='star'
 ?'🌟 *FORJADA '+forgeStarsIcon(i.stars)+'* • bônus *'+forgeBonusText(i.stars)+'*'
 :'⚪ *COMUM* • ×'+Number(i.tierQuantity||1)+' cópia(s)'
 const activeCopyLabel=(p,category)=>{
-const stars=Number(category==='weapon'?p?.weapon_stars:category==='armor'?p?.armor_stars:category==='helmet'?p?.helmet_stars:category==='shield'?p?.shield_stars:1)
+const stars=Number(category==='weapon'?p?.weapon_stars:category==='armor'?p?.armor_stars:category==='helmet'?p?.helmet_stars:category==='shield'?p?.shield_stars:p?.boot_stars)
 const level=Number(category==='weapon'?p?.weapon_level:category==='armor'?p?.armor_level:category==='helmet'?p?.helmet_level:category==='shield'?p?.shield_level:p?.boot_level)||1
 return (stars>1?'🌟 FORJADA '+forgeStarsIcon(stars)+' ('+forgeBonusText(stars)+')':'⚪ COMUM')+' • ⭐ Lv.'+level
 }
@@ -13169,8 +13169,8 @@ ${heroSheetStatus?formatPlayableHeroCombatSheet(heroSheetStatus,{compact:true}):
 👹 CRIT Boss/Raid: ${bossCritPct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% (${gearCritPct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% equipamento + ${Number(statusPetBonus.critPct||0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% pet)
 🗡️ Arma: ${p.weapon_name} *Lv.${p.weapon_level||1}*
 🥋 Armadura: ${p.armor_name} *Lv.${p.armor_level||1}*
-👢 Botas: ${p.boot_name||'Nenhuma'} *Lv.${p.boot_level||1}*
-🪖 Elmo: *${p.helmet_name||'Nenhum'}*
+👢 Botas: ${p.boot_name||'Nenhuma'}${p.boot_id?' *Lv.'+Number(p.boot_level||1)+'*'+(Number(p.boot_stars||1)>1?' • 🌟 '+Number(p.boot_stars)+'/5':''):''}
+🪖 Elmo: *${p.helmet_name||'Nenhum'}*${p.helmet_id?' Lv.'+Number(p.helmet_level||1)+(Number(p.helmet_stars||1)>1?' • 🌟 '+Number(p.helmet_stars)+'/5':''):''}
 🛡️ Escudo: *${p.shield_name||'Nenhum'}*${p.shield_id?' Lv.'+p.shield_level+' • -'+Number(p.shield_crit_resist*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p. CRIT adversário':''}
 🏆 Vitórias: ${p.win}
 💀 Derrotas: ${p.loss}`
