@@ -3237,23 +3237,12 @@ remaining:Number(chosen.quantity)-1
 }
 })
 }
-export async function getCombatProfile(jid) {
-const p=await getProfile(jid)
-if(!p) return null
-const levels=await getEquipmentLevels(jid,[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id,p.shield_id])
-const stars=await getEquipmentStarLevels(jid,[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id,p.shield_id])
+export function calculateCombatEquipment(p,levels={},stars={},enchantRows=[],classActive=Boolean(p.class_applied)){
 const weapon=p.weapon_id?equipmentStatsAtLevel(p.weapon_id,levels[p.weapon_id]||1,stars[p.weapon_id]||1):null
 const armor=p.armor_id?equipmentStatsAtLevel(p.armor_id,levels[p.armor_id]||1,stars[p.armor_id]||1):null
 const boots=p.boot_id?equipmentStatsAtLevel(p.boot_id,levels[p.boot_id]||1,stars[p.boot_id]||1):null
 const helmet=p.helmet_id?equipmentStatsAtLevel(p.helmet_id,levels[p.helmet_id]||1,stars[p.helmet_id]||1):null
 const shield=p.shield_id?equipmentStatsAtLevel(p.shield_id,levels[p.shield_id]||1,stars[p.shield_id]||1):null
-const enchantedIds=[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id].filter(Boolean)
-const enchantRows=(await db.query(`
-SELECT stone_id,quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE jid=$1 AND item_id=ANY($2::text[]) AND EXISTS (SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0)
-UNION ALL
-SELECT 'selo_poder_5pct_alpha_20261019'::text AS stone_id,1::integer AS quantity,'[]'::jsonb AS upgrade_levels
-FROM inventories WHERE jid=$1 AND item_id='selo_poder_5pct_alpha_20261019' AND quantity>0
-`,[jid,enchantedIds])).rows
 const enchantMap={...STONE_EFFECTS,selo_poder_5pct_alpha_20261019:['attackPct',.05]}
 const ench={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0}
 for(const row of enchantRows){
@@ -3265,22 +3254,12 @@ const a=armor||{atk:0,def:0,hp:0,spd:0,crit:0,name:'Nenhuma',level:1}
 const b=boots||{atk:0,def:0,hp:0,spd:0,crit:0,name:'Nenhuma',level:1}
 const h=helmet||{atk:0,def:0,hp:0,spd:0,crit:0,name:'Nenhum',level:1}
 const sh=shield||{name:'Nenhum',level:1,critResist:0,critGuard:0}
-const scrollR=await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,'pergaminho_reclassificacao'])
-const classScrolls=Number(scrollR.rows[0]?.quantity||0)
-const classChangeRemaining=0
 const gearHp=Number(w.hp||0)+Number(a.hp||0)+Number(b.hp||0)+Number(h.hp||0)
-const activeHeroMode=classesOnlyRebootEnabled()?{rows:[]}:await db.query(`SELECT 1 FROM player_hero_mode m WHERE m.jid=$1 AND m.hero_species IS NOT NULL
-  AND EXISTS(SELECT 1 FROM pet_collection c WHERE c.jid=m.jid AND c.species=m.hero_species) LIMIT 1`,[jid])
-const classActive=Boolean(p.class_applied)&&activeHeroMode.rows.length===0
 const cls=classCombatStats(p,p.class_id,p.class_level,classActive)
 const persistentMaxHp=Math.max(1,Number(p.max_hp||0)+gearHp)
 const effectiveMaxHp=Math.max(1,Number(cls.maxHp)+gearHp)
 const effectiveHp=classCombatHp(p.hp,persistentMaxHp,effectiveMaxHp)
-if(Number(p.hp||0)>persistentMaxHp){
-await db.query('UPDATE stats SET hp=LEAST(hp,$2),updated_at='+nowSql+' WHERE jid=$1 AND hp>$2',[jid,persistentMaxHp])
-}
 return {
-...p,
 base_atk:cls.atk,
 base_def:cls.def,
 base_max_hp:cls.maxHp,
@@ -3306,6 +3285,9 @@ weapon_name:w.name,
 weapon_stars:Number(w.stars||1),
 armor_stars:Number(a.stars||1),
 helmet_stars:Number(h.stars||1),
+boot_stars:Number(b.stars||1),
+helmet_level:Number(h.level||1),
+base_spd:cls.spd,
 armor_name:a.name,
 boot_name:b.name,
 helmet_name:h.name,
@@ -3318,13 +3300,35 @@ class_id:String(p.class_id||'warrior'),
 class_applied:Boolean(p.class_applied),
 class_info:Boolean(p.class_applied)?getPlayerClass(p.class_id):null,
 class_passive:getClassPassive(p.class_id,classActive),
-class_scrolls:classScrolls,
-class_change_remaining:classChangeRemaining,
-class_change_days:classChangeRemaining>0?Math.ceil(classChangeRemaining/86400):0,
 weapon_level:Number(w.level||1),
 armor_level:Number(a.level||1),
 boot_level:Number(b.level||1),
 }
+}
+export async function getCombatProfile(jid) {
+const p=await getProfile(jid)
+if(!p) return null
+const levels=await getEquipmentLevels(jid,[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id,p.shield_id])
+const stars=await getEquipmentStarLevels(jid,[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id,p.shield_id])
+const enchantedIds=[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id].filter(Boolean)
+const enchantRows=(await db.query(`
+SELECT stone_id,quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE jid=$1 AND item_id=ANY($2::text[]) AND EXISTS (SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0)
+UNION ALL
+SELECT 'selo_poder_5pct_alpha_20261019'::text AS stone_id,1::integer AS quantity,'[]'::jsonb AS upgrade_levels
+FROM inventories WHERE jid=$1 AND item_id='selo_poder_5pct_alpha_20261019' AND quantity>0
+`,[jid,enchantedIds])).rows
+const scrollR=await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,'pergaminho_reclassificacao'])
+const classScrolls=Number(scrollR.rows[0]?.quantity||0)
+const classChangeRemaining=0
+const activeHeroMode=classesOnlyRebootEnabled()?{rows:[]}:await db.query(`SELECT 1 FROM player_hero_mode m WHERE m.jid=$1 AND m.hero_species IS NOT NULL
+  AND EXISTS(SELECT 1 FROM pet_collection c WHERE c.jid=m.jid AND c.species=m.hero_species) LIMIT 1`,[jid])
+const classActive=Boolean(p.class_applied)&&activeHeroMode.rows.length===0
+const combat=calculateCombatEquipment(p,levels,stars,enchantRows,classActive)
+const persistentMaxHp=Math.max(1,Number(p.max_hp||0)+combat.equipment_hp)
+if(Number(p.hp||0)>persistentMaxHp){
+await db.query('UPDATE stats SET hp=LEAST(hp,$2),updated_at='+nowSql+' WHERE jid=$1 AND hp>$2',[jid,persistentMaxHp])
+}
+return {...p,...combat,class_scrolls:classScrolls,class_change_remaining:classChangeRemaining,class_change_days:classChangeRemaining>0?Math.ceil(classChangeRemaining/86400):0}
 }
 export async function battle(attackerJid, defenderJid, options={}) {
 if(attackerJid===defenderJid) throw new Error('Você não pode batalhar contra si mesmo.')
