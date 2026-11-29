@@ -43,3 +43,25 @@ export function v2TravelSettlement(gross,{enabled=rebootEconomyEnabled(),legacyT
   const operating=v2TransportOperating(gross,{enabled});
   return {gross,tax,taxRate,operating,total:gross-tax-operating};
 }
+
+ // V2.1 CLT: only new shifts receive a frozen net rate. Do not reuse the manual income/event multiplier.
+export function cltLevelIncomePercent(level){
+  const n=Number(level)
+  if(!Number.isSafeInteger(n)||n<1)throw new RangeError('Nível CLT inválido')
+  return n>=200?30:n>=150?25:n>=120?20:n>=90?15:n>=60?10:n>=30?5:0
+}
+export const CLT_ENTRY_FARE_PERCENT=Object.freeze({uber:Object.freeze({popular:15,sedan_esportivo:10}),ifood:Object.freeze({bicicleta:50,moto_125:25,moto_160:10})})
+export function cltNewShiftTripNet(baseNet,kind,vehicleId,level,{enabled=rebootEconomyEnabled()}={}){
+  if(!Number.isSafeInteger(baseNet)||baseNet<1)throw new RangeError('Tarifa CLT inválida')
+  if(!enabled)return baseNet
+  if(!Object.hasOwn(CLT_ENTRY_FARE_PERCENT,kind))throw new Error('Modalidade CLT inválida')
+  const entry=Object.hasOwn(CLT_ENTRY_FARE_PERCENT[kind],vehicleId)?CLT_ENTRY_FARE_PERCENT[kind][vehicleId]:0
+  const value=Math.round(baseNet*(100+entry)*(100+cltLevelIncomePercent(level))/10000)
+  if(!Number.isSafeInteger(value))throw new RangeError('Tarifa CLT fora da precisão')
+  return value
+}
+export function cltFrozenTripNet(frozen,legacyNet){
+  const net=frozen==null?legacyNet:Number(frozen)
+  if(!Number.isSafeInteger(net)||net<1)throw new RangeError('Tarifa CLT armazenada inválida')
+  return net
+}

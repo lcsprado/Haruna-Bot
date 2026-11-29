@@ -75,3 +75,39 @@ test('Mensagens do WhatsApp informam operação V2 sem alterar os avisos V1',()=
   assert.match(src,/\?\`TAXADE das atividades\`|TAXADE das atividades/);
   assert.match(src,/Custo operacional:/);
 });
+
+
+import {cltLevelIncomePercent,cltNewShiftTripNet,cltFrozenTripNet} from '../src/neon/reboot-transport-policy.js';
+test('CLT V2.1: faixas exatas, sem bônus antes do nível 30',()=>{
+  const boundaries=[[1,0],[29,0],[30,5],[59,5],[60,10],[89,10],[90,15],[119,15],[120,20],[149,20],[150,25],[199,25],[200,30],[500,30]];
+  for(const [level,bonus] of boundaries)assert.equal(cltLevelIncomePercent(level),bonus);
+  for(const invalid of [0,-1,NaN,1.5])assert.throws(()=>cltLevelIncomePercent(invalid),RangeError);
+});
+test('CLT V2.1: ajuste restrito aos veículos iniciais e preservação da V1',()=>{
+  const examples=[['uber','popular',115],['uber','sedan_esportivo',110],['uber','hipercarro',100],
+    ['ifood','bicicleta',150],['ifood','moto_125',125],['ifood','moto_160',110],['ifood','moto_1000',100]];
+  for(const [kind,vehicle,pct] of examples){
+    assert.equal(cltNewShiftTripNet(1000,kind,vehicle,1,{enabled:true}),pct*10);
+    assert.equal(cltNewShiftTripNet(1000,kind,vehicle,200,{enabled:true}),pct*13);
+    assert.equal(cltNewShiftTripNet(1000,kind,vehicle,200,{enabled:false}),1000);
+  }
+  assert.throws(()=>cltNewShiftTripNet(0,'uber','popular',1,{enabled:true}),RangeError);
+});
+test('CLT V2.1: tarifa anterior e tarifa congelada sobrevivem a resgates parciais e subida de nível',()=>{
+  const oldNet=83, frozen=cltNewShiftTripNet(oldNet,'uber','popular',150,{enabled:true});
+  assert.equal(frozen,119);
+  assert.equal(cltFrozenTripNet(null,oldNet),83);
+  assert.equal(cltFrozenTripNet('119',oldNet),119);
+  assert.equal((9+15)*cltFrozenTripNet(frozen,oldNet),24*frozen);
+  assert.equal(cltFrozenTripNet(frozen,cltNewShiftTripNet(oldNet,'uber','popular',200,{enabled:true})),119);
+  assert.throws(()=>cltFrozenTripNet(0,oldNet),RangeError);
+});
+test('CLT V2.1: os três caminhos de abertura gravam a tarifa e os dois resgates usam o snapshot',()=>{
+  const src=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8');
+  assert.equal((src.match(/ADD COLUMN IF NOT EXISTS shift_trip_net BIGINT;/g)||[]).length,2);
+  assert.equal((src.match(/credited_trips=0,shift_trip_net=\$5 WHERE id=\$4/g)||[]).length,3);
+  assert.match(src,/trips\*cltFrozenTripNet\(row\.shift_trip_net,cltUberTripNet/);
+  assert.match(src,/diff\*cltFrozenTripNet\(r\.shift_trip_net,cltIfoodNet/);
+  assert.equal((src.match(/estimated8h:[^\n]+cltFrozenTripNet\(frozenNet,legacyNet\)/g)||[]).length,3);
+  assert.match(src,/credited_trips=0,accrued=0,shift_trip_net=NULL/);
+});

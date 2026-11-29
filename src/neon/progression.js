@@ -10,7 +10,7 @@ import {businessIntervalGross,businessCollectionElapsedSeconds,businessCollectio
 import {rebootEconomyEnabled,V2_BUSINESS_ECONOMY,V2_GROUP_FLASH,v2GroupFlashBudgetRemaining,v2GroupFlashCash,candidateBusinessCatalog,businessIntervalGrossV2,businessSettlementV2,businessV3Enabled} from './reboot-economy-policy.js'
 import {BUSINESS_V3_LEVEL_GROWTH_PERCENT,BUSINESS_V3_UPGRADE_PRICE_RATES} from './business-rebalance-v3.js'
 import {groupWeeklyChoice,groupWeeklyV2Choice,GROUP_WEEKLY_V2_START} from './group-weekly-mission-policy.js'
-import {v2TransportFare,v2ManualPaidFleet,v2TravelSettlement,v2CltTripNet} from './reboot-transport-policy.js'
+import {v2TransportFare,v2ManualPaidFleet,v2TravelSettlement,v2CltTripNet,cltNewShiftTripNet,cltFrozenTripNet} from './reboot-transport-policy.js'
 
 const nowSql='(EXTRACT(EPOCH FROM NOW())::BIGINT)'
 
@@ -330,6 +330,7 @@ export async function initProgression(){
     );
     ALTER TABLE clt_uber_drivers ADD COLUMN IF NOT EXISTS credited_trips INTEGER;
     ALTER TABLE clt_uber_drivers ADD COLUMN IF NOT EXISTS price_paid BIGINT;
+    ALTER TABLE clt_uber_drivers ADD COLUMN IF NOT EXISTS shift_trip_net BIGINT;
     UPDATE clt_uber_drivers SET price_paid=CASE driver_type
       WHEN 'comum' THEN 25000 WHEN 'experiente' THEN 75000 WHEN 'executivo' THEN 200000 ELSE 0 END
       WHERE price_paid IS NULL;
@@ -341,6 +342,7 @@ export async function initProgression(){
       shift_started_at BIGINT,shift_ends_at BIGINT,last_accrual_at BIGINT,
       credited_trips INTEGER NOT NULL DEFAULT 0,accrued BIGINT NOT NULL DEFAULT 0
     );
+    ALTER TABLE clt_ifood_drivers ADD COLUMN IF NOT EXISTS shift_trip_net BIGINT;
     CREATE INDEX IF NOT EXISTS clt_ifood_drivers_jid_idx ON clt_ifood_drivers(jid);
   `)
   await initDailyV2()
@@ -1013,6 +1015,14 @@ function cltUberTripNet(carId,driverType){
   return v2CltTripNet(gross,d.commission,'uber')
 }
 
+// Fix the rate for the entire shift. NULL marks an existing/legacy shift.
+async function cltShiftLevel(c,jid){
+  if(!rebootEconomyEnabled())return 1
+  return Math.max(1,Number((await c.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0]?.level)||1)
+}
+function cltShiftRate(base,kind,vehicle,level){
+  return rebootEconomyEnabled()?cltNewShiftTripNet(base,kind,vehicle,level):null
+}
 async function accrueCltUber(client,jid){
   const now=Math.floor(Date.now()/1000)
   const r=await client.query('SELECT * FROM clt_uber_drivers WHERE jid=$1 ORDER BY id FOR UPDATE',[jid])
@@ -1044,7 +1054,7 @@ async function accrueCltUber(client,jid){
       continue
     }
 
-    const earned=trips*cltUberTripNet(row.car_id,row.driver_type)
+    const earned=trips*cltFrozenTripNet(row.shift_trip_net,cltUberTripNet(row.car_id,row.driver_type))
     const newCreditedTrips=creditedTrips+trips
     const nextAccrual=startedAt+(newCreditedTrips*interval)
     await client.query(
@@ -1112,7 +1122,7 @@ export async function tradeCltUberDriver(jid,driverId,newTypeInput){
     // Mantém o ID/vaga para não exceder o limite de 3; não herda turno anterior.
     await client.query(`UPDATE clt_uber_drivers SET driver_type=$1,price_paid=$2,car_id=NULL,
       shift_started_at=NULL,shift_ends_at=NULL,last_accrual_at=NULL,
-      credited_trips=0,accrued=0 WHERE jid=$3 AND id=$4`,[target.id,target.price,jid,driverId])
+      credited_trips=0,accrued=0,shift_trip_net=NULL WHERE jid=$3 AND id=$4`,[target.id,target.price,jid,driverId])
     await client.query('UPDATE wallets SET cash=cash-$1 WHERE jid=$2',[difference,jid])
     await client.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'system',$2,'clt_driver_trade_in',$3)",
       [jid,difference,type.name+' -> '+target.name+' | entrada: R$ '+resale])
@@ -1172,10 +1182,12 @@ export async function startCltUberShift(jid,driverSlot,carSlot){
     if(busy.rowCount) throw new Error('Esse carro já está em turno com outro motorista.')
     await client.query('UPDATE clt_uber_drivers SET car_id=NULL WHERE jid=$1 AND car_id=$2 AND id<>$3 AND COALESCE(shift_ends_at,0)<=$4',[jid,rawCar.car_id,driver.id,now])
     const ends=now+CLT_UBER_SHIFT_SECONDS
-    await client.query('UPDATE clt_uber_drivers SET car_id=$1,shift_started_at=$2,shift_ends_at=$3,last_accrual_at=$2,credited_trips=0 WHERE id=$4',[rawCar.car_id,now,ends,driver.id])
+    const legacyNet=cltUberTripNet(rawCar.car_id,driver.driver_type)
+    const frozenNet=cltShiftRate(legacyNet,'uber',rawCar.car_id,await cltShiftLevel(client,jid))
+    await client.query('UPDATE clt_uber_drivers SET car_id=$1,shift_started_at=$2,shift_ends_at=$3,last_accrual_at=$2,credited_trips=0,shift_trip_net=$5 WHERE id=$4',[rawCar.car_id,now,ends,driver.id,frozenNet])
     const type=CLT_UBER_TYPES.find(x=>x.id===driver.driver_type)
     const car=CARS.find(x=>x.id===rawCar.car_id)
-    return {driverSlot:Number(driverSlot),type,car,startedAt:now,endsAt:ends,hours:8,estimated8h:Math.floor((CLT_UBER_SHIFT_SECONDS/(type.intervalMin*60))*cltUberTripNet(rawCar.car_id,driver.driver_type))}
+    return {driverSlot:Number(driverSlot),type,car,startedAt:now,endsAt:ends,hours:8,estimated8h:Math.floor(CLT_UBER_SHIFT_SECONDS/(type.intervalMin*60))*cltFrozenTripNet(frozenNet,legacyNet)}
   })
 }
 
@@ -1212,14 +1224,17 @@ export async function startCltUberShiftsAuto(jid,selection='todos'){
       .sort((a,b)=>Number(b.type.price)-Number(a.type.price))
 
     const count=Math.min(selected.length,freeCars.length)
+    const level=await cltShiftLevel(client,jid)
     const ends=now+CLT_UBER_SHIFT_SECONDS
     const started=[]
     for(let i=0;i<count;i++){
       const d=selected[i]
       const {raw,car}=freeCars[i]
       await client.query('UPDATE clt_uber_drivers SET car_id=NULL WHERE jid=$1 AND car_id=$2 AND id<>$3 AND COALESCE(shift_ends_at,0)<=$4',[jid,raw.car_id,d.row.id,now])
-      await client.query('UPDATE clt_uber_drivers SET car_id=$1,shift_started_at=$2,shift_ends_at=$3,last_accrual_at=$2,credited_trips=0 WHERE id=$4',[raw.car_id,now,ends,d.row.id])
-      started.push({driverSlot:d.slot,type:d.type,car,hours:8,estimated8h:Math.floor((CLT_UBER_SHIFT_SECONDS/(d.type.intervalMin*60))*cltUberTripNet(raw.car_id,d.row.driver_type))})
+      const legacyNet=cltUberTripNet(raw.car_id,d.row.driver_type)
+      const frozenNet=cltShiftRate(legacyNet,'uber',raw.car_id,level)
+      await client.query('UPDATE clt_uber_drivers SET car_id=$1,shift_started_at=$2,shift_ends_at=$3,last_accrual_at=$2,credited_trips=0,shift_trip_net=$5 WHERE id=$4',[raw.car_id,now,ends,d.row.id,frozenNet])
+      started.push({driverSlot:d.slot,type:d.type,car,hours:8,estimated8h:Math.floor(CLT_UBER_SHIFT_SECONDS/(d.type.intervalMin*60))*cltFrozenTripNet(frozenNet,legacyNet)})
     }
     return {started,requested:selected.length,withoutCar:Math.max(0,selected.length-count)}
   })
@@ -1265,7 +1280,7 @@ async function accrueCltIfood(c,jid){
     const diff=Math.max(0,due-Number(r.credited_trips||0))
     if(!diff)continue
     await c.query('UPDATE clt_ifood_drivers SET accrued=accrued+$1,credited_trips=$2,last_accrual_at=$3 WHERE id=$4',
-      [diff*cltIfoodNet(r.motorcycle_id,r.driver_type),due,Number(r.shift_started_at)+due*d.intervalMin*60,r.id])
+      [diff*cltFrozenTripNet(r.shift_trip_net,cltIfoodNet(r.motorcycle_id,r.driver_type)),due,Number(r.shift_started_at)+due*d.intervalMin*60,r.id])
   }
 }
 export async function hireCltIfoodDriver(jid,input){
@@ -1317,10 +1332,13 @@ export async function startCltIfoodShifts(jid,selection='todos'){
     const free=garage.map(x=>MOTORCYCLES.find(m=>m.id===x.motorcycle_id)).filter(x=>x&&!busy.has(x.id)).sort((a,b)=>b.price-a.price)
     if(!free.length)throw new Error('Nenhuma moto livre na garagem.')
     const started=[]
+    const level=await cltShiftLevel(c,jid)
     for(let i=0;i<Math.min(drivers.length,free.length);i++){
       const d=drivers[i],m=free[i]
-      await c.query('UPDATE clt_ifood_drivers SET motorcycle_id=$1,shift_started_at=$2,shift_ends_at=$3,last_accrual_at=$2,credited_trips=0 WHERE id=$4',[m.id,now,now+CLT_IFOOD_SHIFT_SECONDS,d.row.id])
-      started.push({slot:d.slot,type:d.type,motorcycle:m,estimated8h:Math.floor(CLT_IFOOD_SHIFT_SECONDS/(d.type.intervalMin*60))*cltIfoodNet(m.id,d.type.id)})
+      const legacyNet=cltIfoodNet(m.id,d.type.id)
+      const frozenNet=cltShiftRate(legacyNet,'ifood',m.id,level)
+      await c.query('UPDATE clt_ifood_drivers SET motorcycle_id=$1,shift_started_at=$2,shift_ends_at=$3,last_accrual_at=$2,credited_trips=0,shift_trip_net=$5 WHERE id=$4',[m.id,now,now+CLT_IFOOD_SHIFT_SECONDS,d.row.id,frozenNet])
+      started.push({slot:d.slot,type:d.type,motorcycle:m,estimated8h:Math.floor(CLT_IFOOD_SHIFT_SECONDS/(d.type.intervalMin*60))*cltFrozenTripNet(frozenNet,legacyNet)})
     }
     return {started,withoutMoto:drivers.length-started.length}
   })
