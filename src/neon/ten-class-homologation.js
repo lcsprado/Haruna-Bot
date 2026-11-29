@@ -793,14 +793,37 @@ export function tenClassHomologationEnabled(env=process.env){
  if(!['postgres:','postgresql:'].includes(url.protocol)||url.hostname!=='127.0.0.1'||url.port!=='5432'||url.pathname!=='/alpha_reboot_ci'||url.search||url.hash)throw Error('Expansão de classes exige banco local descartável.');
  return true;
 }
-export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEnabled()){
+// Separate, explicit release switch. QA never works on a remote database.
+// Preserve all existing V2 cutover requirements; do not reset or write data.
+export function tenClassReleaseEnabled(env=process.env){
+ const roster=String(env?.ALPHA_V2_CLASS_ROSTER||'');
+ if(!roster)return false;
+ if(roster!=='ten-p'||env.ALPHA_V2_TEN_CLASS_QA||env.ALPHA_V2_TEN_CLASS_PROFILE||
+    env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='existing-aiven-cutover')
+  throw Error('Liberação das dez classes bloqueada: configuração incompatível.');
+ let url;
+ try{url=new URL(env.DATABASE_URL||'')}catch{throw Error('Liberação das dez classes bloqueada: banco inválido.')}
+ if(!['postgres:','postgresql:'].includes(url.protocol)||!url.hostname.endsWith('.aivencloud.com')||url.pathname!=='/alpha_prod_v2'||
+    env.ALPHA_REBOOT_V1_STOPPED!=='confirmed'||env.ALPHA_REBOOT_BACKUP_VERIFIED!=='restore-verified'||
+    !/^[a-f0-9]{64}$/.test(String(env.ALPHA_REBOOT_BACKUP_SHA256||''))||
+    env.ALPHA_REBOOT_RESET_VERIFIED!=='manual-confirmed'||env.ALPHA_REBOOT_CUTOVER_APPROVED!=='yes-2.0')
+  throw Error('Liberação das dez classes bloqueada: alvo ou pré-condições V2 inválidos.');
+ return true;
+}
+export function tenClassRuntimeEnabled(env=process.env){
+ return tenClassReleaseEnabled(env)||tenClassHomologationEnabled(env);
+}
+export function tenClassRuntimeProfile(env=process.env){
+ return tenClassReleaseEnabled(env)?'targeted-p':String(env?.ALPHA_V2_TEN_CLASS_PROFILE||'');
+}
+export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled()){
  if(!enabled||!from?.classApplied||!to?.classApplied||from.heroId||to.heroId||from.classId===to.classId)return 0;
  const stage=Math.min(Number(from.awakeningStage)||0,Number(to.awakeningStage)||0);
  const phase=stage<=1?0:stage<=3?1:2;
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
- const profile=process.env.ALPHA_V2_TEN_CLASS_PROFILE;
- if(['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile)&&tenClassHomologationEnabled()){
+ const profile=tenClassRuntimeProfile();
+ if(['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile)&&tenClassRuntimeEnabled()){
   const index=Math.max(0,Math.min(5,Math.floor(stage)));
   const l=(profile!=='targeted-k'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
   if((['targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile))&&Number(from.awakeningStage)===2&&Number(to.awakeningStage)===2&&Object.hasOwn(STAGE_II_M,key)){
@@ -830,6 +853,6 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
 // O: shielded Paladin vs Assassin, both Awakening V only. The fifth attack
 // uses the existing Execution (not a critical hit or shield bypass).
 export function tenClassAssassinExecutionFallback({classId,applied,stage,index,opponentClassId,opponentStage,opponentApplied,opponentShield}={}){
- if(!['targeted-o','targeted-p'].includes(process.env.ALPHA_V2_TEN_CLASS_PROFILE)||!tenClassHomologationEnabled())return false;
+ if(!['targeted-o','targeted-p'].includes(tenClassRuntimeProfile())||!tenClassRuntimeEnabled())return false;
  return classId==='assassin'&&applied===true&&stage===5&&opponentClassId==='paladin'&&opponentApplied===true&&opponentStage===5&&opponentShield===true&&Number.isSafeInteger(index)&&index>0&&index%5===0;
 }

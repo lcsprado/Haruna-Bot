@@ -1,7 +1,7 @@
 import {v2PetSacrifice} from './reboot-pet-economy.js'
 import {PECADOS_HEROES} from './sete-pecados-catalog.js'
 import {classesOnlyRebootEnabled,REBOOT_CLASS_IDS} from './reboot-classes-policy.js'
-import {TEN_CLASS_BASE_OVERRIDES,tenClassHomologationEnabled} from './ten-class-homologation.js'
+import {TEN_CLASS_BASE_OVERRIDES,tenClassRuntimeEnabled} from './ten-class-homologation.js'
 import {dungeonAwakeningEnabled} from './reboot-pve-policy.js'
 import {VITAL_PETS} from './vital-pets.js'
 const PLAYER_CLASSES_BASE = Object.freeze({
@@ -16,7 +16,7 @@ const PLAYER_CLASSES_BASE = Object.freeze({
   druid:Object.freeze({id:'druid',name:'Druida',role:'Sustentação',hp:110,atk:9,def:18,spd:8,description:'Alta sobrevivência e defesa, ideal para lutas longas e suporte.'}),
   samurai:Object.freeze({id:'samurai',name:'Samurai',role:'Duelista',hp:60,atk:18,def:10,spd:14,description:'Duelista ofensivo: ataque e velocidade altos com defesa sólida.'})
 });
-export const PLAYER_CLASSES=tenClassHomologationEnabled()?Object.freeze(Object.fromEntries(Object.entries(PLAYER_CLASSES_BASE).map(([id,base])=>[id,Object.freeze({...base,...TEN_CLASS_BASE_OVERRIDES[id]})]))):PLAYER_CLASSES_BASE;
+export const PLAYER_CLASSES=tenClassRuntimeEnabled()?Object.freeze(Object.fromEntries(Object.entries(PLAYER_CLASSES_BASE).map(([id,base])=>[id,Object.freeze({...base,...TEN_CLASS_BASE_OVERRIDES[id]})]))):PLAYER_CLASSES_BASE;
 // Catálogo completo preservado para históricos, Despertares e jogadores legados.
 // Ocultação apenas na seleção de novas classes (WhatsApp + Web).
 export const SELECTABLE_PLAYER_CLASS_IDS=REBOOT_CLASS_IDS;

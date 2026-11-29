@@ -1,10 +1,10 @@
 // Alpha Bot 2.0 — isolamento gradual da colaboração.
 // Apenas o ambiente NOVO de homologação pode ativar ALPHA_REBOOT_MODE=classes_only.
 // Por padrão, não altera o comportamento do Alpha Bot 1.x.
-import {TEN_CLASS_IDS,tenClassHomologationEnabled} from './ten-class-homologation.js';
+import {TEN_CLASS_IDS,tenClassHomologationEnabled,tenClassRuntimeEnabled} from './ten-class-homologation.js';
 export const REBOOT_MODE='classes_only';
-export const REBOOT_CLASS_IDS=tenClassHomologationEnabled()?TEN_CLASS_IDS:Object.freeze(['paladin','necromancer','samurai','berserker']);
-export const REBOOT_HERO_MESSAGE=tenClassHomologationEnabled()?'⚔️ A V2 usa somente classes tradicionais. Consulte *!personagem status*.':
+export const REBOOT_CLASS_IDS=tenClassRuntimeEnabled()?TEN_CLASS_IDS:Object.freeze(['paladin','necromancer','samurai','berserker']);
+export const REBOOT_HERO_MESSAGE=tenClassRuntimeEnabled()?'⚔️ A V2 usa somente classes tradicionais. Consulte *!personagem status*.':
   '⚔️ Na nova temporada, o combate utiliza somente as classes: Paladino, Necromante, Samurai e Berserker. Consulte *!personagem status*.';
 
 export function classesOnlyRebootEnabled(env=process.env){
@@ -16,7 +16,7 @@ export function classesOnlyRebootEnabled(env=process.env){
 // Fail-closed: a V2 NÃO pode iniciar apontando ao banco da temporada antiga.
 // As credenciais/URLs nunca são retornadas, logadas ou gravadas no repositório.
 export function assertRebootDatabaseTarget(env=process.env){
-  tenClassHomologationEnabled(env);
+  tenClassRuntimeEnabled(env);
   if(!classesOnlyRebootEnabled(env))return {reboot:false};
   const mode=String(env?.ALPHA_REBOOT_DB_CONFIRMED||'');
   let target;
@@ -49,6 +49,7 @@ export function assertRebootDatabaseTarget(env=process.env){
 // Por padrão, nunca criar uma segunda conexão com o WhatsApp real em homologação.
 // Somente após a virada aprovada e o consumidor anterior comprovadamente parado.
 export function assertRebootWhatsappPermission(env=process.env){
+  tenClassRuntimeEnabled(env);
   if(tenClassHomologationEnabled(env))throw Error('WhatsApp real bloqueado na expansão experimental.');
   if(classesOnlyRebootEnabled(env)&&String(env?.ALPHA_REBOOT_ALLOW_WHATSAPP||'')!=='cutover-approved'){
     throw new Error('Reboot bloqueado: WhatsApp real proibido antes da virada controlada.');

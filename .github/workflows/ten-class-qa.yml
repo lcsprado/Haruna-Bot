@@ -20,7 +20,7 @@ jobs:
         run: |
           node --check src/neon/db.js
           node --check src/neon/games.js
-          node --test test/ten-class-qa-pwa-assets.test.mjs test/reboot-ten-class-homologation.test.mjs test/reboot-ten-class-pve-skills.test.mjs test/reboot-ten-class-druid-support.test.mjs test/reboot-classes-policy.test.mjs test/class-visibility-20261027.test.mjs
+          node --test test/ten-class-release.test.mjs test/ten-class-qa-pwa-assets.test.mjs test/reboot-ten-class-homologation.test.mjs test/reboot-ten-class-pve-skills.test.mjs test/reboot-ten-class-druid-support.test.mjs test/reboot-classes-policy.test.mjs test/class-visibility-20261027.test.mjs
       - name: Gate de balanceamento experimental (falha bloqueia publicação)
         env:
           ALPHA_V2_TEN_CLASS_QA: candidate-d
