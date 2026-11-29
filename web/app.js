@@ -1984,6 +1984,7 @@ function itemFallbackVisual(item){
   if(category==='armor') return ['🛡️','Armadura'];
   if(category==='boots') return ['🥾','Botas'];
   if(category==='helmet') return ['🪖','Elmo'];
+  if(category==='shield') return ['🛡️','Escudo'];
   if(category==='material'||category==='special') return ['💎','Material'];
   if(category==='consumable'||category==='potion') return ['🧪','Consumível'];
   return ['💠','Item'];
@@ -2025,7 +2026,7 @@ function rarityLabel(value){
 }
 function categoryLabel(value){
   const key=String(value||'item').toLowerCase();
-  return ({weapon:'Arma',armor:'Armadura',boots:'Botas',helmet:'Elmo',consumable:'Consumível',special:'Especial',material:'Material',potion:'Poção',pet_potion:'Cura Pet',pet_energy:'Energia Pet',box:'Caixa',raid:'Raid'}[key]||titleCase(key));
+  return ({weapon:'Arma',armor:'Armadura',boots:'Botas',helmet:'Elmo',shield:'Escudo',consumable:'Consumível',special:'Especial',material:'Material',potion:'Poção',pet_potion:'Cura Pet',pet_energy:'Energia Pet',box:'Caixa',raid:'Raid'}[key]||titleCase(key));
 }
 function itemDisplayName(item){
   const name=String(item&&item.name||'Item');
@@ -2066,6 +2067,7 @@ function inventoryBucket(item){
   if(cat==='armor') return 'armors';
   if(cat==='boots') return 'boots';
   if(cat==='helmet') return 'helmets';
+  if(cat==='shield') return 'shields';
   if(cat==='box' || id.includes('caixa_') || id==='lootbox_std') return 'boxes';
   if(cat==='pet_potion'||cat==='pet_energy'||id.includes('pet_')||id==='energetico_pet') return 'pets';
   if(
@@ -2086,6 +2088,7 @@ const INVENTORY_GROUPS=[
   ['armors','🛡️ Armaduras'],
   ['boots','🥾 Botas'],
   ['helmets','🪖 Elmos'],
+  ['shields','🛡️ Escudos'],
   ['consumables','🧪 Consumíveis'],
   ['pets','🐾 Pets / Itens de Pet'],
   ['boxes','📦 Caixas'],
@@ -2095,17 +2098,17 @@ const INVENTORY_GROUPS=[
   ['special','✨ Itens especiais'],
   ['other','🎒 Outros itens']
 ];
-const EQUIPMENT_GROUP_KEYS=new Set(['weapons','armors','boots','helmets']);
+const EQUIPMENT_GROUP_KEYS=new Set(['weapons','armors','boots','helmets','shields']);
 function equipmentSlotData(key){
   const p=ui.data?.combatProfile||ui.data?.profile||{};
   const inv=ui.data?.inventory||[];
-  const fields={weapons:['weapon_id','weapon_name','weapon_level','weapon_stars'],armors:['armor_id','armor_name','armor_level','armor_stars'],boots:['boot_id','boot_name','boot_level'],helmets:['helmet_id','helmet_name','helmet_level']};
+  const fields={weapons:['weapon_id','weapon_name','weapon_level','weapon_stars'],armors:['armor_id','armor_name','armor_level','armor_stars'],boots:['boot_id','boot_name','boot_level','boot_stars'],helmets:['helmet_id','helmet_name','helmet_level','helmet_stars'],shields:['shield_id','shield_name','shield_level','shield_stars']};
   const [idField,nameField,levelField,starsField]=fields[key];
   const id=p[idField];
-  const item=id?inv.find(i=>i.item_id===id&&i.category===({weapons:'weapon',armors:'armor',boots:'boots',helmets:'helmet'}[key])):inv.find(i=>i.equipped&&inventoryBucket(i)===key);
+  const item=id?inv.find(i=>i.item_id===id&&i.category===({weapons:'weapon',armors:'armor',boots:'boots',helmets:'helmet',shields:'shield'}[key])):inv.find(i=>i.equipped&&inventoryBucket(i)===key);
   if(!id&&!item) return null;
-  return {item:item||{item_id:id,name:p[nameField]||id,category:({weapons:'weapon',armors:'armor',boots:'boots',helmets:'helmet'}[key])},
-    level:item?.equipment_level??p[levelField],stars:starsField&&item?.forged_level?item.equipment_stars:(starsField&&Number(p[starsField])>1?p[starsField]:null)};
+  return {item:item||{item_id:id,name:p[nameField]||id,category:({weapons:'weapon',armors:'armor',boots:'boots',helmets:'helmet',shields:'shield'}[key])},
+    level:p[levelField]??item?.equipment_level,stars:Number(p[starsField]??item?.equipment_stats?.stars??1)>1?Number(p[starsField]??item?.equipment_stats?.stars):null};
 }
 function equipmentSlotText(key){
   const slot=equipmentSlotData(key);
@@ -2115,6 +2118,10 @@ function equipmentBonusMarkup(){
   const p=ui.data?.combatProfile||{};
   const specs=[['equipment_hp','❤️ HP'],['equipment_atk','⚔️ ATK'],['equipment_def','🛡️ DEF'],['equipment_spd','💨 SPD'],['equipment_crit','⚡ CRIT']];
   const values=specs.filter(([field])=>p[field]!=null).map(([field,label])=>'<span>'+label+' '+(field==='equipment_crit'?num(Number(p[field])*100)+'%':(Number(p[field])>=0?'+':'')+num(p[field]))+'</span>');
+  const percent=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v||0)*100);
+  if(Number(p.enchant_damage)>0)values.push('<span>💥 +'+percent(p.enchant_damage)+'% dano</span>');
+  if(Number(p.attack_pct_bonus)>0)values.push('<span>⚔️ +'+percent(p.attack_pct_bonus)+'% ATK (multiplicador)</span>');
+  if(p.shield_id){values.push('<span>🛡️ −'+percent(p.shield_crit_resist)+' p.p. CRIT inimigo</span>','<span>🛡️ −'+percent(p.shield_crit_guard)+'% bônus dano crítico</span>');}
   return values.length?'<div class="equipment-total"><small>Bônus totais informados pelo servidor, incluindo encantamentos</small><div>'+values.join('')+'</div></div>':'';
 }
 function equipmentPanel(){
@@ -2130,13 +2137,15 @@ function equipmentPanel(){
 }
 function inventoryLeveledStatsMarkup(item,equippedCopy=false){
   const stats=item?.equipment_stats;
-  if(!stats||!['weapon','armor','boots','helmet'].includes(String(item?.category||''))) return '';
+  if(!stats||!['weapon','armor','boots','helmet','shield'].includes(String(item?.category||''))) return '';
   const parts=[];
   if(Number(stats.atk)>0) parts.push('⚔️ +'+num(stats.atk)+' ATK');
   if(Number(stats.def)>0) parts.push('🛡️ +'+num(stats.def)+' DEF');
   if(Number(stats.hp)>0) parts.push('❤️ +'+num(stats.hp)+' HP');
   if(Number(stats.spd)>0) parts.push('💨 +'+num(stats.spd)+' VEL');
   if(Number(stats.crit)>0) parts.push('🎯 +'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.crit)*100)+'% CRIT');
+  if(Number(stats.critResist)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critResist)*100)+' p.p. CRIT inimigo');
+  if(Number(stats.critGuard)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critGuard)*100)+'% bônus dano crítico');
   if(!parts.length) return '';
   return '<p class="item-bonus"><strong>Atributos reais no Lv.'+num(stats.level||item.equipment_level||1)+'</strong> • '+parts.join(' • ')+'</p>'+
     (equippedCopy?'':'<p class="muted">Atributos desta cópia, não somados ao equipamento em uso.</p>');
@@ -2169,7 +2178,7 @@ function sellInventoryItem(itemId,qty){
 }
 // Each equipment tier represents distinct physical copies; the effective copy is protected.
 function inventoryEquipmentCopies(i){
-  if(!['weapon','armor','boots','helmet'].includes(i.category)) return {equipped:i.equipped?[{...i,quantity:1}]:[],available:[{...i,quantity:Math.max(0,Number(i.quantity||0)-(i.equipped?1:0))}].filter(c=>c.quantity>0)};
+  if(!['weapon','armor','boots','helmet','shield'].includes(i.category)) return {equipped:i.equipped?[{...i,quantity:1}]:[],available:[{...i,quantity:Math.max(0,Number(i.quantity||0)-(i.equipped?1:0))}].filter(c=>c.quantity>0)};
   const scale=[1,1.10,1.22,1.36,1.52,1.70,1.90,2.10,2.30,2.50];
   const tiers=(Array.isArray(i.upgrade_distribution)&&i.upgrade_distribution.length?i.upgrade_distribution:[{level:i.equipment_level||1,quantity:i.quantity}])
     .map(t=>({level:Number(t.level),quantity:Number(t.quantity),stars:Number(t.stars||1),kind:t.stars!=null?'star':'normal',stats:t.stats||null}))
@@ -2189,7 +2198,7 @@ function inventoryEquipmentCopies(i){
 }
 function inventoryCard(i,options={}){
   const id=i.item_id;
-  const eq=['weapon','armor','boots','helmet'].includes(i.category);
+  const eq=['weapon','armor','boots','helmet','shield'].includes(i.category);
   const equippedCopy=Boolean(options.equippedCopy);
   const qty=Math.max(0,Number(options.quantity??i.quantity??0));
   const sellQty=equippedCopy?0:Math.min(9999,qty,Math.max(0,Number(i.sellable_quantity||0)));
@@ -2278,7 +2287,7 @@ function renderInventory(){
 }
 
 function shopCategoryLabel(cat){
-  return ({weapons:'⚔️ Armas',armors:'🛡️ Armaduras',boots:'🥾 Botas',helmets:'🪖 Elmos',consumables:'🧪 Consumíveis',pets:'🐾 Itens de Pet',boxes:'🎁 Caixas',raid:'🔑 Chaves e Raid',materials:'🧩 Materiais',special:'✨ Especiais',other:'📦 Outros'}[cat]||'📦 Outros');
+  return ({weapons:'⚔️ Armas',armors:'🛡️ Armaduras',boots:'🥾 Botas',helmets:'🪖 Elmos',shields:'🛡️ Escudos',consumables:'🧪 Consumíveis',pets:'🐾 Itens de Pet',boxes:'🎁 Caixas',raid:'🔑 Chaves e Raid',materials:'🧩 Materiais',special:'✨ Especiais',other:'📦 Outros'}[cat]||'📦 Outros');
 }
 function shopCard(i){
   const eq=i.equipment||{};
@@ -3149,6 +3158,7 @@ function renderProgression(){
         '<div class="list-row"><span>🛡️ Armadura</span><strong>'+equipmentSlotText('armors')+'</strong></div>'+
         '<div class="list-row"><span>🥾 Botas</span><strong>'+equipmentSlotText('boots')+'</strong></div>'+
         '<div class="list-row"><span>🪖 Elmo</span><strong>'+equipmentSlotText('helmets')+'</strong></div>'+
+        '<div class="list-row"><span>🛡️ Escudo</span><strong>'+equipmentSlotText('shields')+'</strong></div>'+
       '</div></div>'+
     '</div>'+
     '<div class="section grid two">'+
