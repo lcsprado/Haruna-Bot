@@ -12,18 +12,20 @@ export const RAID_ROLE_RULES=Object.freeze({
 export const isAwakened=(p,role,stage)=>Boolean(p&&p.alive&&p.classApplied&&p.classId===role&&Number(p.awakeningStage||0)>=stage&&Number(p.hp)>0)
 
 export function raidDruidSupport(players,round){
-  const members=(players||[]).filter(p=>p.alive&&Number(p.hp)>0)
+  const members=(players||[]).filter(p=>p.alive&&!p.heroId&&p.jid&&Number(p.hp)>0&&Number(p.maxHp)>0)
   if(members.length<2||Number(round)%RAID_ROLE_RULES.druidHealingEvery!==0)return []
-  const result=[]
-  for(const druid of members.filter(p=>isAwakened(p,'druid',3))){
-    const target=members.filter(p=>p.jid!==druid.jid&&Number(p.maxHp)>0&&Number(p.hp)/Number(p.maxHp)<.70)
-      .sort((a,b)=>Number(a.hp)/Number(a.maxHp)-Number(b.hp)/Number(b.maxHp))[0]
+  const result=[],healedTargets=new Set(),usedSources=new Set()
+  for(const druid of members.filter(p=>isAwakened(p,'druid',3)).sort((a,b)=>String(a.jid).localeCompare(String(b.jid)))){
+    if(usedSources.has(druid.jid))continue
+    usedSources.add(druid.jid)
+    const target=members.filter(p=>p.jid!==druid.jid&&!healedTargets.has(p.jid)&&Number(p.hp)/Number(p.maxHp)<.70)
+      .sort((a,b)=>Number(a.hp)/Number(a.maxHp)-Number(b.hp)/Number(b.maxHp)||String(a.jid).localeCompare(String(b.jid)))[0]
     if(!target)continue
     const healingRate=Number(druid.awakeningStage)>=5?RAID_ROLE_RULES.druidHealV:RAID_ROLE_RULES.druidHealIII
     const healed=Math.min(Math.max(0,Number(target.maxHp)-Number(target.hp)),Math.max(1,Math.floor(Number(target.maxHp)*healingRate)))
     target.hp=Number(target.hp)+healed
     druid.alliedHealing=Number(druid.alliedHealing||0)+healed
-    if(healed>0)result.push({source:druid.jid,target:target.jid,healed})
+    if(healed>0){healedTargets.add(target.jid);result.push({source:druid.jid,target:target.jid,healed})}
   }
   return result
 }

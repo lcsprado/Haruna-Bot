@@ -26,7 +26,7 @@ import {heroCombatStats,heroEffectiveCombatHp,persistHeroHpDelta,heroAttack,hero
 import {classCombatStats,classCombatHp} from './class-combat-balance.js'
 import {activeCombatPetTeam} from './reboot-pet-team.js'
 import {petTeamRewardBonuses} from './pet-team-reward-bonuses.js'
-import {raidNecromancerCurse,recordRaidAuraProtection,raidRoleReport} from './raid-cooperative-roles.js'
+import {raidDruidSupport,raidNecromancerCurse,recordRaidAuraProtection,raidRoleReport} from './raid-cooperative-roles.js'
 import {raidAttackSkillEvents,raidDefenseSkillEvents,incrementRaidSkillCounts} from './raid-skill-summary.js'
 import {activeRelic} from './relics.js'
 import {saturdayRaidXpMultiplier} from './raid-saturday-hunt.js'
@@ -1858,6 +1858,20 @@ async function raidRoundCore(chat,level){
       return {failed:true,reason:'party_wipe',config:cfg,raidId:s.startedAt,hp:s.hp,maxHp:s.maxHp}
     }
 
+    // Druida III/V: cura cooperativa antes dos ataques, após sincronizar HP real.
+    // Uma aplicação por alvo/rodada; não afeta Raidlote solo ou heróis de collab.
+    if(rebootEconomyEnabled()){
+      const beforeSupport=new Map(alive.map(p=>[p.jid,Number(p.hp)]))
+      for(const entry of raidDruidSupport(alive,s.round)){
+        const target=alive.find(p=>p.jid===entry.target)
+        const max=Number(target.heroPersistentMaxHp||target.maxHp)
+        const delta=restoreVitalPersistentHp(target.hp,target.maxHp,max)-restoreVitalPersistentHp(beforeSupport.get(target.jid),target.maxHp,max)
+        if(delta>0)classFinalRoundHealing.set(target.jid,{delta,max})
+        const source=alive.find(p=>p.jid===entry.source)
+        events.push({type:'class_ally_heal',jid:entry.source,name:source?.name,target:entry.target,healed:entry.healed})
+      }
+    }
+
     for(const p of alive){
       // Quaisquer salas antigas são saneadas durante o próximo round.
       // Nenhum Pecado pode manter dano, cura, energia ou sinergia pet.
@@ -1989,7 +2003,7 @@ async function raidRoundCore(chat,level){
         if(rebootEconomyEnabled()&&!p.heroId&&healed>0){
           const max=Number(p.heroPersistentMaxHp||p.maxHp)
           const delta=restoreVitalPersistentHp(p.hp,p.maxHp,max)-restoreVitalPersistentHp(hpBefore,p.maxHp,max)
-          if(delta>0)classFinalRoundHealing.set(p.jid,{delta,max})
+          if(delta>0)classFinalRoundHealing.set(p.jid,{delta:delta+Number(classFinalRoundHealing.get(p.jid)?.delta||0),max})
         }
         if(healed>0) p.classHealingActivations=Number(p.classHealingActivations||0)+1
       }
