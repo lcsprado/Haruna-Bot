@@ -757,10 +757,19 @@ const TARGETED_L=Object.freeze(Object.fromEntries(Object.entries({
     0
   ]
 }).map(([k,v])=>[k,Object.freeze(v)])));
+// Candidate M: four validated pairs only, both fighters at Awakening II.
+// At Lv25 use the measured early bonus; taper to L at Lv50. No stored stat,
+// PvE, initiative or unequal-awakening change.
+const STAGE_II_M=Object.freeze({
+ 'berserker:warrior':0,'warrior:berserker':.12,
+ 'mage:monk':.04,'monk:mage':0,
+ 'monk:warrior':0,'warrior:monk':0,
+ 'samurai:assassin':0,'assassin:samurai':0
+});
 export function tenClassHomologationEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_TEN_CLASS_QA||'');
  const profile=String(env?.ALPHA_V2_TEN_CLASS_PROFILE||'');
- if(profile&&(!flag||!['targeted-k','targeted-l'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
+ if(profile&&(!flag||!['targeted-k','targeted-l','targeted-m'].includes(profile)))throw Error('Expansão de classes: perfil experimental inválido ou fora da homologação.');
  if(!flag)return false;
  if(flag!=='candidate-d'||env.ALPHA_REBOOT_MODE!=='classes_only'||env.ALPHA_REBOOT_DB_CONFIRMED!=='isolated-v2'||env.ALPHA_REBOOT_ALLOW_WHATSAPP==='cutover-approved')throw Error('Expansão de classes bloqueada fora da homologação descartável.');
  let url;
@@ -775,9 +784,17 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassHomologationEn
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
  const profile=process.env.ALPHA_V2_TEN_CLASS_PROFILE;
- if((profile==='targeted-k'||profile==='targeted-l')&&tenClassHomologationEnabled()){
+ if(['targeted-k','targeted-l','targeted-m'].includes(profile)&&tenClassHomologationEnabled()){
   const index=Math.max(0,Math.min(5,Math.floor(stage)));
-  return (profile==='targeted-l'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
+  const l=(profile!=='targeted-k'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
+  if(profile==='targeted-m'&&Number(from.awakeningStage)===2&&Number(to.awakeningStage)===2&&Object.hasOwn(STAGE_II_M,key)){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25)){
+    const t=Math.max(0,Math.min(1,(Math.min(...levels)-25)/25));
+    return STAGE_II_M[key]*(1-t)+l*t;
+   }
+  }
+  return l;
  }
  return base;
 }

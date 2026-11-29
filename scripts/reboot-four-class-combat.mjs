@@ -46,7 +46,7 @@ export function buildClassFighter(id,level,stage,scenario,gearScale=1){
  const max=vitalHp(hp+m.hp,pet);
  const shield=scenario==='petShield'?antiCritShieldStats('escudo_runico',Math.min(10,Math.ceil(level/10)),1):null;
  const awakeningStat=[0,0,6,15,27,43][stage];
- return {jid:id,name:id,classId:id,classApplied:true,awakeningStage:stage,awakeningState:{},
+ return {jid:id,name:id,classId:id,classApplied:true,awakeningStage:stage,awakeningState:{},generalLevel:level,
  heroId:null,hp:max,maxHp:max,atk:10+(level-1)*2+c.atk+g.atk+awakeningStat+m.atk,
  def:5+level-1+c.def+g.def+awakeningStat+m.def,spd:10+level-1+c.spd+g.spd+m.spd,
  crit:.10+m.crit+classPvpCritBonus(id,true,stage),attackIndex:0,lastProcAttack:0,

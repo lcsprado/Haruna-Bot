@@ -86,3 +86,35 @@ test('perfil L mantém isolamento e teto de 12% e preserva K',()=>{
  const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-l',ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
  assert.equal(r.status,0,r.stderr||r.stdout);
 })
+
+test('M: somente quatro pares em Despertar II bilateral, nível real, limite e fallback',()=>{
+ assert.equal(tenClassHomologationEnabled({...env,ALPHA_V2_TEN_CLASS_PROFILE:'targeted-m'}),true);
+ assert.throws(()=>tenClassHomologationEnabled({ALPHA_V2_TEN_CLASS_PROFILE:'targeted-m'}),/Expansão/);
+ const code=`
+ import assert from 'node:assert/strict';
+ import {tenClassMatchupCorrection as c,TEN_CLASS_IDS} from './src/neon/ten-class-homologation.js';
+ const f=(id,level,stage=2)=>({classId:id,classApplied:true,awakeningStage:stage,generalLevel:level});
+ const m=process.env.ALPHA_V2_TEN_CLASS_PROFILE==='targeted-m';
+ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+ close(c(f('warrior',25),f('berserker',25)),m?.12:0);
+ close(c(f('warrior',35),f('berserker',35)),m?.072:0);
+ close(c(f('warrior',50),f('berserker',50)),0);
+ close(c(f('mage',25),f('monk',25)),m?.04:.12);
+ close(c(f('mage',50),f('monk',50)),.12);
+ close(c(f('warrior',25),f('monk',25)),m?0:.12);
+ close(c(f('samurai',25),f('assassin',25)),m?0:.12);
+ close(c(f('necromancer',25),f('mage',25)),.12);
+ close(c(f('warrior',25),f('berserker',25,3)),0);
+ close(c(f('warrior',undefined),f('berserker',25)),0);
+ close(c(f('warrior',24),f('berserker',24)),0);
+ for(const a of TEN_CLASS_IDS)for(const b of TEN_CLASS_IDS)for(const l of [25,30,40,50,100])for(let s=0;s<=5;s++){
+  const v=c(f(a,l,s),f(b,l,s));
+  assert.ok(Number.isFinite(v)&&v>=0&&v<=.12+1e-12);
+  if(a===b)assert.equal(v,0);
+ }
+ `;
+ for(const profile of ['targeted-l','targeted-m']){
+ const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:new URL('../',import.meta.url),env:{...process.env,...env,ALPHA_V2_TEN_CLASS_PROFILE:profile,ALPHA_REBOOT_ALLOW_WHATSAPP:''},encoding:'utf8'});
+ assert.equal(r.status,0,r.stderr||r.stdout);
+ }
+})
