@@ -394,7 +394,7 @@ export function formatSiegeRoundReport(match,r,clanNames={}){
   const fmt=n=>(Number(n)||0).toLocaleString('pt-BR');
   const names={blue:clanNames.blue||'Clã Azul',red:clanNames.red||'Clã Vermelho'};
   const hpMax=side=>Number(match.rules_version||1)>=3?Number(match[side+'_fortress']?.maxHp||LIMIT_HP):LIMIT_HP;
-  const bar=(hp,max)=>{const filled=Math.max(0,Math.min(10,Math.ceil(10*hp/max)));return '█'.repeat(filled)+'░'.repeat(10-filled);};
+  const bar=(hp,max)=>{const filled=hp>=max?10:hp<=0?0:Math.max(1,Math.min(9,Math.round(10*hp/max)));return '█'.repeat(filled)+'░'.repeat(10-filled);};
   const lines=['🏰 *CERCO AO CASTELO*',r.finished?'🏁 *RESULTADO FINAL — Rodada '+match.round+'/'+MAX_ROUNDS+'*':'⚔️ *RODADA '+match.round+'/'+MAX_ROUNDS+' CONCLUÍDA*'];
   for(const side of ['blue','red']){
     const icon=side==='blue'?'🔵':'🔴',max=hpMax(side),hp=r.hp[side],x=r.result;
