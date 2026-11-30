@@ -13,7 +13,7 @@ export function selectEffectiveGear(normal=1,forgedLevel=0,stars=1,itemId='',ena
  const preferForge=plainShield&&forgedShield
   ? forgedShield.critResist>plainShield.critResist ||
     (forgedShield.critResist===plainShield.critResist&&(forgedShield.critGuard>plainShield.critGuard||(enabled&&count>=3&&forgedShield.critGuard===plainShield.critGuard)))
-  : level>0&&equipmentGrowthMultiplier(level,count,enabled)>equipmentGrowthMultiplier(regular,1,enabled)
+  : level>0&&equipmentGrowthMultiplier(level,count,enabled,itemId)>equipmentGrowthMultiplier(regular,1,enabled,itemId)
  return preferForge?{level,stars:count}:{level:regular,stars:1}
 }
 export async function syncEffectiveGear(client,jid,itemId){
