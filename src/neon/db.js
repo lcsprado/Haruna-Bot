@@ -2529,7 +2529,7 @@ level=Math.max(1,Math.min(EQUIPMENT_MAX_LEVEL,Number(level)||1))
 const multipliers=[1,1.10,1.22,1.36,1.52,1.70,1.90,2.10,2.30,2.50]
 const starLevel=(['weapon','armor'].includes(eq.category)&&(RAID_GEAR_FORGE_ORIGINS[itemId]||SHOP_FORGE5_STATS_IDS.has(itemId))||eq.category==='shield'&&ANTI_CRIT_SHIELDS.some(g=>g.id===itemId)||WEEKLY_GOLEM_V2_GEAR_IDS.includes(itemId)||POCO_ABISMO_GEAR_IDS.includes(itemId)) ?Math.max(1,Math.min(5,Math.trunc(Number(stars)||1))):1
 const starMult=1+.04*(starLevel-1)
-const mult=classesOnlyRebootEnabled()?equipmentGrowthMultiplier(level,starLevel,true)/starMult:multipliers[level-1]
+const mult=classesOnlyRebootEnabled()?equipmentGrowthMultiplier(level,starLevel,true,itemId)/starMult:multipliers[level-1]
 return {
 ...eq,itemId,level,stars:starLevel,starMult,mult,
 atk:Math.round(Number(eq.atk||0)*mult*starMult),
