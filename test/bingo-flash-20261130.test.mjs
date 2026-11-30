@@ -60,3 +60,18 @@ test('PostgreSQL disposable: charge, duplicate, cancellation refund, concurrent 
   await stepBingoV2Draw(pool,{now:now+600000,env});assert.equal(Number((await pool.query("SELECT count(*) FROM transactions WHERE type='bingo_v2_reward'")).rows[0].count),3);
  }finally{await pool.end();}
 });
+
+test('WhatsApp: cartela clássica com números originais, marcações, nome e prêmio real',async()=>{
+ const {formatBingoCard}=await import('../src/neon/reboot-bingo-card-whatsapp.js');
+ const s={available:true,flash:true,phase:'registration',id:'bingo_v2_20261130_relampago',startAt:Date.parse('2026-11-30T13:16:00-03:00'),card:[60,3,42,20,null,26,66,21,72],drawn:[],price:1000,numberCount:75,prizes:{}};
+ const before=JSON.stringify(s);const receipt=formatBingoCard(s,{name:'LP',purchase:true});
+ assert.ok(receipt.includes('✅ *CARTELA CONFIRMADA!* R$ 1.000 debitados.'));
+ assert.ok(receipt.includes('👤 *LP*'));assert.ok(receipt.includes('│ ○60 │ ○03 │ ○42 │'));assert.ok(receipt.includes('│ ○20 │ LIV │ ○26 │'));assert.ok(receipt.includes('│ ○66 │ ○21 │ ○72 │'));
+ assert.ok(receipt.includes('0/75'));assert.ok(receipt.includes('13:16 (Brasília)'));assert.ok(receipt.includes('R$ 30.000 + 3 caixas épicas'));assert.ok(receipt.includes('R$ 15.000 + 2 caixas raras'));assert.ok(receipt.includes('R$ 10.000 + 1 caixa rara'));assert.ok(!receipt.includes(s.id));assert.equal(JSON.stringify(s),before);
+ const live=formatBingoCard({...s,phase:'running',drawn:[60,3,42,20,26],alreadyOwned:true},{name:'LP',purchase:true});
+ assert.ok(live.includes('│ ●60 │ ●03 │ ●42 │'));assert.ok(live.includes('│ ●20 │ LIV │ ●26 │'));assert.ok(live.includes('2/3'));assert.ok(live.includes('5/75'));assert.ok(live.includes('Nenhum novo valor foi debitado'));assert.ok(live.includes('Sorteio em andamento'));
+ const noCard=formatBingoCard({...s,card:null});assert.ok(noCard.includes('!bingo'));assert.ok(noCard.includes('R$ 1.000'));
+ const ended=formatBingoCard({...s,phase:'completed',prizes:{1:{name:'LP',amount:30000}}},{name:'LP'});assert.ok(ended.includes('Sorteio encerrado'));assert.ok(ended.includes('1º — LP'));
+ assert.ok(formatBingoCard({...s,phase:'cancelled'}).includes('Valor da cartela devolvido'));
+ assert.ok(formatBingoCard({...s,flash:false,numberCount:40,price:500,card:null}).includes('R$ 5.000'));
+});
