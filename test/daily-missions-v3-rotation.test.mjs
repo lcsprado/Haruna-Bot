@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {DAILY_V3_START,DAILY_MAIN_TYPES,dailyV3MainMissions,dailyV3SpecialMission,dailySpecialActivity,dailyV2RebalancedRewards,DAILY_V2_COMPLETION,DAILY_V2_REWARD_START}
+import {DAILY_V3_START,DAILY_MAIN_TYPES,dailyV3MainMissions,dailyV3SpecialMission,dailySpecialActivity,dailyV2RebalancedRewards,DAILY_V2_COMPLETION,DAILY_V2_REWARD_START,DAILY_V2_SCALED_START,dailyV2ScaledBudget,dailyV2ScaledRewards,DAILY_V2_SCALED_STREAK}
   from '../src/neon/daily-mission-rotation.js';
 
 const source=readFileSync(new URL('../src/neon/daily-v2.js',import.meta.url),'utf8');
@@ -98,4 +98,48 @@ test('V2 historical 20k budget and snapshot-based completion remain supported',(
  assert.match(source,/reward_type='all_six'/);
  assert.match(source,/const bonus=completionFor\(ctx.today,Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
  assert.match(source,/creditBox\(c,jid,bonus.item,bonus.fragments\)/);
+});
+
+test('V2 from 28/11: exact daily cash and XP budgets at all frozen level boundaries',()=>{
+ assert.equal(DAILY_V2_SCALED_START,'2026-11-28');
+ const tiers=[
+  [1,30,10000,5000,5,'caixa_rara',1],
+  [31,60,15000,10000,10,'caixa_epica',1],
+  [61,100,25000,20000,15,'caixa_epica',1],
+  [101,150,35000,30000,20,'caixa_epica',2],
+  [151,200,45000,40000,25,'caixa_epica',2],
+  [201,999,55000,50000,30,'caixa_epica',3]
+ ];
+ for(const [lo,hi,cash,xp,fragments,boxId,boxQty] of tiers){
+  for(const level of [lo,hi]){
+   const budget=dailyV2ScaledBudget(level);
+   assert.deepEqual([budget.cash,budget.xp,budget.fragments,budget.boxId,budget.boxQty],[cash,xp,fragments,boxId,boxQty]);
+   for(let n=0;n<365;n++){
+    const day=addDays(DAILY_V2_SCALED_START,n);
+    const raw=[...dailyV3MainMissions(day),dailyV3SpecialMission(day,level)];
+    const board=dailyV2ScaledRewards(raw,level);
+    assert.equal(board.length,6);
+    assert.equal(board.reduce((v,m)=>v+m.cash,budget.completion.cash),cash);
+    assert.equal(board.reduce((v,m)=>v+m.xp,budget.completion.xp),xp);
+    assert.deepEqual(board.map(m=>[m.type,m.title,m.petXp]),raw.map(m=>[m.type,m.title,m.petXp]));
+    assert.ok(board.every(m=>Number.isSafeInteger(m.target)&&m.target>=1&&m.cash>0&&m.xp>0));
+   }
+  }
+ }
+ assert.deepEqual(DAILY_V2_SCALED_STREAK,{
+  3:{cash:5000},7:{cash:15000,item:'caixa_rara',qty:1},
+  14:{cash:30000,item:'caixa_epica',qty:1},21:{cash:50000,item:'caixa_epica',qty:2},
+  30:{cash:100000,item:'caixa_epica',qty:3}
+ });
+});
+test('V2 daily snapshot: display and all-six settlement select the frozen level, earlier dates retain old policy',()=>{
+ assert.match(source,/scaledDay=day=>rebootEconomyEnabled\(\)&&day>=DAILY_V2_SCALED_START/);
+ assert.match(source,/completionFor=\(day,level\)=>scaledDay\(day\)\?dailyV2ScaledBudget\(level\)\.completion:DAILY_V2_COMPLETION/);
+ assert.match(source,/const insert=scaledDay\(today\)\?dailyV2ScaledRewards\(base,level\):rebalanced\?dailyV2RebalancedRewards\(base\):base/);
+ assert.match(source,/const bonus=completionFor\(ctx.today,Number\(rows\[0\]\?\.level_snapshot\|\|ctx.level\)\)/);
+ assert.match(source,/const bonus=completionFor\(ctx.today,Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
+ assert.match(source,/if\(bonus.boxId&&bonus.boxQty\)\{await creditBox\(c,jid,bonus.boxId,bonus.boxQty\)/);
+ assert.match(source,/WHERE jid=\$1 AND day_key=\$2 AND mission_type=\$3 AND claimed=FALSE AND level_snapshot=0/);
+ assert.match(source,/const extra=milestone\(streak,day\)/);
+ assert.match(source,/next:nextMark\(streak,day\)/);
 });
