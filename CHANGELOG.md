@@ -1,6 +1,9 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 30/11/2026 — diagnóstico de deadlock (sem correção)
+- 30/11/2026 16:01 BRT — deadlock em abertura de caixa épica via WA. Confirmado Render live e7d31378: log 19:01:09Z, PostgreSQL 40P01 em applyExp (db.js:2361), chamado por openLootBoxes (db.js:4466), handleQuickGameFlow (index.js:9432); bloqueio circular de duas transações na linha de users. openLootBoxes bloqueia inventário antes de aplicar EXP; transaction executa ROLLBACK em erro. Saldo de caixas preservado na leitura pós-falha. Transação concorrente exata e crédito de venda anterior ainda não identificados; não compensar sem evidência. pg_stat_database registrou 589 deadlocks acumulados sem janela de reset informada. Próximo: identificar ordem de locks em fluxos concorrentes (inventário, users, wallets, stats), padronizar bloqueios e avaliar retry limitado só após rollback confirmado; teste concorrente PostgreSQL isolado WA/Web, sem duplicar prêmios ou vendas. Nenhuma correção de código, SQL de escrita, teste em produção ou deploy executado.
+
 ## 30/11/2026 — continuidade documental
 - Corrigida fonte de verdade de infraestrutura: Render summoner 7 ativo, Doido15 suspenso, Cerco no backend principal.
 - Atualizados AGENTS/STATUS e criados CHANGELOG/CONTINUIDADE. Preservado status anterior em docs/STATUS_V2-pre-lancamento-20261118.md. Só Markdown, sem alteração de jogo ou SQL, sem comando de deploy.

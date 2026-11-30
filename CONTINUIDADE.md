@@ -8,6 +8,9 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 - Pendência externa: colocar a instrução de retomada nas configurações do projeto RPG git do ChatGPT (não há confirmação de edição dessas configurações nesta tarefa).
 - Não há autorização genérica para novas mudanças de jogo. Não recomeçar desenvolvimento já integrado.
 
+## Incidente atual — abertura de caixas / deadlock
+- 30/11/2026 16:01 BRT — deadlock em abertura de caixa épica via WA. Confirmado Render live e7d31378: log 19:01:09Z, PostgreSQL 40P01 em applyExp (db.js:2361), chamado por openLootBoxes (db.js:4466), handleQuickGameFlow (index.js:9432); bloqueio circular de duas transações na linha de users. openLootBoxes bloqueia inventário antes de aplicar EXP; transaction executa ROLLBACK em erro. Saldo de caixas preservado na leitura pós-falha. Transação concorrente exata e crédito de venda anterior ainda não identificados; não compensar sem evidência. pg_stat_database registrou 589 deadlocks acumulados sem janela de reset informada. Próximo: identificar ordem de locks em fluxos concorrentes (inventário, users, wallets, stats), padronizar bloqueios e avaliar retry limitado só após rollback confirmado; teste concorrente PostgreSQL isolado WA/Web, sem duplicar prêmios ou vendas. Nenhuma correção de código, SQL de escrita, teste em produção ou deploy executado.
+
 ## Fila de acompanhamento (não executar sem escopo)
 | Prioridade | Assunto | Estado / próximo passo |
 | --- | --- | --- |
