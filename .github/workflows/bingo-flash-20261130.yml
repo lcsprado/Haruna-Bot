@@ -1,0 +1,51 @@
+name: Bingo Relampago - homologacao PostgreSQL
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/reboot-*'
+      - 'src/neon/index.js'
+      - 'web/app.js'
+      - 'test/bingo-flash-20261130.test.mjs'
+      - '.github/workflows/bingo-flash-20261130.yml'
+permissions:
+  contents: read
+jobs:
+  bingo:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: alpha_bingo_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_bingo_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://alpha_ci:disposable_only@127.0.0.1:5432/alpha_bingo_ci
+      ALPHA_BINGO_PG_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p "$RUNNER_TEMP/bingo-pg"
+          npm install --prefix "$RUNNER_TEMP/bingo-pg" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund pg@8.13.0
+          ln -s "$RUNNER_TEMP/bingo-pg/node_modules" "$GITHUB_WORKSPACE/node_modules"
+      - run: |
+          node --check src/neon/index.js
+          node --check src/neon/reboot-events-whatsapp.js
+          node --check src/neon/reboot-events-scheduler.js
+          node --check web/app.js
+          node --test test/bingo-flash-20261130.test.mjs
