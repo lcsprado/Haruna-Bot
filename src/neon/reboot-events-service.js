@@ -6,6 +6,7 @@ import {V2_BINGO,assertBingoV2Release,validateBingoV2Edition,
   bingoV2TicketEligibility,planBingoV2Payouts} from './reboot-bingo-policy.js';
 import {V2_AUCTION,firstAuctionV2Catalog,assertV2AuctionReward} from './reboot-auction-policy.js';
 
+import {BINGO_FLASH,flashLaunchAllowed,flashRanks,flashRules} from './reboot-bingo-flash-20261130.js';
 const BINGO_KEY='alpha_reboot_v2_bingo_active';
 const BINGO_CALENDAR='alpha_reboot_v2_bingo_calendar';
 const AUCTION_KEY='alpha_reboot_v2_auction_active';
@@ -21,7 +22,7 @@ const edDate=ms=>new Date(ms).toLocaleString('pt-BR',{timeZone:'America/Sao_Paul
 function check(env,type){
   if(!classesOnlyRebootEnabled(env))throw Error('Eventos V2 indisponíveis na temporada antiga');
   assertRebootDatabaseTarget(env);
-  if(type==='bingo')assertBingoV2Release(env);
+  if(type==='bingo'&&!flashRules(env))assertBingoV2Release(env);
   if(type==='auction'&&env.ALPHA_REBOOT_AUCTION_RELEASE!=='approved-isolated-v2')
     throw Error('Leilão V2 não autorizado para o banco isolado');
 }
@@ -66,8 +67,8 @@ async function financeTx(pool,env,type,fn){
 function validateTime(now){
   if(!Number.isSafeInteger(now)||now<1)throw Error('Horário inválido');
 }
-function selectCard(rng=randomInt){
-  const pool=Array.from({length:40},(_,i)=>i+1);
+function selectCard(rng=randomInt,numberCount=40){
+  const pool=Array.from({length:numberCount},(_,i)=>i+1);
   for(let i=pool.length-1;i>0;i--){
     const j=rng(i+1);
     if(!Number.isSafeInteger(j)||j<0||j>i)throw Error('Sorteio inválido');
@@ -78,20 +79,22 @@ function selectCard(rng=randomInt){
 function bingoPublic(state,jid){
   if(!state)return {enabled:true,available:false,stage:'not_scheduled'};
   const mine=state.players?.[jid]||null;
+  const flash=state.id===BINGO_FLASH.id;
+  const rules=flash?BINGO_FLASH:V2_BINGO;
   return {enabled:true,available:true,id:state.id,phase:state.phase,
     startAt:state.startAt,endAt:state.endAt,drawn:[...(state.drawn||[])],
     nextAt:state.nextAt||null,card:mine?[...mine.card]:null,
     prizes:Object.fromEntries(Object.entries(state.prizes||{}).map(([k,v])=>[k,{amount:v.amount}])),
-    playerCount:Object.keys(state.players||{}).length,price:V2_BINGO.ticket,
-    remainingBudget:V2_BINGO.maxEmission-Object.values(state.prizes||{}).reduce((a,p)=>a+p.amount,0)};
+    playerCount:Object.keys(state.players||{}).length,price:rules.ticket,numberCount:rules.numberCount,maxEmission:rules.maxEmission,flash,
+    remainingBudget:rules.maxEmission-Object.values(state.prizes||{}).reduce((a,p)=>a+p.amount,0)};
 }
 export async function bingoV2Status(pool,jid,{env=process.env}={}){
   if(!classesOnlyRebootEnabled(env))return {enabled:false,available:false};
-  if(env.ALPHA_REBOOT_BINGO_RELEASE!=='approved-isolated-v2')
+  if(env.ALPHA_REBOOT_BINGO_RELEASE!=='approved-isolated-v2'&&!flashRules(env))
     return {enabled:false,available:false,requiresApproval:true};
   check(env,'bingo');
   const s=await readSetting(pool,BINGO_KEY);
-  return bingoPublic(s,jid);
+  return bingoPublic(s?.id===BINGO_FLASH.id||env.ALPHA_REBOOT_BINGO_RELEASE==='approved-isolated-v2'?s:null,jid);
 }
 export async function createBingoV2Edition(pool,{id,startAt,endAt,now=Date.now(),
   env=process.env}={}){
@@ -113,26 +116,65 @@ export async function createBingoV2Edition(pool,{id,startAt,endAt,now=Date.now()
     return {id,created:true};
   });
 }
+// One-off edition, same global key/lock/ledger as the regular V2 bingo.
+export async function createFlashBingoV2Edition(pool,{now=Date.now(),env=process.env,groups=[]}={}){
+  validateTime(now);
+  if(!flashLaunchAllowed(now,env)||!Array.isArray(groups)||!groups.length)return {created:false};
+  return financeTx(pool,env,'bingo',async c=>{
+    const prior=await readSetting(c,BINGO_KEY,true);
+    if(prior?.id===BINGO_FLASH.id||prior&&['registration','running'].includes(prior.phase))return {created:false};
+    const calendar=await readSetting(c,BINGO_CALENDAR,true)||{editions:[]};
+    if(!Array.isArray(calendar.editions)||calendar.editions.some(e=>e.id===BINGO_FLASH.id||Math.abs(e.startAt-(now+300000))<WEEK))return {created:false};
+    const next={id:BINGO_FLASH.id,startAt:now+300000,endAt:now+1800000,phase:'registration',players:{},drawn:[],queue:[],prizes:{},nextAt:null,createdAt:now,groups:[...new Set(groups)],notices:[]};
+    addFlashNotice(next,'registration','🎰 *BINGO RELÂMPAGO — ALPHA V2*\n🎟️ R$ 1.000 por cartela • uma por jogador.\n⏳ Inscrições até '+edDate(next.startAt)+' (Brasília).\n!bingo para comprar • !cartela para acompanhar.\nCartela 3×3, centro livre, 75 números, uma bola a cada 15s.\n🥇 R$ 30.000 + 3 caixas épicas\n🥈 R$ 15.000 + 2 caixas raras\n🥉 R$ 10.000 + 1 caixa rara\nCartela cheia por ordem de conclusão; empate na mesma bola por sorteio.\nEm caso de cancelamento, valor da cartela devolvido.');
+    calendar.editions=[...calendar.editions,{id:next.id,startAt:next.startAt}].slice(-24);
+    await writeSetting(c,BINGO_CALENDAR,calendar);await writeSetting(c,BINGO_KEY,next);
+    return {created:true,id:next.id};
+  });
+}
+function addFlashNotice(s,id,text){
+  s.notices=s.notices||[];
+  if(!s.notices.some(n=>n.id===id))s.notices.push({id,text,delivered:{}});
+}
+export async function flashBingoPendingNotices(pool,{env=process.env}={}){
+  if(!flashRules(env))return [];
+  check(env,'bingo');
+  const s=await readSetting(pool,BINGO_KEY);
+  if(s?.id!==BINGO_FLASH.id)return [];
+  return (s.notices||[]).flatMap(n=>(s.groups||[]).filter(jid=>!n.delivered?.[jid]).map(jid=>({id:n.id,jid,text:n.text})));
+}
+export async function markFlashBingoNotice(pool,{id,jid,env=process.env}={}){
+  if(!flashRules(env))return false;
+  return financeTx(pool,env,'bingo',async c=>{
+    const s=await readSetting(c,BINGO_KEY,true);
+    const n=s?.id===BINGO_FLASH.id&&(s.groups||[]).includes(jid)&&s.notices?.find(x=>x.id===id);
+    if(!n)return false;
+    n.delivered[jid]=true;await writeSetting(c,BINGO_KEY,s);return true;
+  });
+}
 export async function buyBingoV2Ticket(pool,jid,{now=Date.now(),env=process.env,rng=randomInt}={}){
   validateTime(now);
   if(typeof jid!=='string'||!jid)throw Error('Jogador inválido');
   return financeTx(pool,env,'bingo',async c=>{
     const state=await readSetting(c,BINGO_KEY,true);
-    if(!state)throw Error('Nenhum Bingo V2 agendado');
+    if(!state||state.id!==BINGO_FLASH.id&&env.ALPHA_REBOOT_BINGO_RELEASE!=='approved-isolated-v2')throw Error('Nenhum Bingo V2 agendado');
+    const flash=state.id===BINGO_FLASH.id;
+    const rules=flash?BINGO_FLASH:V2_BINGO;
+    if(flash&&!flashRules(env))throw Error('Bingo Relâmpago indisponível');
     if(state.players?.[jid])return {alreadyOwned:true,...bingoPublic(state,jid)};
     bingoV2TicketEligibility({jid,entries:Object.keys(state.players||{}),
       started:state.phase!=='registration'||now>=state.startAt||now>state.endAt});
     const payment=await c.query(
       'UPDATE wallets SET cash=cash-LEAST(cash,$1::bigint),bank=bank-GREATEST(0,$1::bigint-cash),updated_at=EXTRACT(EPOCH FROM NOW())::bigint WHERE jid=$2 AND cash>=0 AND bank>=0 AND cash+bank>=$1 RETURNING jid',
-      [V2_BINGO.ticket,jid]
+      [rules.ticket,jid]
     );
     if(payment.rowCount!==1)throw Error('Saldo insuficiente para a cartela V2');
     await c.query(
       "INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'system',$2,'bingo_v2_card',$3)",
-      [jid,V2_BINGO.ticket,state.id+':entry:'+jid]
+      [jid,rules.ticket,state.id+':entry:'+jid]
     );
     state.players=state.players||{};
-    state.players[jid]={card:selectCard(rng),at:now};
+    state.players[jid]={card:selectCard(rng,rules.numberCount),at:now,price:rules.ticket};
     await writeSetting(c,BINGO_KEY,state);
     return {alreadyOwned:false,...bingoPublic(state,jid)};
   });
@@ -150,6 +192,8 @@ export async function stepBingoV2Draw(pool,{now=Date.now(),env=process.env,rng=r
   return financeTx(pool,env,'bingo',async c=>{
     const state=await readSetting(c,BINGO_KEY,true);
     if(!state)throw Error('Não existe edição V2');
+    if(state.id===BINGO_FLASH.id){if(!flashRules(env))throw Error('Bingo Relâmpago indisponível');return stepFlashBingo(c,state,now,rng);}
+    assertBingoV2Release(env);
     if(state.phase==='completed'||state.phase==='cancelled')
       return {phase:state.phase,drawn:state.drawn.length,paid:[]};
     if(now>=state.endAt){state.phase='completed';await writeSetting(c,BINGO_KEY,state);
@@ -210,9 +254,66 @@ export async function stepBingoV2Draw(pool,{now=Date.now(),env=process.env,rng=r
     return {phase:state.phase,number,drawn:state.drawn.length,paid};
   });
 }
-function selectCardSequence(rng){
-  const queue=Array.from({length:40},(_,i)=>i+1);
-  for(let i=39;i>0;i--){
+async function flashRefund(c,s){
+  for(const [jid,p] of Object.entries(s.players||{})){
+    if(p.price!==BINGO_FLASH.ticket)throw Error('Valor da cartela inconsistente');
+    const ledger='alpha_reboot_v2_bingo_paid:'+s.id+':refund:'+jid;
+    const claim=await c.query('INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,EXTRACT(EPOCH FROM NOW())::bigint) ON CONFLICT(key) DO NOTHING RETURNING key',[ledger,JSON.stringify({jid,amount:p.price})]);
+    if(claim.rowCount!==1)throw Error('Estorno já liquidado');
+    const result=await c.query('UPDATE wallets SET cash=cash+$1,updated_at=EXTRACT(EPOCH FROM NOW())::bigint WHERE jid=$2 RETURNING jid',[p.price,jid]);
+    if(result.rowCount!==1)throw Error('Carteira ausente para estorno');
+    await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'bingo_v2_refund',$3)",[jid,p.price,s.id+':refund:'+jid]);
+  }
+}
+async function stepFlashBingo(c,s,now,rng){
+  if(['completed','cancelled'].includes(s.phase))return {phase:s.phase,drawn:s.drawn.length,paid:[]};
+  if(now>=s.endAt){
+    if(!Object.keys(s.prizes||{}).length){await flashRefund(c,s);s.phase='cancelled';}
+    else s.phase='completed';
+    addFlashNotice(s,'final',s.phase==='cancelled'?'🎰 Bingo cancelado. Cartelas devolvidas.':'🏁 Bingo encerrado. Premiações já liquidadas preservadas.');
+    await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,drawn:s.drawn.length,paid:[]};
+  }
+  if(now<s.startAt)return {phase:'registration',paid:[]};
+  if(s.phase==='registration'){
+    if(!Object.keys(s.players||{}).length){
+      s.phase='cancelled';addFlashNotice(s,'final','🎰 Bingo cancelado: nenhum inscrito.');
+      await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,paid:[]};
+    }
+    s.queue=selectCardSequence(rng,BINGO_FLASH.numberCount);s.phase='running';s.nextAt=now+BINGO_FLASH.intervalMs;
+    addFlashNotice(s,'start','🎰 Bingo começou! '+Object.keys(s.players).length+' cartela(s). Primeira bola em 15 segundos. !cartela para acompanhar.');
+    await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,drawn:0,paid:[]};
+  }
+  if(s.phase!=='running')throw Error('Estado de Bingo inválido');
+  if(now<s.nextAt)return {phase:'running',dueAt:s.nextAt,paid:[]};
+  const number=s.queue.shift();
+  if(!Number.isInteger(number)||number<1||number>BINGO_FLASH.numberCount||s.drawn.includes(number))throw Error('Fila de sorteio inválida');
+  s.drawn.push(number);s.nextAt=now+BINGO_FLASH.intervalMs;
+  const paid=[];
+  for(const p of flashRanks(s,rng)){
+    const key=s.id+':'+p.rank;
+    const unique=await c.query('INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,EXTRACT(EPOCH FROM NOW())::bigint) ON CONFLICT(key) DO NOTHING RETURNING key',['alpha_reboot_v2_bingo_paid:'+key,JSON.stringify(p)]);
+    if(unique.rowCount!==1)throw Error('Prêmio já liquidado');
+    const credit=await c.query('UPDATE wallets SET cash=cash+$1,updated_at=EXTRACT(EPOCH FROM NOW())::bigint WHERE jid=$2 RETURNING jid',[p.amount,p.jid]);
+    if(credit.rowCount!==1)throw Error('Vencedor sem carteira');
+    const item=await c.query('SELECT id FROM items WHERE id=$1',[p.item]);
+    if(item.rowCount!==1)throw Error('Caixa de prêmio inexistente');
+    await c.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,$3) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity',[p.jid,p.item,p.quantity]);
+    await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'bingo_v2_reward',$3)",[p.jid,p.amount,key]);
+    s.prizes[p.rank]={...p,at:now};paid.push({rank:p.rank,amount:p.amount,item:p.item,quantity:p.quantity});
+  }
+  const won=Object.keys(s.prizes).length;
+  if(won>=Math.min(3,Object.keys(s.players).length)||!s.queue.length)s.phase='completed';
+  if(Object.values(s.prizes).reduce((n,p)=>n+p.amount,0)>BINGO_FLASH.maxEmission)throw Error('Orçamento excedido');
+  if(paid.length||s.drawn.length%4===0||s.phase==='completed'){
+    const summary=Object.entries(s.prizes).map(([rank,p])=>rank+'º lugar: '+fm(p.amount)+' + '+p.quantity+' '+(p.item==='caixa_epica'?'caixa(s) épica(s)':'caixa(s) rara(s)')).join('\n');
+    addFlashNotice(s,'draw:'+s.drawn.length,'🎰 *BINGO RELÂMPAGO*\n🔢 Últimos números: '+s.drawn.slice(-5).join(' • ')+' ('+s.drawn.length+'/75)'+(summary?'\n'+summary:'')+'\n'+(s.phase==='completed'?'🏁 Encerrado. Prêmios registrados.':'!cartela para acompanhar.'));
+  }
+  await writeSetting(c,BINGO_KEY,s);
+  return {phase:s.phase,number,drawn:s.drawn.length,paid};
+}
+function selectCardSequence(rng,numberCount=40){
+  const queue=Array.from({length:numberCount},(_,i)=>i+1);
+  for(let i=queue.length-1;i>0;i--){
     const j=rng(i+1);
     if(!Number.isSafeInteger(j)||j<0||j>i)throw Error('Aleatoriedade inválida');
     [queue[i],queue[j]]=[queue[j],queue[i]];
