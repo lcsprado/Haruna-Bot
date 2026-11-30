@@ -1,31 +1,32 @@
-# AGENTS.md — Alpha Bot (fonte de verdade para alterações)
+# AGENTS.md — Alpha Bot (protocolo obrigatório de continuidade)
 
-## Branch e ambiente oficial
-- A única branch do jogo **em produção** é `whatsapp-only`. Baseie todas as correções futuras no HEAD dessa branch e confirme o commit publicado no Render e na Vercel antes de editar.
-- **Nunca** use `master`, branches `feat/*`, `fix/*`, histórico de deployments ou o branch da API beta como base de uma nova versão do jogo. `master` ainda pode ser o default histórico do GitHub e **não** é o jogo atual.
-- Repositório: `lcsprado/Haruna-Bot`.
-- Web jogável: projeto Vercel `alpha-web-rpg`, URL `https://alpha-web-rpg.vercel.app/rpg`. Diretório `web/`.
-- Bot e API de conta: Render Doido15, serviço `alpha-bot-whatsapp`, `https://alpha-bot-whatsapp-m3lc.onrender.com`, branch `whatsapp-only`, entrypoint `src/neon/render-whatsapp.js`, deploy automático desligado.
-- O site `https://alphabot.lcsprado.com.br` usa outro projeto Vercel (`alphabot-rpg-oficial`) para divulgação. NÃO substitua o projeto de divulgação pelo Web RPG sem pedido explícito.
-- Cerco V5/V6: motor ainda está no Render Lcsprado4 `alpha-web-api-beta`, branch `feat/web-aiven-beta-protegido-20261021`. O `web/vercel.json` encaminha APENAS `/api/v1/me/clan-siege` e seus comandos para esse motor; as demais rotas usam o backend principal. É uma dependência ativa, não um ambiente obsoleto a apagar. Planeje migração do motor antes de desativá-lo.
+## Antes de responder, editar ou retomar
+1. Leia este arquivo, [STATUS_V2.md](STATUS_V2.md), [CONTINUIDADE.md](CONTINUIDADE.md) e as entradas recentes de [CHANGELOG.md](CHANGELOG.md) na branch oficial. Não dependa da memória de um chat.
+2. Confira a branch, HEAD e o estado de deploy real; compare com a documentação. Para perguntas sobre jogadores, consulte o banco correto em modo leitura. Para regras e probabilidades, confirme o código efetivo no SHA publicado. Separe fatos, relatos e hipóteses.
+3. Retome a tarefa pendente pelo ponto de controle; não repita perguntas ou decisões já registradas. Não invente resultados quando faltar acesso.
+4. A cada etapa material, inclusive antes de pausar ou trocar de chat, registre objetivo, escopo aprovado, mudanças, PR/SHA, testes realmente executados, estado de deploy, pendências, bloqueios e próximo passo em CONTINUIDADE.md. Atualize STATUS_V2.md quando mudar o estado atual e acrescente entrada datada a CHANGELOG.md para mudanças relevantes. Faça checkpoints incrementais; não espere o limite da conversa.
+5. Não apague histórico. Registre decisões substituídas como superadas. Documentação não é autorização para conceder itens, alterar dados, publicar, ativar eventos ou expandir o escopo. Não grave segredos, credenciais, telefones/JIDs, dados privados de jogadores ou tokens no repositório.
+6. Para mudanças exclusivamente documentais, é permitido um commit isolado na branch oficial, com checagem de HEAD e sem deploy manual ou alteração de código/configuração. Verifique se automações de publicação podem ser acionadas; se houver risco operacional (evento/raid ativa), preserve a produção. Para código, siga o fluxo de branch/PR abaixo.
+
+## Branch e ambiente oficial (verificados em 30/11/2026)
+- Repositório: `lcsprado/Haruna-Bot`. Única base de código oficial: `whatsapp-only` (também default observado em 30/11). Nunca basear mudanças em master, branches antigas ou SHA de deploy desatualizado.
+- Web jogável: Vercel `alpha-web-rpg`, `https://alpha-web-rpg.vercel.app/rpg`, diretório `web/`. Site de divulgação `alphabot-rpg-oficial` / `https://alphabot.lcsprado.com.br` é separado.
+- Backend ativo: Render conta summoner 7, serviço `alpha-bot-whatsapp`, `srv-db34ae942hec738hkrr0`, `https://alpha-bot-whatsapp.onrender.com`, branch `whatsapp-only`, deploy automático desligado. Confirmar status a cada retomada.
+- Doido15 (alpha-bot-whatsapp-m3lc e Oregon) estava suspenso por billing. Não publicar nele por engano nem iniciar segunda conexão WhatsApp.
+- Cerco V5/V6 migrado para backend ativo no PR #431. `web/vercel.json` encaminha toda `/api/v1/:path*` ao Render ativo; antigo `alpha-web-api-beta` estava suspenso. Não religar beta nem restaurar rewrite antigo.
+- PostgreSQL: Aiven conta Primary, projeto `lcsh-3393`, serviço `alphabot`, database `alpha_prod_v2`, schema public. Confirmar identidade do jogador sem expor identificadores. Consultas de diagnóstico são somente leitura. Alpha Sticker e demais projetos são isolados.
 
 ## Proteção contra regressão
 - Preserve `web/app.js`, `web/styles.css`, `web/racing-ui.js`, `web/clan-siege-ui.js`, `web/version.json`, `web/sw.js` e o catálogo completo de imagens da Garagem.
 - Não substitua a Web rica por versões antigas/menores, nem remova garagem, oficina/corridas/pinturas, NPCs, eventos, Boss/Raid, leilão, personagens, pets, inventário, Clã e Cerco ao Castelo.
 - Cerco deve preservar V5 e V6, Castelo/Portão/Depósito, ações secretas, reabastecimento, fortaleza, regras de versão, rodízio e permissões de participação; nunca habilite regras V6 de forma implícita.
 - Login novo: telefone brasileiro com DDD + senha, vinculado ao JID já verificado pelo código privado `!web`. Um cadastro não pode assumir identidade informando livremente o telefone. Migração e recuperação preservam a identidade e os itens do jogador. Login legado permanece tolerado apenas no backend durante transição.
-- Não ative duas conexões WhatsApp; o serviço alternativo `summoner 7` é redundante. Não rode migrações destrutivas, compensações, restaurações históricas, eventos, compras ou transferências apenas para testar.
+- Não ative duas conexões WhatsApp; summoner 7 é o serviço ativo, não redundante. Não rode migrações destrutivas, compensações, restaurações históricas, eventos, compras ou transferências apenas para testar.
 
-## Checklist obrigatório antes de publicar
-1. Confirmar HEAD atual de `whatsapp-only` e deployments vivos de Render/Vercel.
-2. Criar branch *a partir desse HEAD*, nunca do default `master`.
-3. Validar sintaxe e testes: `node --test test/web-password-auth.test.mjs test/web-password-accounts-isolation.test.mjs test/web-rich-ui-preservation.test.mjs`; mais suites pertinentes a garagem, cerco e API, sem gravar em produção.
-4. Validar `web/vercel.json` e conexão ao motor Cerco, inclusive exigência do header `x-alpha-web-version`; diferenciar testes de UI de testes reais autenticados.
-5. Construir preview Vercel, abrir `/rpg`, conferir formulário e existência dos módulos JS; não validar transações com conta real sem autorização.
-6. Para mudanças no backend, preservar compatibilidade com a Web atual, publicar Render (deploy manual), verificar logs/saúde ANTES de promover a nova UI.
-7. Publicar somente `alpha-web-rpg` em produção, a partir de `whatsapp-only`, conferir SHA, alias público e versão PWA/cache; manter rollback claro.
-8. Deletar branches temporárias somente após merge + verificação e nunca apagar o backend Cerco em uso. Não mudar domínio de divulgação.
-
-## Falhas conhecidas de governança
-- O GitHub estava com `master` como default em 13/11/2026, embora a produção use `whatsapp-only`. Necessário ajustar **Settings → Branches → Default branch** para `whatsapp-only` com conta administradora; mudança de código não substitui esse ajuste.
-- Não declare uma atualização '100% homologada' só porque os testes estáticos passaram. Use status exato (PR/preview/READY/Render live) e informe se o Cerco autenticado foi testado por um jogador.
+## Checklist obrigatório para mudanças de código
+1. Confirmar HEAD e deployments; criar branch a partir do HEAD oficial. Conferir PRs simultâneos e preservar mudanças alheias.
+2. Validar sintaxe, suites pertinentes e paridade WA/Web; incluir autenticação, isolamento de conta, integridade da UI e transações conforme impacto. Não gravar em produção para testar.
+3. Validar rewrites e Cerco no backend ativo, versão/cache PWA, módulos JS, preview quando pertinente; distinguir teste simulado de teste autenticado real.
+4. Publicar apenas quando autorizado. Backend: deploy manual no Render correto e verificar saúde/logs antes de promover Web. Confirmar SHA live, READY, alias e versão, sem confundir merge com deploy. Considerar eventos e Raids em andamento antes de reiniciar.
+5. Manter rollback claro. Não remover branches/serviços ainda necessários. Nunca alterar o site de divulgação ou Alpha Sticker por consequência.
+6. Atualizar os três registros de continuidade conforme item 4 acima. Não declarar 100% homologado apenas com CI estático ou resultados de versões anteriores.
