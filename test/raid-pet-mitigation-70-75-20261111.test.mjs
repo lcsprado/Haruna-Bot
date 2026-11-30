@@ -30,8 +30,9 @@ test('integração altera apenas o dano do pet no motor de Raid',()=>{
   const source=readFileSync(new URL('../src/neon/games.js',import.meta.url),'utf8')
   assert.match(source,/import \{mitigateRaidPetDamage,estimatedRaidPetHit\} from '\.\/raid-pet-mitigation\.js'/)
   assert.equal(source.split('mitigateRaidPetDamage(cfg.level,').length-1,1)
-  assert.equal(source.split('estimatedRaidPetHit(cfg.level,cfg.atk)').length-1,3)
-  assert.match(source,/petDamage=mitigateRaidPetDamage\(cfg\.level,Math\.max\(1,Math\.round\(cfg\.atk/)
+  assert.equal(source.split('estimatedRaidPetHit(cfg.level,cfg.atk,{mode:s.mode})').length-1,3)
+  assert.match(source,/petDamage=petCollarDamage\(mitigateRaidPetDamage\(cfg\.level,Math\.max\(1,Math\.round\(cfg\.atk[^\n]+\{mode:s.mode\}\),p\.pet\.collarId\)/)
+  assert.equal(source.split('petCollarEstimate(estimatedRaidPetHit(cfg.level,cfg.atk,{mode:s.mode}),p.pet?.collarId)').length-1,3)
 })
 
 function seededRandom(seed){
@@ -83,4 +84,11 @@ test('simulação de 179 rodadas reduz custos sem suprimir dano dos pets',()=>{
     assert.ok(adjusted>baseline*.5,'mitigação excessiva Lv.'+level)
     assert.ok(usesAfter<usesBefore,'poções não diminuíram Lv.'+level)
   }
+})
+
+test('mitigação V2 respeita modalidade e aplica coleira apenas no dano recebido pelo pet',()=>{
+ for(const [level,mode,expected] of [[40,'manual',35],[40,'lote',15],[50,'manual',30],[70,'manual',8],[65,'manual',100]]){
+  assert.equal(mitigateRaidPetDamage(level,100,{enabled:true,mode}),expected)
+  assert.equal(estimatedRaidPetHit(level,100,{enabled:true,mode}),Math.ceil(60*expected/100))
+ }
 })
