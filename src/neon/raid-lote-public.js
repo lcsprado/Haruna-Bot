@@ -90,7 +90,8 @@ export function formatRaidLotePublicBoard(rows,nowMs=Date.now()){
   if(!Array.isArray(rows)||rows.length===0)
     return '⚔️ *RAIDLOTE — PAINEL*\nNenhum pacote em andamento ou concluído nas últimas 24 horas.'
   const out=rows.map((row,i)=>{
-    const status=publicStatus[row.status]||'INDEFINIDO'
+    const expired=row.billing_mode==='per_attempt'&&['running','queued'].includes(row.status)&&Number.isFinite(Date.parse(row.session_ends_at))&&Date.parse(row.session_ends_at)<=nowMs
+    const status=expired?'FINALIZANDO':publicStatus[row.status]||'INDEFINIDO'
     const lines=[(i+1)+'. *'+safeName(row.player_name)+'* • Lv.'+integer(row.level)+' • '+status,
       '🏆 '+integer(row.won_count)+(row.billing_mode==='per_attempt'?' vitórias':'/'+integer(row.requested)+' vitórias')+' • '+integer(row.started)+' iniciada(s)']
     const schedule=raidLoteScheduleText(row,nowMs)
