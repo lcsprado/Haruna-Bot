@@ -273,7 +273,8 @@ test('C4i: cliente Web V2 tem cards e botoes, e a tela V1 ainda existe',()=>{
  assert.match(ui,/if\(ui\.auction\?\.enabled\|\|ui\.auction\?\.requiresApproval\)return renderAuctionV2/);
  assert.match(ui,/function renderAuction\(\)/);
  assert.match(service,/acceptingBids:\['pending','active'\]/);
- assert.match(idx,/startRebootEventsScheduler\(db\)/);
+ assert.match(idx,/startRebootEventsScheduler\(db,\{transport:\{/);
+ assert.match(idx,/send:\(jid,text\)=>sock\.sendMessage\(jid,\{text\}\)/);
  assert.doesNotMatch(idx,/createBingoV2Edition\(/);
  assert.doesNotMatch(idx,/createAuctionV2Edition\(/);
 });
