@@ -23,16 +23,16 @@ export async function handleRebootEventsCommand({cmd,args=[],sender,chat,reply})
  try{
    if(cmd==='bingov2'){
      const r=await buyBingoV2Ticket(db,sender);
-     await reply((r.alreadyOwned?'🎟️ Cartela já registrada.':'✅ Cartela V2 comprada por R$ 500.')+
+     await reply((r.alreadyOwned?'🎟️ Cartela já registrada.':'✅ Cartela V2 comprada por '+money(r.price)+'.')+
        '\n🗓️ Edição: '+r.id+'\n🎫 Sua cartela: '+
        (r.card||[]).map(n=>n===null?'LIV':String(n).padStart(2,'0')).join(' · ')+
-       '\n🏆 Prêmio total do evento: '+money(9000)+'.');
+       '\n🏆 Prêmio total do evento: '+money(r.maxEmission)+'.');
    }else if(cmd==='cartelav2'){
      const s=await bingoV2Status(db,sender);
      await reply(!s.available?'🎟️ Bingo V2 ainda não agendado.':
        '🎟️ Bingo V2: '+s.phase+' • '+s.id+
        '\n🎫 '+(s.card?s.card.map(n=>n===null?'LIV':n).join(' · '):'Sem cartela. Use !bingov2')+
-       '\n🔢 Bolas: '+s.drawn.length+'/40');
+       '\n🔢 Bolas: '+s.drawn.length+'/'+s.numberCount);
    }else if(cmd==='leilaov2'){
      const s=await auctionV2Status(db);
      await reply(!s.available?'🔨 Leilão V2 ainda não agendado.':
