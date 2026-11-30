@@ -5,6 +5,10 @@ Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integra
 
 
 
+
+## 30/11 — Eclipse: ajuste administrativo autorizado durante combate
+- 20:35 BRT: decisão anterior de manter HP sem intervenção substituída por pedido explícito do titular para 185.000 HP e rateio proporcional aos quatro participantes. Banco oficial: HP anterior 239.710, crédito administrativo total 54.710, HP após ajuste 185.000, soma de dano creditado 515.000. Rateio proporcional com maiores restos, preservando classificação, ataques reais, HP máximo 700.000, prazo 20h45 e regras de prêmio. Crédito administrativo identificado em campos próprios no estado e nos participantes; não representa ataques efetivamente executados e integra a base de dano para recompensas. Operação atômica com proteção contra repetição, sem deploy ou anúncio. Leitura pós-ajuste às 20:35:12 confirmou HP 182.798 e soma 517.202, combate ativo. Não repetir nem modificar novamente sem autorização; conferir encerramento natural.
+
 ## 30/11 — PR #487 publicado: evento de coleta 2×
 - Pedido do dono: dinheiro e EXP em dobro no Carpinar e na Mineração por 30 minutos. Somente o intervalo efetivamente trabalhado dentro da janela recebe bônus; resgate normal ou parcial, sem duplicar toda a sessão longa. Drops, resistência, custos, taxas, bloqueios e outros eventos preservados. PR #487, candidato `40e642d5ade42c608c673b4da5ddffe5f1d4020d`, merge `ae4210ac56bde8b0e2be51b1781c0aa0c6846377`, deploy Render `dep-dc6vrf8u01pc73cojs70` live 19:51:16 BRT; WhatsApp autenticado 19:51:46. CI 69 workflows aprovados, 1 ignorado, 0 falhas na consulta final; suíte específica 20/20 e homologação mineração PostgreSQL descartável aprovada. Registro pendente inserido exclusivamente para ativação autorizada; chave `gathering_double_20261130` confirmada ativa no banco, início 19:51:47 e fim 20:21:47 BRT, anúncio inicial registrado no log às 19:51:54. Eclipse das 20h–20h45 confirmado no novo processo. Sem resgate real de teste; encerramento e crédito de bônus em produção ainda a observar. Não reiniciar o evento nem executar rollback durante Eclipse sem necessidade.
 
