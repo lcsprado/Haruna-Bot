@@ -188,7 +188,7 @@ export function formatCompactPvpBattleReport(r){
     const round=Number(e.round)||1
     if(round!==previous){lines.push('*Rodada '+round+'*');previous=round}
     const from=side(e.fromJid,e.from),to=side(e.toJid,e.to)
-    if(e.petHeal||e.classHeal)lines.push(from+' 💚 +'+fmt(e.heal)+' HP ('+(e.vitalPulse?'Coração Eterno':e.petHeal?'pet':'classe')+') • ❤️ '+fmt(e.hp))
+    if(e.petHeal||e.classHeal)lines.push(from+' 🩹 +'+fmt(e.heal)+' HP ('+(e.vitalPulse?'Coração Eterno':e.petHeal?'pet':'classe')+') • ❤️ '+fmt(e.hp))
     else if(e.dodged)lines.push(to+' 🌀 esquivou de '+from+' • ❤️ '+fmt(e.hp))
     else {
       const hit=fmt(e.dmg),actual=fmt(e.actualDamage??e.dmg)
@@ -207,7 +207,7 @@ export function formatCompactPvpBattleReport(r){
     const fields=[fmt(t.damage)+' dano efetivo']
     if(t.crits)fields.push('🎯 '+fmt(t.crits)+' CRIT')
     if(t.dodges)fields.push('🌀 '+fmt(t.dodges)+' esquiva')
-    if(t.heal)fields.push('💚 +'+fmt(t.heal)+' HP')
+    if(t.heal)fields.push('🩹 +'+fmt(t.heal)+' HP')
     lines.push(tag+' '+fields.join(' • '))
     const pet=[t.petDamage?'+'+fmt(t.petDamage)+' dano direto':'',t.petBlock?fmt(t.petBlock)+' bloqueado':'',t.petCrit?fmt(t.petCrit)+' crítico':'',t.petDodge?fmt(t.petDodge)+' esquiva':'',t.petHeal?'+'+fmt(t.petHeal)+' HP':''].filter(Boolean)
     if(pet.length)lines.push('🐾 '+(p.petName||'Pet')+': '+pet.join(' • '))
