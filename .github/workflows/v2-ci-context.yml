@@ -1,0 +1,49 @@
+name: V2 - diagnostico de testes historicos
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - '.github/workflows/v2-ci-context.yml'
+      - 'test/**'
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: postgresql://qa:qa@127.0.0.1:1/alpha_homolog_mining
+      ALPHA_RUNTIME: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Verificar dependencias de conversao local
+        run: |
+          command -v ffmpeg
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep libwebp
+          node -e "const fs=require('fs'),p=require('ffmpeg-static');if(p&&!fs.existsSync(p))fs.symlinkSync(process.argv[1],p)" "$(command -v ffmpeg)"
+      - name: Diagnosticar testes com URL ficticia e FFmpeg disponivel
+        shell: bash
+        run: |
+          set +e
+          node --test --test-reporter=tap test/auction-hard-event-cutoff-20261109.test.mjs test/cerco-v2-unified-backend-20261124.test.mjs test/clan-siege-v6-roster-20261109.test.mjs test/clan-siege-weekly-xp-20261107.test.mjs test/mimic-final-17h-20261024.test.mjs test/mimic-legendary-hunt-20261024.test.mjs test/raid-saturday-hunt-20261024.test.mjs test/sticker-bandwidth-20261014.test.mjs test/torre-mineracao-postgres-integration.test.mjs test/torre-mineracao-store-homolog.test.mjs > "$RUNNER_TEMP/targeted.tap" 2>&1
+          code=$?
+          grep -E '^# Subtest:|^not ok |^ok |^# (tests|pass|fail|skipped) ' "$RUNNER_TEMP/targeted.tap"
+          python3 - <<'PY'
+          import re, os
+          lines=open(os.environ['RUNNER_TEMP']+'/targeted.tap').read().splitlines()
+          for i,line in enumerate(lines):
+              if re.match(r'^not ok ',line):
+                  print(line)
+                  for x in lines[i+1:i+35]:
+                      if x.strip()=='...': break
+                      print(x[:500])
+          PY
+          exit "$code"
