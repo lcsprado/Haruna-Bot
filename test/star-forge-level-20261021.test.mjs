@@ -185,6 +185,7 @@ test('V2 epic Raid weapon progression: all 16 weapon IDs, exact caps and no star
    assert.equal(g(10,st,true,id),[2.5,2.85,3.2,3.6,4][st-1])
    for(let lv=1;lv<=10;lv++){
     assert.ok(g(lv,st,true,id)>=g(lv,st,true))
+    if(st===1)assert.equal(g(lv,st,true,id),g(lv,st,true))
     assert.equal(g(lv,st,false,id),g(lv,st,false))
     if(lv>1)assert.ok(g(lv,st,true,id)>g(lv-1,st,true,id))
    }
