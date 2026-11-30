@@ -5,6 +5,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 30/11 — Concessão administrativa de consumíveis
+- Às 20h BRT, repetição do lote anterior expressamente solicitada pelo titular: +40 Full de Pet, +40 Suprema de Pet e +50 Épica de Pet (130 unidades). Destinatário único conferido no banco oficial, três linhas atualizadas atomicamente; sem cobrança, anúncio, alteração de código ou deploy. Eventos em curso preservados. Não repetir sem novo pedido.
+
 ## 30/11 — PR #487 publicado: evento de coleta 2×
 - Pedido do dono: dinheiro e EXP em dobro no Carpinar e na Mineração por 30 minutos. Somente o intervalo efetivamente trabalhado dentro da janela recebe bônus; resgate normal ou parcial, sem duplicar toda a sessão longa. Drops, resistência, custos, taxas, bloqueios e outros eventos preservados. PR #487, candidato `40e642d5ade42c608c673b4da5ddffe5f1d4020d`, merge `ae4210ac56bde8b0e2be51b1781c0aa0c6846377`, deploy Render `dep-dc6vrf8u01pc73cojs70` live 19:51:16 BRT; WhatsApp autenticado 19:51:46. CI 69 workflows aprovados, 1 ignorado, 0 falhas na consulta final; suíte específica 20/20 e homologação mineração PostgreSQL descartável aprovada. Registro pendente inserido exclusivamente para ativação autorizada; chave `gathering_double_20261130` confirmada ativa no banco, início 19:51:47 e fim 20:21:47 BRT, anúncio inicial registrado no log às 19:51:54. Eclipse das 20h–20h45 confirmado no novo processo. Sem resgate real de teste; encerramento e crédito de bônus em produção ainda a observar. Não reiniciar o evento nem executar rollback durante Eclipse sem necessidade.
 
