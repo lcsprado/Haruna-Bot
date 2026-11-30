@@ -184,3 +184,69 @@ test('homologação PostgreSQL real: dinheiro, tempo, drops, idempotência e blo
 
   }finally{await db.end()}
 })
+
+
+import {handleMiningDurationFlow} from '../src/neon/torre-mineracao-whatsapp.js'
+import {miningQuote} from '../src/neon/torre-mineracao-4h.js'
+function mockMiningMenu({owned=[{...miningQuote('aco'),usesRemaining:5},{...miningQuote('obsidiana'),usesRemaining:15}],running=null}={}){
+ let flow=null,starts=[],messages=[]
+ const deps={own:async()=>owned,status:async()=>running,start:async(_db,params)=>{starts.push(params);return {usesAfter:5}}}
+ const base={db:null,sender:'test-player',chat:'test-chat',messageId:'test-message',reply:async text=>messages.push(text),setFlow:(stage,data)=>{flow={stage,data}},clearFlow:()=>{flow=null},deps}
+ return {get flow(){return flow},starts,messages,open:args=>handleMiningCommand({...base,cmd:'minerar',args}),choose:input=>handleMiningDurationFlow({...base,...flow,input})}
+}
+test('menu inicial mostra somente picaretas do jogador; escolhe Obsidiana e 10h sem confirmação extra',async()=>{
+ const m=mockMiningMenu()
+ await m.open([])
+ assert.equal(m.flow.stage,'mining_pickaxe')
+ assert.deepEqual(m.flow.data.pickaxes,['aco','obsidiana'])
+ assert.match(m.messages.at(-1),/Aço/)
+ assert.match(m.messages.at(-1),/Obsidiana/)
+ assert.doesNotMatch(m.messages.at(-1),/Madeira/)
+ const key=m.flow.data.requestKey
+ await m.choose('2')
+ assert.equal(m.flow.stage,'mining_duration')
+ assert.equal(m.flow.data.durations.length,13)
+ assert.equal(m.flow.data.requestKey,key)
+ assert.match(m.messages.at(-1),/87\.125/)
+ assert.match(m.messages.at(-1),/99 — Voltar/)
+ await m.choose('11')
+ assert.equal(m.flow,null)
+ assert.deepEqual(m.starts,[{jid:'test-player',pickaxeId:'obsidiana',durationSeconds:36000,key}])
+ assert.match(m.messages.at(-1),/120 sorteios/)
+ assert.match(m.messages.at(-1),/5\/15/)
+})
+test('menu de duração respeita resistência; opção inválida e voltar não iniciam sessão',async()=>{
+ const m=mockMiningMenu()
+ await m.open([])
+ await m.choose('1')
+ assert.equal(m.flow.data.durations.length,6)
+ await m.choose('13')
+ assert.equal(m.flow.stage,'mining_duration')
+ assert.equal(m.starts.length,0)
+ await m.choose('99')
+ assert.equal(m.flow.stage,'mining_pickaxe')
+ await m.choose('0')
+ assert.equal(m.flow,null)
+ assert.equal(m.starts.length,0)
+})
+test('sem picareta ou expedição em andamento não abre menu de compra/início',async()=>{
+ const empty=mockMiningMenu({owned:[]})
+ await empty.open([])
+ assert.equal(empty.flow,null)
+ assert.match(empty.messages.at(-1),/não possui picaretas/)
+ const busy=mockMiningMenu({running:{pickaxe_id:'aco',remainingSeconds:3600,ready:false}})
+ await busy.open([])
+ assert.equal(busy.flow,null)
+ assert.match(busy.messages.at(-1),/EM ANDAMENTO/)
+ assert.equal(busy.starts.length,0)
+})
+test('comando direto continua aceitando duração; picareta sem resistência não inicia',async()=>{
+ const m=mockMiningMenu()
+ await m.open(['iniciar','obsidiana','10h'])
+ assert.equal(m.starts[0].durationSeconds,36000)
+ const exhausted=mockMiningMenu({owned:[{...miningQuote('aco'),usesRemaining:0}]})
+ await exhausted.open([])
+ await exhausted.choose('1')
+ assert.match(exhausted.messages.at(-1),/Sem resistência/)
+ assert.equal(exhausted.starts.length,0)
+})
