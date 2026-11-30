@@ -84,7 +84,7 @@ function bingoPublic(state,jid){
   return {enabled:true,available:true,id:state.id,phase:state.phase,
     startAt:state.startAt,endAt:state.endAt,drawn:[...(state.drawn||[])],
     nextAt:state.nextAt||null,card:mine?[...mine.card]:null,
-    prizes:Object.fromEntries(Object.entries(state.prizes||{}).map(([k,v])=>[k,{amount:v.amount}])),
+    prizes:Object.fromEntries(Object.entries(state.prizes||{}).map(([k,v])=>[k,{amount:v.amount,...(flash?{name:v.name,item:v.item,quantity:v.quantity}:{})}])),
     playerCount:Object.keys(state.players||{}).length,price:rules.ticket,numberCount:rules.numberCount,maxEmission:rules.maxEmission,flash,
     remainingBudget:rules.maxEmission-Object.values(state.prizes||{}).reduce((a,p)=>a+p.amount,0)};
 }
@@ -300,13 +300,15 @@ async function stepFlashBingo(c,s,now,rng){
     if(item.rowCount!==1)throw Error('Caixa de prêmio inexistente');
     await c.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,$3) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity',[p.jid,p.item,p.quantity]);
     await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'bingo_v2_reward',$3)",[p.jid,p.amount,key]);
-    s.prizes[p.rank]={...p,at:now};paid.push({rank:p.rank,amount:p.amount,item:p.item,quantity:p.quantity});
+    const display=(await c.query('SELECT push_name FROM users WHERE jid=$1',[p.jid])).rows[0]?.push_name;
+    const name=String(display||'Jogador').replace(/[\r\n*`]/g,' ').slice(0,50);
+    s.prizes[p.rank]={...p,name,at:now};paid.push({rank:p.rank,amount:p.amount,item:p.item,quantity:p.quantity});
   }
   const won=Object.keys(s.prizes).length;
   if(won>=Math.min(3,Object.keys(s.players).length)||!s.queue.length)s.phase='completed';
   if(Object.values(s.prizes).reduce((n,p)=>n+p.amount,0)>BINGO_FLASH.maxEmission)throw Error('Orçamento excedido');
   if(paid.length||s.drawn.length%4===0||s.phase==='completed'){
-    const summary=Object.entries(s.prizes).map(([rank,p])=>rank+'º lugar: '+fm(p.amount)+' + '+p.quantity+' '+(p.item==='caixa_epica'?'caixa(s) épica(s)':'caixa(s) rara(s)')).join('\n');
+    const summary=Object.entries(s.prizes).map(([rank,p])=>rank+'º lugar — '+p.name+': '+fm(p.amount)+' + '+p.quantity+' '+(p.item==='caixa_epica'?'caixa(s) épica(s)':'caixa(s) rara(s)')).join('\n');
     addFlashNotice(s,'draw:'+s.drawn.length,'🎰 *BINGO RELÂMPAGO*\n🔢 Últimos números: '+s.drawn.slice(-5).join(' • ')+' ('+s.drawn.length+'/75)'+(summary?'\n'+summary:'')+'\n'+(s.phase==='completed'?'🏁 Encerrado. Prêmios registrados.':'!cartela para acompanhar.'));
   }
   await writeSetting(c,BINGO_KEY,s);
