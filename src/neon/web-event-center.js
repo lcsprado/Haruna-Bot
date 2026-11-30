@@ -1,6 +1,6 @@
 import {PECADOS_EDITIONS,PECADOS_BOSS_PHASES,PECADOS_ESSENCES_PER_PHASE,PECADOS_FULL_CLEAR_BONUS_ESSENCES,PECADOS_MIN_BOSS_DAMAGE,pecadosEditionCompletionBonus} from './sete-pecados-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
-import {V2_WEEKLY_BOSS,V2_COMMON_BOSS} from './reboot-pve-policy.js'
+import {v2WeeklyBossConfig,V2_WEEKLY_BOSS_REBALANCE_START,V2_COMMON_BOSS} from './reboot-pve-policy.js'
 import {V2_EVENT_BUDGET} from './reboot-economy-policy.js'
 
 // Vitrine de eventos do Web. Somente leitura: a lógica de caça e os prêmios
@@ -93,7 +93,17 @@ export function buildSevenSinsSchedule(now=Date.now(),{reboot=classesOnlyRebootE
 
 export async function getWebEventCenter(db,jid,now=Date.now(),{reboot=classesOnlyRebootEnabled()}={}){
   // A temporada V2 não consulta tabelas de eventos históricos desativados.
-  if(reboot)return {rebootV2:true,sevenSins:[],mimic:null,saturdayRaid:null,weeklyBoss:{...V2_WEEKLY_BOSS,cashPool:V2_EVENT_BUDGET.weeklyBossPool,schedule:'Sexta 00:01 a sábado 23:59 (Brasília)'},commonBoss:{...V2_COMMON_BOSS},generatedAt:now,readOnly:true}
+  if(reboot){
+    // Exibe a edição em andamento (sexta/sábado) ou a próxima edição.
+    // A vitrine não deve antecipar o rebalanceamento de uma edição anterior.
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).formatToParts(now).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]))
+    const friday=new Date(parts.year+'-'+parts.month+'-'+parts.day+'T12:00:00Z')
+    const daysToFriday=parts.weekday==='Sat'?-1:(5-friday.getUTCDay()+7)%7
+    friday.setUTCDate(friday.getUTCDate()+daysToFriday)
+    const weekendKey=friday.toISOString().slice(0,10)
+    const cashPool=weekendKey>=V2_WEEKLY_BOSS_REBALANCE_START?V2_EVENT_BUDGET.weeklyBossPool:40000
+    return {rebootV2:true,sevenSins:[],mimic:null,saturdayRaid:null,weeklyBoss:{...v2WeeklyBossConfig(weekendKey),cashPool,weekendKey,schedule:'Sexta 00:01 a sábado 23:59 (Brasília)'},commonBoss:{...V2_COMMON_BOSS},generatedAt:now,readOnly:true}
+  }
   const event={sevenSins:buildSevenSinsSchedule(now,{reboot}),mimic:normalizeMimicSnapshot(null,now),saturdayRaid:{
     id:SATURDAY_WEB_EVENT.id,name:SATURDAY_WEB_EVENT.name,
     startsAt:SATURDAY_WEB_EVENT.startsAt,endsAt:SATURDAY_WEB_EVENT.endsAt,
