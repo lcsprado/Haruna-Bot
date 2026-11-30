@@ -6,6 +6,10 @@ Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integra
 
 
 
+
+## 30/11 — Eclipse: segundo crédito administrativo autorizado
+- 20:37 BRT: novo pedido explícito de remover 25.000 HP e ratear pelo número de ataques registrados (não pelo dano anterior). Banco oficial: 145.120 → 120.120 HP, 546 ataques reais no momento do ajuste, crédito adicional exato de 25.000 com rateio de maiores restos. Ranking e contadores de ataques preservados; crédito identificado separadamente do primeiro ajuste nos campos adminAdjustment2_20261130 e adminDamage2_20261130. Total dos dois créditos administrativos: 79.710, incluídos na base de premiação, sem representar golpes reais. Operação atômica, proteção contra repetição, HP máximo e prazo mantidos, sem deploy ou anúncio. Leitura às 20:37:58 confirmou HP 116.935, soma de dano 583.065 e evento ativo. Projeção sem créditos administrativos: 14.936 dano real/min, necessário 16.632/min. Não repetir sem novo pedido.
+
 ## 30/11 — Eclipse: ajuste administrativo autorizado durante combate
 - 20:35 BRT: decisão anterior de manter HP sem intervenção substituída por pedido explícito do titular para 185.000 HP e rateio proporcional aos quatro participantes. Banco oficial: HP anterior 239.710, crédito administrativo total 54.710, HP após ajuste 185.000, soma de dano creditado 515.000. Rateio proporcional com maiores restos, preservando classificação, ataques reais, HP máximo 700.000, prazo 20h45 e regras de prêmio. Crédito administrativo identificado em campos próprios no estado e nos participantes; não representa ataques efetivamente executados e integra a base de dano para recompensas. Operação atômica com proteção contra repetição, sem deploy ou anúncio. Leitura pós-ajuste às 20:35:12 confirmou HP 182.798 e soma 517.202, combate ativo. Não repetir nem modificar novamente sem autorização; conferir encerramento natural.
 
