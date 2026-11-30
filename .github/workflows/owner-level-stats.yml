@@ -1,0 +1,23 @@
+name: Admin level preserves awakenings
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/db.js'
+      - 'src/neon/owner-level-stats.js'
+      - 'test/owner-level-stats.test.mjs'
+      - '.github/workflows/owner-level-stats.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/neon/db.js && node --test test/owner-level-stats.test.mjs test/awakening-balance.test.mjs test/awakening-balance-20261017.test.mjs test/pvp-samurai-class-hp-20261112.test.mjs

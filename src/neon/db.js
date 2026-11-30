@@ -2,6 +2,7 @@ import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-coun
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
 import crypto from 'node:crypto'
+import {ownerLevelStats} from './owner-level-stats.js'
 import {runInventoryTransaction} from './inventory-transaction.js'
 import {assertV2MarketListing,v2MarketQuantityLimit} from './reboot-assets-policy.js'
 import {PET_COLLARS,MYTHIC_COLLAR,MYTHIC_COLLAR_FEE,MYTHIC_COLLAR_MATERIALS,petCollar,seedPetCollars} from './pet-collars.js'
@@ -4029,10 +4030,10 @@ await ensureUser(jid)
 return transaction(async client=>{
 const r=await client.query('SELECT level FROM users WHERE jid=$1 FOR UPDATE',[jid])
 const current=Number(r.rows[0]?.level||1)
-const maxHp=100+((level-1)*8)
-const atk=10+((level-1)*2)
-const def=5+(level-1)
-const spd=10+(level-1)
+// Lock stored attributes after users, matching normal XP progression.
+const st=(await client.query('SELECT max_hp,atk,def,spd FROM stats WHERE jid=$1 FOR UPDATE',[jid])).rows[0]
+if(!st)throw new Error('Atributos do personagem não encontrados.')
+const {maxHp,atk,def,spd}=ownerLevelStats(st,current,level)
 await client.query(
 'UPDATE users SET level=$1,exp=0,updated_at='+nowSql+' WHERE jid=$2',
 [level,jid]
