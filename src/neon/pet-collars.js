@@ -28,9 +28,9 @@ export function petCollarEstimate(damage,id){
 export async function seedPetCollars(db){
  for(const item of PET_COLLARS){
   await db.query(`INSERT INTO items(id,name,description,category,price,rarity,sellable,stackable)
-  VALUES($1,$2,$3,'pet_collar',$4,$5,TRUE,FALSE)
+  VALUES($1,$2,$3,'pet_collar',$4,$5,$6,FALSE)
   ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,
-  category=EXCLUDED.category,price=EXCLUDED.price,rarity=EXCLUDED.rarity,sellable=TRUE,stackable=FALSE`,
-  [item.id,'Coleira — '+item.name,'Reduz '+item.percent+'% do dano recebido exclusivamente pelo pet.',item.price,item.rarity]);
+  category=EXCLUDED.category,price=EXCLUDED.price,rarity=EXCLUDED.rarity,sellable=EXCLUDED.sellable,stackable=FALSE`,
+  [item.id,'Coleira — '+item.name,'Reduz '+item.percent+'% do dano recebido exclusivamente pelo pet.',item.price,item.rarity,item.id!=='coleira_eclipse_noturno']);
  }
 }

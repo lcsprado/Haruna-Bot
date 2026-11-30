@@ -16,7 +16,7 @@ export const STONES=Object.freeze(Object.fromEntries(families.flatMap(([family,n
 }))))
 export const STONE_EFFECTS=Object.freeze(Object.fromEntries(Object.entries(STONES).map(([id,s])=>[id,[s.stat,s.value]])))
 export const MINING_RARITY_WEIGHTS=Object.freeze({
- madeira:[90,10,0,0],ferro:[75,22,3,0],aco:[60,30,9,1],ouro:[45,35,17,3],diamante:[30,40,23,7]
+ madeira:[90,10,0,0],ferro:[75,22,3,0],aco:[60,30,9,1],ouro:[45,35,17,3],diamante:[30,40,23,7],obsidiana:[40,35,20,5]
 })
 export function miningStoneVariant(baseId,pickaxeId,roll){
  const base=STONES[baseId],weights=MINING_RARITY_WEIGHTS[pickaxeId]

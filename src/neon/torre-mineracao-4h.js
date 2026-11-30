@@ -13,12 +13,14 @@ export const MINING_PICKAXES=Object.freeze({
   ferro:Object.freeze({name:'Picareta de Ferro',source:'loja',purchaseCash:7500,stoneChancePercent:6,ore:5,maxUses:13,fullRepairCash:7800}),
   aco:Object.freeze({name:'Picareta de Aço',source:'loja',purchaseCash:20000,stoneChancePercent:10,ore:6,maxUses:14,fullRepairCash:14000}),
   ouro:Object.freeze({name:'Picareta de Ouro',source:'cerco',purchaseCash:null,stoneChancePercent:12,ore:7,maxUses:15,fullRepairCash:21429}),
-  diamante:Object.freeze({name:'Picareta de Diamante',source:'evento_inaugural',purchaseCash:null,stoneChancePercent:15,ore:8,maxUses:16,fullRepairCash:30000})
+  diamante:Object.freeze({name:'Picareta de Diamante',source:'evento_inaugural',purchaseCash:null,stoneChancePercent:15,ore:8,maxUses:16,fullRepairCash:30000}),
+  obsidiana:Object.freeze({name:'Picareta de Obsidiana',source:'eclipse_noturno',purchaseCash:null,stoneChancePercent:13,ore:7,maxUses:15,fullRepairCash:25000})
 })
 export const MINING_PICKAXE_SOURCES=Object.freeze({
   loja:'Loja de Picaretas',
   evento_inaugural:'Primeiro evento de mineração',
-  cerco:'Cerco do Clã'
+  cerco:'Cerco do Clã',
+  eclipse_noturno:'Caixa do Eclipse Noturno'
 })
 // Cotacao de compra somente para as tres picaretas de loja.
 // Nunca aplicar valores de mercado a picaretas exclusivas de premio.
