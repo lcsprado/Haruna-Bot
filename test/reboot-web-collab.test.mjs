@@ -65,3 +65,19 @@ test('Troca, venda, mercado, NPCs e vouchers não transportam equipamento de out
   assert.match(rewards,/redeemArsenal\(jid,itemId\)\{\s+assertRebootItemAllowed\(voucher\(0\)\)\s+assertRebootItemAllowed\(itemId\)/);
   assert.match(rewards,/redeemPerfection\(jid,itemId\)\{\s+assertRebootItemAllowed\(voucher\(1\)\)\s+assertRebootItemAllowed\(itemId\)/);
 });
+
+test('V2 calendário respeita virada de edição em Brasília e orçamento aprovado',async()=>{
+ const db={query:()=>{throw Error('Vitrine V2 não consulta eventos legados')}}
+ for(const [date,key,hp,atk,cashPool] of [
+  ['2026-11-27T22:00:00-03:00','2026-11-27',150000,45,40000],
+  ['2026-11-28T23:59:59-03:00','2026-11-27',150000,45,40000],
+  ['2026-11-29T00:00:00-03:00','2026-12-04',5000000,180,300000],
+  ['2026-12-04T00:00:00-03:00','2026-12-04',5000000,180,300000],
+  ['2026-12-05T23:59:59-03:00','2026-12-04',5000000,180,300000],
+  ['2026-12-06T00:00:00-03:00','2026-12-11',5000000,180,300000]
+ ]){
+  const r=await getWebEventCenter(db,'qa',Date.parse(date),{reboot:true})
+  assert.equal(r.weeklyBoss.weekendKey,key)
+  assert.deepEqual([r.weeklyBoss.hp,r.weeklyBoss.atk,r.weeklyBoss.cashPool],[hp,atk,cashPool])
+ }
+})
