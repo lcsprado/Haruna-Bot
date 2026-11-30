@@ -102,7 +102,7 @@ export function raidLoteScheduleText(job,now=Date.now()){
     if(!Number.isFinite(end))return label+' • horário final indisponível'
     if(!['queued','running'].includes(job.status))return label+' • sessão encerrada'
     const mins=Math.max(0,Math.ceil((end-now)/60000))
-    if(end<=now)return label+' • prazo encerrado; aguardando conclusão'
+    if(end<=now)return label+' • prazo encerrado há '+Math.floor((now-end)/60000)+' min • '+(job.current_attempt_id?'última Raid; !raidlote encerrar agora para sair':'finalizando pacote')
     return label+' • '+mins+' min restantes • '+(job.current_attempt_id?'Raid em andamento':'próxima Raid sem intervalo')
   }
   if(!['queued','running'].includes(job.status)||job.current_attempt_id||job.cancel_requested)return label

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import pg from 'pg'
 const {Pool}=pg
 import {createRaidLoteWorker} from '../src/neon/raid-lote-worker.js'
-import {initRaidLoteStore,purchaseRaidLote,cancelRaidLote,reserveNextRaidLoteAttempt,settleRaidLoteAttempt,startTimedRaidLoteSession} from '../src/neon/raid-lote-store.js'
+import {initRaidLoteStore,purchaseRaidLote,cancelRaidLote,endExpiredRaidLoteNow,reserveNextRaidLoteAttempt,settleRaidLoteAttempt,startTimedRaidLoteSession} from '../src/neon/raid-lote-store.js'
 
 test('PostgreSQL real: pacote antecipado é atômico, idempotente e sem reembolso',async t=>{
   if(!process.env.RAID_LOTE_TEST_DATABASE_URL){
@@ -281,6 +281,53 @@ test('PostgreSQL real: pacote antecipado é atômico, idempotente e sem reembols
       assert.equal(Number(overTen.started),11)
       assert.equal(Number(overTen.keys_bought),11)
       assert.equal(Number(overTen.owned_keys_spent),11)
+
+      // A saída voluntária preserva a vitória anterior, a cobrança e o HP.
+      const stop=await startTimedRaidLoteSession(db,{...req,requestKey:'v2-stop-expired-active-0001'},{getCatalog:v2Catalog})
+      assert.equal((await endExpiredRaidLoteNow(db,v2Jid)).status,'not_expired')
+      const previous=await reserveNextRaidLoteAttempt(db,stop.job.id,{getCatalog:v2Catalog})
+      await db.query("UPDATE raid_lote_attempts SET status='active',raid_started_at_ms=$2,reward_summary=$3::jsonb WHERE id=$1",[previous.attempt.id,gameStart,JSON.stringify({rewards:[{cash:100,exp:60}]})])
+      await db.query('INSERT INTO trevo_games(chat_jid,game_type,state) VALUES($1,$2,$3::jsonb)',[previous.attempt.raid_chat,'raid:10',JSON.stringify({status:'completed',mode:'lote',loteAttemptId:previous.attempt.id,startedAt:gameStart})])
+      await settleRaidLoteAttempt(db,previous.attempt.id)
+      const last=await reserveNextRaidLoteAttempt(db,stop.job.id,{getCatalog:v2Catalog})
+      await db.query("UPDATE raid_lote_attempts SET status='active',raid_started_at_ms=$2 WHERE id=$1",[last.attempt.id,secondStart])
+      await db.query('INSERT INTO trevo_games(chat_jid,game_type,state) VALUES($1,$2,$3::jsonb)',[last.attempt.raid_chat,'raid:10',JSON.stringify({status:'active',mode:'lote',loteAttemptId:last.attempt.id,startedAt:secondStart,host:v2Jid,players:{[v2Jid]:{heals:3}},hp:1000})])
+      await db.query("UPDATE raid_lote_jobs SET session_ends_at=NOW()-INTERVAL '1 second' WHERE id=$1",[stop.job.id])
+      const beforeStop=(await db.query('SELECT cash,bank FROM wallets WHERE jid=$1',[v2Jid])).rows[0]
+      const beforeHp=(await db.query('SELECT hp FROM stats WHERE jid=$1',[v2Jid])).rows[0]
+      assert.equal((await endExpiredRaidLoteNow(db,'5511999999999@s.whatsapp.net')).status,'inactive')
+      const results=await Promise.all([endExpiredRaidLoteNow(db,v2Jid),endExpiredRaidLoteNow(db,v2Jid)])
+      assert.deepEqual(results.map(r=>r.status).sort(),['cancelled','inactive'])
+      assert.equal(results.find(r=>r.status==='cancelled').wins,1)
+      const stopped=(await db.query('SELECT status,current_attempt_id,won_count,total_paid FROM raid_lote_jobs WHERE id=$1',[stop.job.id])).rows[0]
+      assert.equal(stopped.status,'cancelled');assert.equal(stopped.current_attempt_id,null)
+      assert.equal(Number(stopped.won_count),1);assert.equal(Number(stopped.total_paid),4400)
+      const aborted=(await db.query('SELECT status,reward_summary FROM raid_lote_attempts WHERE id=$1',[last.attempt.id])).rows[0]
+      assert.equal(aborted.status,'lost');assert.equal(aborted.reward_summary.aborted,true)
+      assert.equal(aborted.reward_summary.abortedPotionUses,3);assert.deepEqual(aborted.reward_summary.rewards,[])
+      assert.equal((await db.query('SELECT state FROM trevo_games WHERE chat_jid=$1',[last.attempt.raid_chat])).rows[0].state.status,'failed')
+      assert.deepEqual((await db.query('SELECT cash,bank FROM wallets WHERE jid=$1',[v2Jid])).rows[0],beforeStop)
+      assert.deepEqual((await db.query('SELECT hp FROM stats WHERE jid=$1',[v2Jid])).rows[0],beforeHp)
+      assert.equal((await settleRaidLoteAttempt(db,last.attempt.id)).status,'already_settled')
+      assert.equal((await reserveNextRaidLoteAttempt(db,stop.job.id,{getCatalog:v2Catalog})).status,'inactive')
+      assert.equal(Number((await db.query('SELECT COUNT(*) AS n FROM raid_lote_notice_outbox WHERE job_id=$1',[stop.job.id])).rows[0].n),1)
+
+      // Se a última rodada venceu antes do comando, a vitória é liquidada.
+      const win=await startTimedRaidLoteSession(db,{...req,requestKey:'v2-stop-expired-won-0002'},{getCatalog:v2Catalog})
+      const wonAttempt=await reserveNextRaidLoteAttempt(db,win.job.id,{getCatalog:v2Catalog})
+      await db.query("UPDATE raid_lote_attempts SET status='active',raid_started_at_ms=$2,reward_summary=$3::jsonb WHERE id=$1",[wonAttempt.attempt.id,gameStart,JSON.stringify({rewards:[{cash:100,exp:60}]})])
+      await db.query('INSERT INTO trevo_games(chat_jid,game_type,state) VALUES($1,$2,$3::jsonb)',[wonAttempt.attempt.raid_chat,'raid:10',JSON.stringify({status:'completed',mode:'lote',loteAttemptId:wonAttempt.attempt.id,startedAt:gameStart})])
+      await db.query("UPDATE raid_lote_jobs SET session_ends_at=NOW()-INTERVAL '1 second' WHERE id=$1",[win.job.id])
+      assert.deepEqual(await endExpiredRaidLoteNow(db,v2Jid),{status:'settled',result:'won'})
+      assert.equal(Number((await db.query('SELECT won_count FROM raid_lote_jobs WHERE id=$1',[win.job.id])).rows[0].won_count),1)
+
+      // Sem sala iniciada, encerra a reserva já paga sem criar novo combate.
+      const reserved=await startTimedRaidLoteSession(db,{...req,requestKey:'v2-stop-expired-reserved-0003'},{getCatalog:v2Catalog})
+      const rsv=await reserveNextRaidLoteAttempt(db,reserved.job.id,{getCatalog:v2Catalog})
+      await db.query("UPDATE raid_lote_jobs SET session_ends_at=NOW()-INTERVAL '1 second' WHERE id=$1",[reserved.job.id])
+      assert.equal((await endExpiredRaidLoteNow(db,v2Jid)).status,'cancelled')
+      assert.equal((await db.query('SELECT status FROM raid_lote_attempts WHERE id=$1',[rsv.attempt.id])).rows[0].status,'lost')
+      assert.equal((await db.query('SELECT state FROM trevo_games WHERE chat_jid=$1',[rsv.attempt.raid_chat])).rowCount,0)
 
     }finally{
       if(originalReboot===undefined)delete process.env.ALPHA_REBOOT_MODE

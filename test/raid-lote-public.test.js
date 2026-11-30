@@ -88,3 +88,16 @@ test('compra e consulta liberadas no grupo, com alvo apenas em leitura; cancelam
   assert.match(command,/createHash\('sha256'\)\.update\(sender\+':'\+chat\+':'\+messageId\)/)
   assert.match(command,/confirmar/)
 })
+
+test('painel mostra o tempo excedido e comando opt-in somente enquanto ultima Raid esta em curso',()=>{
+ const now=Date.parse('2026-11-30T01:20:00Z')
+ const row={player_name:'LP',level:60,status:'running',billing_mode:'per_attempt',duration_hours:4,
+   current_attempt_id:'current',session_ends_at:'2026-11-30T01:06:00Z',won_count:7,started:8}
+ assert.match(formatRaidLotePublicBoard([row],now),/prazo encerrado há 14 min/)
+ assert.match(formatRaidLotePublicBoard([row],now),/!raidlote encerrar agora/)
+ assert.doesNotMatch(formatRaidLotePublicBoard([{...row,status:'completed',current_attempt_id:null}],now),/encerrar agora/)
+ assert.doesNotMatch(formatRaidLotePublicBoard([{...row,session_ends_at:'2026-11-30T02:00:00Z'}],now),/encerrar agora/)
+ const source=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
+ assert.match(source,/endExpiredRaidLoteNow\(db,sender\)/)
+ assert.match(source,/args.length!==2\|\|String\(args\[1\]\).toLowerCase\(\)!=='agora'/)
+})

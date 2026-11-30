@@ -371,6 +371,66 @@ export async function cancelRaidLote(db,jid){
     return rows[0]||null
   })
 }
+// V2: saída voluntária APENAS após o prazo. Não toca em HP, inventário,
+// dinheiro nem prêmios; a rodada já iniciada pode terminar sua transação.
+// Ordem de locks: associação -> job -> sala -> tentativa. O motor de rodada
+// segura a sala antes de escrever o recibo na tentativa; não inverter.
+export async function endExpiredRaidLoteNow(db,jid){
+  const result=await inTransaction(db,async c=>{
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['raid-membership:'+jid])
+    const job=(await c.query(`
+      SELECT *,clock_timestamp()>=session_ends_at AS expired
+      FROM raid_lote_jobs WHERE jid=$1 AND status IN ('queued','running')
+      FOR UPDATE
+    `,[jid])).rows[0]
+    if(!job)return {status:'inactive'}
+    if(job.billing_mode!=='per_attempt'||job.expired!==true)return {status:'not_expired'}
+    if(!job.current_attempt_id){
+      await c.query("UPDATE raid_lote_jobs SET status='completed',finished_at=NOW(),updated_at=NOW() WHERE id=$1",[job.id])
+      await enqueueRaidLoteNotice(c,job.id,jid)
+      return {status:'completed',wins:Number(job.won_count)}
+    }
+    const meta=(await c.query('SELECT * FROM raid_lote_attempts WHERE id=$1 AND job_id=$2',[job.current_attempt_id,job.id])).rows[0]
+    if(!meta||meta.raid_chat!==raidLoteRoomId(meta.id)||Number(meta.level)!==Number(job.level))
+      throw new Error('Tentativa inconsistente; encerramento bloqueado para conciliação')
+    const raid=(await c.query('SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type=$2 FOR UPDATE',
+      [meta.raid_chat,'raid:'+meta.level])).rows[0]?.state
+    const attempt=(await c.query('SELECT * FROM raid_lote_attempts WHERE id=$1 AND job_id=$2 FOR UPDATE',[meta.id,job.id])).rows[0]
+    if(!attempt||!['active','reserved'].includes(attempt.status))
+      throw new Error('Tentativa inconsistente; encerramento bloqueado para conciliação')
+    if(raid){
+      if(raid.mode!=='lote'||String(raid.loteAttemptId)!==String(attempt.id)||
+        !attempt.raid_started_at_ms||Number(raid.startedAt)!==Number(attempt.raid_started_at_ms))
+        throw new Error('Sala inconsistente; encerramento bloqueado para conciliação')
+      // Uma vitória já persistida nunca pode ser perdida pelo comando.
+      if(['completed','failed'].includes(raid.status))return {status:'settle',attemptId:attempt.id}
+      if(raid.status!=='active'||raid.host!==jid||Object.keys(raid.players||{}).length!==1||!raid.players[jid])
+        throw new Error('Sala inconsistente; encerramento bloqueado para conciliação')
+    }else if(attempt.status!=='reserved'||attempt.raid_started_at_ms){
+      throw new Error('Sala ausente; encerramento bloqueado para conciliação')
+    }
+    if(attempt.reward_summary?.rewards?.length)
+      throw new Error('Recibo já existente; encerramento bloqueado para conciliação')
+    if(raid){
+      const ended={...raid,status:'failed',failReason:'lote_owner_stopped_after_deadline',completedAt:Date.now()}
+      await c.query('UPDATE trevo_games SET state=$3::jsonb WHERE chat_jid=$1 AND game_type=$2',
+        [meta.raid_chat,'raid:'+meta.level,JSON.stringify(ended)])
+    }
+    const player=raid?.players?.[jid]
+    const summary={...attempt.reward_summary,rewards:[],aborted:true,
+      abortReason:'owner_stopped_after_deadline',abortedPotionUses:Math.max(0,Number(player?.heals||0))}
+    await c.query("UPDATE raid_lote_attempts SET status='lost',finished_at=NOW(),reward_summary=$2::jsonb WHERE id=$1",[attempt.id,JSON.stringify(summary)])
+    await c.query("UPDATE raid_lote_jobs SET status='cancelled',cancel_requested=TRUE,current_attempt_id=NULL,finished_at=NOW(),updated_at=NOW() WHERE id=$1",[job.id])
+    await enqueueRaidLoteNotice(c,job.id,jid)
+    return {status:'cancelled',wins:Number(job.won_count)}
+  })
+  if(result.status==='settle'){
+    const settled=await settleRaidLoteAttempt(db,result.attemptId)
+    return {status:'settled',result:settled.result||settled.status}
+  }
+  return result
+}
+
 export async function reserveNextRaidLoteAttempt(db,jobId,{getCatalog}={}){
   return inTransaction(db,async c=>{
     const info=(await c.query('SELECT jid FROM raid_lote_jobs WHERE id=$1',[jobId])).rows[0]

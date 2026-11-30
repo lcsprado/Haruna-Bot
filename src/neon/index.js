@@ -148,7 +148,7 @@ assertRebootWhatsappPermission()
 import {RAID_LOTE_V1,raidLoteQuote,raidLoteRelativePolicy,raidLoteRelativeText,raidLoteDurationPlan,raidLoteScheduleText,RAID_LOTE_NUMERIC_CONFIRM_STAGE,RAID_LOTE_NUMERIC_CONFIRM_TTL_MS,raidLoteNumericDecision} from './raid-lote-policy.js'
 import {shopForge5ServiceFee} from './shop-forge5-plan.js'
 import {effectiveExpeditionPlans} from './reboot-pet-economy.js'
-import {initRaidLoteStore,purchaseRaidLote,getRaidLoteJob,getRaidLoteHistory,getRaidLoteAttemptReports,cancelRaidLote,startTimedRaidLoteSession} from './raid-lote-store.js'
+import {initRaidLoteStore,purchaseRaidLote,getRaidLoteJob,getRaidLoteHistory,getRaidLoteAttemptReports,cancelRaidLote,endExpiredRaidLoteNow,startTimedRaidLoteSession} from './raid-lote-store.js'
 import {createRaidLoteWorker} from './raid-lote-worker.js'
 import {getRaidLotePublicBoard,getRaidLoteCurrentProgress,formatRaidLoteProgress,formatRaidLotePublicBoard} from './raid-lote-public.js'
 import {formatRaidLoteMaterials} from './raid-lote-material-summary.js'
@@ -5501,7 +5501,7 @@ ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do c
 *!raidlote painel* — mostra pacotes de todos
 *!raidlote historico* — pacotes anteriores
 *!raidlote recibo* — comprovante ao terminar
-*!raidlote cancelar* — solicita encerramento
+*!raidlote cancelar* — solicita encerramento\n*!raidlote encerrar agora* — libera seu personagem após o prazo (abandona a última Raid)
 💳 Cada tentativa cobra chave + taxa; sessões encerram por prazo, morte ou falta de saldo.
 🔑 As chaves também ficam em *!loja → Chaves de Raid*
 🏆 Recompensas são proporcionais ao dano: dinheiro, XP, XP de pet e drops específicos
@@ -13711,7 +13711,7 @@ if(action==='status'){
   const totalPetXp=reports.filter(x=>x.status==='won').reduce((n,x)=>n+(x.reward_summary?.rewards||[]).reduce((m,p)=>m+Number(p.petXp||0),0),0)
   // Contabilizar somente o consumo automatico comprovado nas tentativas deste pacote.
   // A tentativa ativa ainda nao tem recibo, por isso lemos seu contador na sala.
-  const closedPotions=reports.reduce((sum,attempt)=>sum+
+  const closedPotions=reports.reduce((sum,attempt)=>sum+Math.max(0,Number(attempt.reward_summary?.abortedPotionUses||0))+
     (attempt.reward_summary?.rewards||[]).reduce((n,reward)=>n+Math.max(0,Number(reward.potionUses||0)),0),0)
   let activePotions=0
   if(job.current_attempt_id){
@@ -13770,6 +13770,14 @@ if(action==='historico'){
     +'🏆 '+x.won_count+(x.billing_mode==='per_attempt'?' vitórias':'/'+x.requested)+' • 💳 R$ '+Number(x.total_paid).toLocaleString('pt-BR')+(x.auction_pass_manual_rewards===true?' • 🎟️ Supremo':'')
   )).join('\n\n'))
 }
+if(action==='encerrar'&&classesOnlyRebootEnabled()){
+  if(args.length!==2||String(args[1]).toLowerCase()!=='agora')return await reply('⚠️ Encerra apenas o seu pacote após o prazo, abandona a tentativa pendente sem reembolso e preserva as vitórias. Para confirmar: *!raidlote encerrar agora*.')
+  const r=await endExpiredRaidLoteNow(db,sender)
+  if(r.status==='not_expired')return await reply('⏳ O prazo do pacote ainda não acabou. Use *!raidlote cancelar* se deseja impedir novas tentativas.')
+  if(r.status==='inactive')return await reply('ℹ️ Você não possui pacote ativo.')
+  if(r.status==='settled')return await reply('✅ A última Raid já havia terminado. Resultado preservado e personagem liberado. Use *!raidlote recibo*.')
+  return await reply('✅ *RAIDLOTE ENCERRADO*\n🏆 '+r.wins+' vitórias preservadas.\n'+(r.status==='cancelled'?'Última tentativa abandonada, sem prêmio ou estorno.\n':'')+'Seu personagem está liberado. Use *!raidlote recibo*.')
+}
 if(action==='cancelar'){
   const pending=getQuickFlow(chat,sender)||await recoverQuickFlow(chat,sender)
   const hadPreview=pending?.stage===RAID_LOTE_NUMERIC_CONFIRM_STAGE
@@ -13792,7 +13800,7 @@ if(!timedRaidLote&&!usePet)return await reply('⚠️ A opção sempet está dis
 let durationPlan=null
 if(timedRaidLote){
   try{durationPlan=raidLoteDurationPlan(durationArg)}catch{
-    return await reply('⚔️ *RAIDLOTE 2.0 — AUTOMÁTICO CONTÍNUO*\n!raidlote 10 4h — automático por 4 horas\n!raidlote 10 8h — automático por 8 horas\n!raidlote 10 12h — automático por 12 horas\n!raidlote 50 8h sempet — sem pets durante o pacote\nA primeira Raid começa assim que confirmado. Ao terminar, inicia outra.\nCada tentativa paga sua chave + taxa. Encerra por morte, saldo insuficiente ou fim do prazo.\n!raidlote confirmar 10 4h • !raidlote status • !raidlote cancelar')
+    return await reply('⚔️ *RAIDLOTE 2.0 — AUTOMÁTICO CONTÍNUO*\n!raidlote 10 4h — automático por 4 horas\n!raidlote 10 8h — automático por 8 horas\n!raidlote 10 12h — automático por 12 horas\n!raidlote 50 8h sempet — sem pets durante o pacote\nA primeira Raid começa assim que confirmado. Ao terminar, inicia outra.\nCada tentativa paga sua chave + taxa. O prazo bloqueia novas tentativas; a última pode concluir. Após o prazo, use *!raidlote encerrar agora* para abandonar a última Raid sem estorno.\n!raidlote confirmar 10 4h • !raidlote status • !raidlote cancelar')
   }
 }
 const count=timedRaidLote?null:Number(durationArg)
