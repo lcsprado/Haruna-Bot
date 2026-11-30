@@ -10980,7 +10980,7 @@ if(process.env.POCO_BETA_GROUP_PREVIEW==='true'&&['poco','pocorank'].includes(cm
 if(await handlePocoLiveCommand({cmd,args,sender,name:msg.pushName||'Jogador',reply,chat,messageId:String(msg?.key?.id||'')})) continue
 if(await handlePocoCommand({cmd,args,sender,name:msg.pushName||'Jogador',reply,chat,messageId:String(msg?.key?.id||'')})) continue
 if(!classesOnlyRebootEnabled()&&await handleLabirintoCommand({cmd,args,sender,name:msg.pushName||'Jogador',reply})) continue
-if(await handleRebootEventsCommand({cmd,args,sender,chat,reply})) continue
+if(await handleRebootEventsCommand({cmd,args,sender,chat,reply,name:msg.pushName||'Jogador'})) continue
 if(!classesOnlyRebootEnabled()){
 if(await handleBingoNov16Command({cmd,sender,name:msg.pushName||'Jogador',chat,reply})) continue
 if(await handleBingoNov15Command({cmd,sender,name:msg.pushName||'Jogador',chat,reply})) continue
