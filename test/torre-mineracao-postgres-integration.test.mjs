@@ -44,6 +44,7 @@ test('homologação PostgreSQL real: dinheiro, tempo, drops, idempotência e blo
       CREATE TABLE player_carpinar (jid text primary key,ends_at bigint not null);
       CREATE TABLE raid_lote_jobs (jid text,status text not null);
       CREATE TABLE trevo_games (jid text,game_type text,state jsonb);
+      CREATE TABLE trevo_settings(key text primary key,value jsonb NOT NULL DEFAULT '{}'::jsonb,updated_at bigint NOT NULL DEFAULT 0);
     `)
     await initMiningStore(db)
     await db.query("INSERT INTO users(jid,push_name,level,exp) VALUES($1,'Teste',100,0)",[jid])

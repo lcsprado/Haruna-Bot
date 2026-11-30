@@ -1,7 +1,8 @@
 // Mineração da Torre — integração transacional, habilitação explícita por ambiente.
 // Não executa migração ou comando na importação. Produção exige três flags e banco Aiven verificado.
 import {randomUUID,randomInt} from 'node:crypto'
-import {miningSessionQuote,newMiningSeed,miningSessionOutcome,MINING_INCOME_VERSION} from './mining-session-v2.js'
+import {miningSessionQuote,newMiningSeed,miningSessionOutcome,miningSessionCash,MINING_HOURLY,MINING_TICK_SECONDS,MINING_INCOME_VERSION} from './mining-session-v2.js'
+import {readGatheringOverlap,gatheringBonus} from './gathering-event-v2.js'
 import {MINING_PICKAXES,MINING_STONE_TABLE,miningQuote,miningPurchaseQuote,miningRepairQuote,miningStartQuote,settleMiningExpedition,MINING_DURATION_SECONDS} from './torre-mineracao-4h.js'
 import {ensureUser,grantExpInTransaction} from './db.js'
 import {assertMiningRuntime,miningActivityLock} from './torre-mineracao-activity.js'
@@ -276,6 +277,19 @@ export async function claimMiningExpedition(db,jid,{early=false}={}){
     if(modern&&outcome.ticks===0){
       await c.query("UPDATE mining_expeditions SET status='cancelled' WHERE id=$1",[row.id])
       return {status:'cancelled'}
+    }
+    const duration=Number(row.ends_at)-Number(row.started_at)
+    const creditedSeconds=modern?outcome.ticks*MINING_TICK_SECONDS:duration
+    const overlap=await readGatheringOverlap(c,row.started_at,Number(row.started_at)+creditedSeconds)
+    if(overlap){
+      if(modern){
+        const policy=Number(row.policy_version)||2,id=row.pickaxe_id
+        outcome.cash+=miningSessionCash(id,overlap.to,policy)-miningSessionCash(id,overlap.from,policy)
+        outcome.xp+=Math.floor(MINING_HOURLY[id].xp*overlap.to/3600)-Math.floor(MINING_HOURLY[id].xp*overlap.from/3600)
+      }else{
+        outcome.cash+=gatheringBonus(outcome.cash,duration,overlap)
+        outcome.xp+=gatheringBonus(outcome.xp,duration,overlap)
+      }
     }
     const wallet=await c.query('UPDATE wallets SET cash=cash+$1,updated_at=EXTRACT(EPOCH FROM NOW())::BIGINT WHERE jid=$2 RETURNING jid',[outcome.cash,jid])
     if(wallet.rowCount!==1)throw Error('Carteira não encontrada.')

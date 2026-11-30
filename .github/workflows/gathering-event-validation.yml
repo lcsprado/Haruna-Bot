@@ -1,0 +1,23 @@
+name: V2 - evento de coleta
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/gathering-event-v2.js'
+      - 'src/neon/torre-mineracao-store.js'
+      - 'src/neon/db.js'
+      - 'src/neon/index.js'
+      - 'test/gathering-event-v2-20261130.test.mjs'
+      - '.github/workflows/gathering-event-validation.yml'
+permissions:
+  contents: read
+jobs:
+  gathering:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check src/neon/gathering-event-v2.js && node --check src/neon/db.js && node --check src/neon/index.js && node --check src/neon/torre-mineracao-store.js
+      - run: node --test test/gathering-event-v2-20261130.test.mjs test/torre-mineracao-4h.test.mjs

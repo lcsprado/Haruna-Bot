@@ -167,6 +167,7 @@ import {
   OWNER_EVENT_TYPES,getOwnerEvent,setOwnerEvent,stopOwnerEvent,listOwnerEvents,
   parseOwnerEventBrazilDate,ownerEventsStatusText,announceOwnerEventTransitions,ownerEventNextTransitions,ownerEventAvailable
 } from './owner-event-center.js'
+import {refreshGatheringEvent} from './gathering-event-v2.js'
 import {initHalloweenAlpha,scheduleHalloweenAlpha,handleHalloweenCommand} from './halloween-alpha.js'
 import {initMadrugada,scheduleMadrugada,handleMadrugadaCommand} from './madrugada-amaldicoada.js'
 import {initRacingAlpha} from './racing-alpha.js'
@@ -4385,7 +4386,8 @@ async function refreshOwnerEventTimers(){
   if(trevoHealth.whatsapp!=='open')return
   await announceOwnerEventTransitions(sendEventToGroups)
   const events=await listOwnerEvents()
-  for(const timestamp of ownerEventNextTransitions(events)){
+  const gatheringTransitions=await refreshGatheringEvent(db,sendEventToGroups).catch(err=>{console.error('[Coleta V2]',err?.message||err);return []})
+  for(const timestamp of [...new Set([...ownerEventNextTransitions(events),...gatheringTransitions])]){
     const timer=setTimeout(()=>{
       void refreshOwnerEventTimers().catch(err=>console.error('[Eventos Owner] agendamento',err?.message||err))
     },Math.min(2**31-1,Math.max(1000,timestamp-Date.now())))
