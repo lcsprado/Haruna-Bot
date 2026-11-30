@@ -5217,8 +5217,11 @@ await reply(
 return true
 }
 if(flow.stage==='loan_offer_response'){
-if(input!=='1'&&input!=='2'){
-await reply('💳 Responda *1 para aceitar* ou *2 para recusar* a proposta de empréstimo.')
+// Fixar a numeração por proposta, inclusive após reinício ou reversão futura.
+const acceptChoice=flow.data?.acceptChoice==='2'?'2':'1'
+const rejectChoice=acceptChoice==='2'?'1':'2'
+if(input!==acceptChoice&&input!==rejectChoice){
+await reply('💳 Responda *'+acceptChoice+' para aceitar* ou *'+rejectChoice+' para recusar* a proposta de empréstimo.')
 return true
 }
 const loanId=Number(flow.data?.loanId||0)
@@ -5228,7 +5231,7 @@ await reply('⚠️ Essa proposta não está mais disponível.')
 return true
 }
 try{
-if(input==='1'){
+if(input===acceptChoice){
 const r=await acceptLoan(sender,loanId)
 clearQuickFlow(chat,sender)
 await reply(`✅ *EMPRÉSTIMO ACEITO #${r.id}*
@@ -12770,7 +12773,7 @@ const target=targetIdentity.jid
 if(!target?.endsWith('@s.whatsapp.net')) return await reply('⚠️ Não consegui identificar essa pessoa. Peça para ela enviar qualquer comando e tente novamente.')
 await consolidateUserIdentity(target,targetIdentity.aliases)
 const r=await createLoanOffer(sender,target,amount)
-setQuickFlow(chat,target,'loan_offer_response',{loanId:r.id},10*60*1000)
+setQuickFlow(chat,target,'loan_offer_response',{loanId:r.id,acceptChoice:'2'},10*60*1000)
 await reply(
 `💳 *PROPOSTA DE EMPRÉSTIMO #${r.id}*
 💰 Valor: *R$ ${fmt(r.principal)}*
@@ -12781,8 +12784,8 @@ await reply(
 💳 Limite do devedor: *R$ ${fmt(r.credit.limit)}*
 ⌛ Expira em *10 minutos*.
 👤 @${String(target).split('@')[0]}, responda apenas:
-1️⃣ *Aceitar*
-2️⃣ *Recusar*
+1️⃣ *Recusar*
+2️⃣ *Aceitar*
 _O dinheiro só sai de quem empresta quando a proposta for aceita._
 _Os comandos !aceitaremprestimo e !recusaremprestimo continuam funcionando._`,
 {mentions:[targetMention]}
