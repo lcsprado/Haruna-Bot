@@ -125,7 +125,8 @@ test('simulação candidata usa os preços V2 atuais e reinveste prêmios hipot�
   assert.ok(row.withConditionalEvents.extraCash>0);
  }
  const totals=Object.values(candidateEventCash(30)).flatMap(x=>Object.values(x)).reduce((a,b)=>a+b,0);
- assert.equal(totals,4*40000+2*1440);
+ // Projeção de edições futuras: orçamento aprovado em 28/11, vigente 04/12.
+ assert.equal(totals,4*300000+2*1440);
  assert.equal(report.xpSensitivity.intensivo.creditedPerActiveDay,24000);
  assert.equal(report.xpSensitivity.casual.creditedPerActiveDay,2000);
 });
