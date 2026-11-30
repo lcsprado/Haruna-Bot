@@ -3,7 +3,8 @@
 // Transações e lock cruzado são responsabilidade do serviço financeiro compartilhado.
 import {assertRebootDatabaseTarget,assertRebootWhatsappPermission,classesOnlyRebootEnabled}
  from './reboot-classes-policy.js';
-import {bingoV2Status,auctionV2Status,stepBingoV2Draw,closeAuctionV2Lot}
+import {BINGO_FLASH,flashRules,flashLaunchAllowed} from './reboot-bingo-flash-20261130.js';
+import {createFlashBingoV2Edition,flashBingoPendingNotices,markFlashBingoNotice,bingoV2Status,auctionV2Status,stepBingoV2Draw,closeAuctionV2Lot}
  from './reboot-events-service.js';
 
 const ACTIVE=new WeakMap();
@@ -52,11 +53,46 @@ export async function tickRebootEventsV2(pool,{env=process.env,now=Date.now()}={
  }
  return {enabled:true,queries:2,nextInMs,events};
 }
+// O modo pontual usa o mesmo timer/pool e não habilita o leilão.
+export async function tickFlashBingo(pool,{env=process.env,now=Date.now(),transport,log=console}={}){
+ if(!flashRules(env)||!transport?.isConnected?.())return {nextInMs:1000};
+ let state=await bingoV2Status(pool,null,{env});
+ if((!state.available||!state.flash)&&flashLaunchAllowed(now,env)){
+   const groups=await transport.groups();
+   if(groups.length)await createFlashBingoV2Edition(pool,{now,env,groups});
+   state=await bingoV2Status(pool,null,{env});
+ }
+ if(!state.flash)return {nextInMs:flashLaunchAllowed(now,env)?5000:IDLE_MS,done:!flashLaunchAllowed(now,env)};
+ let next=IDLE_MS;
+ if(['registration','running'].includes(state.phase)){
+   const due=state.phase==='registration'?state.startAt:(state.nextAt||now);
+   if(now>=due||now>=state.endAt){
+     const outcome=await stepBingoV2Draw(pool,{env,now});
+     log.info?.('[BINGO RELÂMPAGO] transição',JSON.stringify(outcome));
+   }
+   next=1000;
+ }
+ const pending=await flashBingoPendingNotices(pool,{env});
+ for(const n of pending.slice(0,4)){
+   let timer;
+   try{
+     const message=await Promise.race([transport.send(n.jid,n.text),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout no aviso')),8000);timer.unref?.();})]);
+     if(!message?.key?.id)throw Error('WhatsApp não retornou ID');
+     await markFlashBingoNotice(pool,{env,id:n.id,jid:n.jid});
+     log.info?.('[BINGO RELÂMPAGO] aviso aceito',n.id);
+   }catch(error){log.warn?.('[BINGO RELÂMPAGO] aviso pendente',cleanError(error));}
+   finally{if(timer)clearTimeout(timer);}
+ }
+ return {nextInMs:pending.length?1000:next,done:!pending.length&&['completed','cancelled'].includes(state.phase)};
+}
 export function startRebootEventsScheduler(pool,{env=process.env,now=Date.now,
-  schedule=setTimeout,cancel=clearTimeout,log=console}={}){
- if(!rebootEventsSchedulerAuthorized(env))return {enabled:false,stop(){}};
+  schedule=setTimeout,cancel=clearTimeout,log=console,transport=null}={}){
+ const regular=rebootEventsSchedulerAuthorized(env);
+ const flash=flashRules(env)&&Boolean(transport);
+ if(!regular&&!flash)return {enabled:false,stop(){}};
  const existing=ACTIVE.get(pool);
- if(existing)return existing;
+ if(existing){if(transport)existing.setTransport?.(transport);return existing;}
+ let flashDone=false;
  let stopped=false,busy=false,timer=null;
  const again=(ms)=>{
   if(stopped)return;
@@ -68,19 +104,25 @@ export function startRebootEventsScheduler(pool,{env=process.env,now=Date.now,
   busy=true;
   let next=IDLE_MS;
   try{
-   const out=await tickRebootEventsV2(pool,{env,now:now()});
-   next=out.nextInMs;
-   if(out.events.length)log.info?.('[REBOOT V2] transições de eventos',JSON.stringify(out.events));
+   if(regular){
+     const out=await tickRebootEventsV2(pool,{env,now:now()});
+     next=out.nextInMs;
+     if(out.events.length)log.info?.('[REBOOT V2] transições de eventos',JSON.stringify(out.events));
+   }
+   if(flash&&!flashDone){
+     const out=await tickFlashBingo(pool,{env,now:now(),transport,log});
+     next=Math.min(next,out.nextInMs);flashDone=Boolean(out.done);
+   }
   }catch(error){
    // Falhar fechado: não assumir fechamento ou pagamento. Reavaliar posteriormente.
    next=60000;
    log.warn?.('[REBOOT V2] tick não processado',cleanError(error));
   }finally{
    busy=false;
-   if(!stopped)again(next);
+   if(!stopped&&(!flashDone||regular))again(next);
   }
  };
- const handle={enabled:true,stop(){
+ const handle={enabled:true,setTransport(value){transport=value;},stop(){
   stopped=true;
   if(timer!==null)cancel(timer);
   ACTIVE.delete(pool);
