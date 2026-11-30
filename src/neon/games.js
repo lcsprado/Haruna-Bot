@@ -1,4 +1,4 @@
-import {ECLIPSE,eclipseAvailable,eclipseStats} from './eclipse-noturno-rules.js'
+import {ECLIPSE,eclipseAvailable,eclipseStats,eclipseScheduled,eclipsePhase} from './eclipse-noturno-rules.js'
 import {ECLIPSE_RESULT_KEY,settleEclipseRewards} from './eclipse-noturno.js'
 import {progressGroupMission} from './progression.js'
 import {progressDailyMissionV2} from './daily-v2.js'
@@ -2383,7 +2383,7 @@ async function settleEclipse(c,s,defeated,now=Date.now()){
  return settleEclipseRewards(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
 }
 export async function tickEclipseNoturno(now=Date.now()){
- if(!rebootEconomyEnabled()||now<ECLIPSE.start)return {status:'scheduled'}
+ if(!rebootEconomyEnabled()||!eclipseScheduled()||now<ECLIPSE.start)return {status:'scheduled'}
  return tx(async c=>{
  const s=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
  const result=(await c.query('SELECT value FROM trevo_settings WHERE key=$1',[ECLIPSE_RESULT_KEY])).rows[0]?.value
@@ -2394,7 +2394,7 @@ export async function tickEclipseNoturno(now=Date.now()){
  }
  if(now>=ECLIPSE.end)return {status:'missed'}
  if(s?.active!==false&&s?.mode==='event'&&Number(s.hp)>0&&(!s.endsAt||Number(s.endsAt)>now))return {status:'blocked'}
- const state={mode:'event',eventId:ECLIPSE.id,scheduleKey:ECLIPSE.id,active:true,origin:'scheduled',name:ECLIPSE.name,hp:ECLIPSE.hp,maxHp:ECLIPSE.hp,atk:ECLIPSE.atk,startedAt:now,endsAt:ECLIPSE.end,participants:{}}
+ const state={mode:'event',eventId:ECLIPSE.id,scheduleKey:ECLIPSE.id,active:true,origin:'scheduled',name:ECLIPSE.name,hp:ECLIPSE.hp,maxHp:ECLIPSE.hp,atk:ECLIPSE.atk,phase:1,startedAt:now,endsAt:ECLIPSE.end,participants:{}}
  await saveGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event',state)
  return {status:'active'}
  })
@@ -3916,9 +3916,13 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
 
     const petDamage=pet?Math.max(0,baseDamage-baselineWithGearCrit-oilBonus):0
     s.hp=Math.max(0,Number(s.hp)-damage)
-    const nextPhase=ruptura?(s.hp<=s.maxHp/3?3:(s.hp<=s.maxHp*2/3?2:1)):faseAnterior
-    const phaseChanged=ruptura&&nextPhase>faseAnterior?nextPhase:0
-    if(ruptura) s.phase=nextPhase
+    const eclipseCombat=s.eventId===ECLIPSE.id
+    const previousPhase=eclipseCombat?eclipsePhase(Number(s.hp)+damage,s.maxHp).phase:faseAnterior
+    const eclipseStage=eclipseCombat?eclipsePhase(s.hp,s.maxHp):null
+    const nextPhase=eclipseStage?eclipseStage.phase:ruptura?(s.hp<=s.maxHp/3?3:(s.hp<=s.maxHp*2/3?2:1)):faseAnterior
+    const phaseChanged=(ruptura||eclipseCombat)&&nextPhase>previousPhase?nextPhase:0
+    if(ruptura||eclipseCombat)s.phase=nextPhase
+    if(eclipseStage)s.atk=eclipseStage.atk
     const old=existingParticipant
     const attackCount=Number(old.attacks||0)+1
     s.participants[jid]={

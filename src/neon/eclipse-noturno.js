@@ -3,7 +3,8 @@ import {ECLIPSE,eclipseRewards} from './eclipse-noturno-rules.js'
 export const ECLIPSE_RESULT_KEY='event_result:'+ECLIPSE.id
 export async function seedEclipseItems(db){
  for(const [id,name,description,stackable] of [
- [ECLIPSE.insignia,'Insígnia do Eclipse Noturno','+1% ATK, DEF e HP e +1 p.p. CRIT em Boss/Raid. Uma insígnia por vez.',false],
+ [ECLIPSE.insignia,'Insígnia — Guardião do Eclipse','+1% ATK, DEF e HP e +1 p.p. CRIT em Boss/Raid. Uma insígnia por vez.',false],
+ [ECLIPSE.sovereign,'Insígnia — Soberano do Eclipse','+2% ATK, DEF e HP e +2 p.p. CRIT em Boss/Raid. Uma insígnia por vez.',false],
  [ECLIPSE.box,'Caixa do Eclipse Noturno','Abra com !caixaeclipse: Coleira do Eclipse ou Picareta de Obsidiana.',true]
  ])await db.query("INSERT INTO items(id,name,description,category,price,rarity,sellable,stackable) VALUES($1,$2,$3,'special',0,'event',FALSE,$4) ON CONFLICT(id) DO NOTHING",[id,name,description,stackable])
 }

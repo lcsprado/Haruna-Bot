@@ -1,47 +1,52 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {ECLIPSE,eclipseAvailable,eclipseRewards,eclipseStats} from '../src/neon/eclipse-noturno-rules.js'
+import {ECLIPSE,eclipseAvailable,eclipseRewards,eclipseStats,eclipseScheduled,eclipsePhase} from '../src/neon/eclipse-noturno-rules.js'
 import {openEclipseBox,settleEclipseRewards,seedEclipseItems,ECLIPSE_RESULT_KEY} from '../src/neon/eclipse-noturno.js'
 import {miningSessionQuote,miningSessionOutcome} from '../src/neon/mining-session-v2.js'
 import {miningPurchaseQuote,miningRepairQuote} from '../src/neon/torre-mineracao-4h.js'
 import {petCollarDamage} from '../src/neon/pet-collars.js'
 const room={eventId:ECLIPSE.id,mode:'event',active:true,hp:1}
 test('Eclipse is one dated event; boundaries and legacy isolation',()=>{
- assert.equal(ECLIPSE.start,Date.parse('2026-11-30T06:33:00Z'))
- assert.equal(ECLIPSE.end-ECLIPSE.start,45*60*1000)
- assert.equal(eclipseAvailable(room,ECLIPSE.start-1),false)
- assert.equal(eclipseAvailable(room,ECLIPSE.start),true)
- assert.equal(eclipseAvailable(room,ECLIPSE.end),false)
- assert.equal(eclipseAvailable({...room,eventId:'eclipse'},ECLIPSE.start),false)
- assert.equal(eclipseAvailable({...room,hp:0},ECLIPSE.start),false)
+ assert.equal(eclipseScheduled(),false)
+ assert.equal(eclipseAvailable(room,Date.now()),false)
+ const start=Date.parse('2026-12-01T20:00:00-03:00'),end=start+45*60*1000,schedule={start,end}
+ assert.equal(eclipseScheduled(schedule),true)
+ assert.equal(eclipseAvailable(room,start-1,schedule),false)
+ assert.equal(eclipseAvailable(room,start,schedule),true)
+ assert.equal(eclipseAvailable(room,end,schedule),false)
+ assert.equal(eclipseAvailable({...room,eventId:'eclipse'},start,schedule),false)
+ assert.equal(eclipseAvailable({...room,hp:0},start,schedule),false)
 })
-const participants={a:{name:'A',damage:500000},b:{name:'B',damage:300000},c:{name:'C',damage:150000},d:{name:'D',damage:50000}}
+test('four phases at exact HP boundaries',()=>{
+ assert.equal(ECLIPSE.hp,700000)
+ assert.deepEqual([700000,525001,525000,350001,350000,175001,175000,1].map(h=>eclipsePhase(h).atk),[220,220,250,250,280,280,320,320])
+})
+const participants={a:{name:'A',damage:350000},b:{name:'B',damage:210000},c:{name:'C',damage:105000},d:{name:'D',damage:35000}}
 test('victory: fixed damage pool and exact prizes',()=>{
  const r=eclipseRewards(participants,true)
  assert.deepEqual(r.map(x=>x.cash),[20000,12000,6000,2000])
  assert.deepEqual(r.map(x=>x.exp),[7500,4500,2250,750])
- assert.deepEqual(r[0].drops.map(x=>x.id),[ECLIPSE.insignia,ECLIPSE.box,'fragmento_universal_raid'])
- assert.equal(r[1].drops[0].id,ECLIPSE.box)
- assert.equal(r[2].drops[0].id,'caixa_epica')
- assert.equal(r.flatMap(x=>x.drops).filter(x=>x.id==='fragmento_universal_raid').reduce((s,x)=>s+x.quantity,0),100)
+ assert.deepEqual(r.map(x=>x.drops.find(d=>d.id===ECLIPSE.sovereign||d.id===ECLIPSE.insignia).id),[ECLIPSE.sovereign,ECLIPSE.insignia,ECLIPSE.insignia,ECLIPSE.insignia])
+ assert.deepEqual(r.map(x=>x.drops.find(d=>d.id==='caixa_epica').quantity),[5,3,3,2])
+ assert.equal(r.filter(x=>x.drops.some(d=>d.id===ECLIPSE.box)).length,2)
+ assert.equal(r.flatMap(x=>x.drops).filter(x=>x.id==='fragmento_universal_raid').reduce((s,x)=>s+x.quantity,0),60)
 })
-test('timeout: rank 1 gets insignia and five epic boxes; rank 2 gets five; partial fund',()=>{
- const r=eclipseRewards({a:{damage:100000},b:{damage:10000},c:{damage:500}},false)
- assert.deepEqual(r[0].drops.map(x=>[x.id,x.quantity]),[[ECLIPSE.insignia,1],['caixa_epica',5]])
- assert.deepEqual(r[1].drops.map(x=>[x.id,x.quantity]),[['caixa_epica',5]])
- assert.equal(r[2].cash,0);assert.equal(r[2].exp,0)
- assert.equal(r[0].cash+r[1].cash,4400)
+test('timeout: no exclusive items; reduced proportional pool and minimum damage',()=>{
+ const r=eclipseRewards({a:{damage:140000},b:{damage:70000},c:{damage:35000},d:{damage:30000},e:{damage:29999}},false)
+ assert.deepEqual(r.map(x=>x.drops.map(d=>[d.id,d.quantity])),[[['caixa_epica',2]],[['caixa_epica',1]],[['caixa_epica',1]],[['caixa_epica',1]],[]])
+ assert.deepEqual(r.map(x=>x.cash),[4000,2000,1000,857,0])
+ assert.equal(r[4].exp,0)
  assert.equal(eclipseRewards({},false).length,0)
- assert.deepEqual(eclipseRewards({a:{damage:1}},false)[0].drops.map(x=>x.id),[ECLIPSE.insignia,'caixa_epica'])
+ assert.deepEqual(eclipseRewards({a:{damage:1}},false)[0].drops,[])
 })
 test('bounded payout even if overkill and tie is deterministic',()=>{
  for(let i=1;i<200;i++){
  const p=Object.fromEntries(Array.from({length:i%12+1},(_,n)=>['p'+n,{damage:(i*9371+n*77119)%1400000}]))
  for(const defeated of [true,false]){
  const r=eclipseRewards(p,defeated)
- assert.ok(r.reduce((s,x)=>s+x.cash,0)<=ECLIPSE.cash)
- assert.ok(r.reduce((s,x)=>s+x.exp,0)<=ECLIPSE.xp)
+ assert.ok(r.reduce((s,x)=>s+x.cash,0)<=(defeated?ECLIPSE.cash:ECLIPSE.lossCash))
+ assert.ok(r.reduce((s,x)=>s+x.exp,0)<=(defeated?ECLIPSE.xp:ECLIPSE.lossXp))
  assert.ok(r.reduce((s,x)=>s+x.damage,0)<=ECLIPSE.hp)
  }
  }

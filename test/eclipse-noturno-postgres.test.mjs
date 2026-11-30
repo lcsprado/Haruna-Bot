@@ -18,7 +18,7 @@ test('Eclipse: real PostgreSQL rollback, two settlements, concurrent box request
  await seedPetCollars(db);await seedEclipseItems(db);await seedEclipseItems(db)
  const tx=async(fn)=>{const client=await db.connect();try{await client.query('BEGIN');await client.query("SELECT pg_advisory_xact_lock(hashtextextended('eclipse-qa',0))");const result=await fn(client);await client.query('COMMIT');return result}catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}}
  const options={credit:(c,j,n)=>c.query('UPDATE users SET cash=cash+$2 WHERE jid=$1',[j,n]),grantExp:(c,j,n)=>c.query('UPDATE users SET xp=xp+$2 WHERE jid=$1',[j,n]),save:(c,s)=>c.query("INSERT INTO state(id,value) VALUES('eclipse',$1::jsonb)",[JSON.stringify(s)])}
- const state={name:ECLIPSE.name,maxHp:ECLIPSE.hp,participants:{a:{damage:500000},b:{damage:300000},c:{damage:200000}}}
+ const state={name:ECLIPSE.name,maxHp:ECLIPSE.hp,participants:{a:{damage:350000},b:{damage:210000},c:{damage:140000}}}
  await assert.rejects(tx(c=>settleEclipseRewards(c,state,true,{...options,save:()=>{throw Error('rollback')}})),/rollback/)
  assert.equal(Number((await db.query('SELECT SUM(cash) AS n FROM users')).rows[0].n),0)
  assert.equal((await db.query('SELECT * FROM inventories')).rowCount,0)
@@ -34,11 +34,12 @@ test('Eclipse: real PostgreSQL rollback, two settlements, concurrent box request
  assert.equal(other.filter(x=>x.status==='rejected').length,1)
  assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',['b',ECLIPSE.collar])).rows[0].quantity),1)
  await db.query('DELETE FROM state;DELETE FROM trevo_settings;DELETE FROM inventories;UPDATE users SET cash=0,xp=0')
- const lost=await tx(c=>settleEclipseRewards(c,{...state,participants:{a:{damage:100000},b:{damage:10000}}},false,options))
+ const lost=await tx(c=>settleEclipseRewards(c,{...state,participants:{a:{damage:140000},b:{damage:70000}}},false,options))
  assert.equal(lost.defeated,false)
- assert.equal(Number((await db.query('SELECT SUM(quantity) AS n FROM inventories WHERE item_id=$1',['caixa_epica'])).rows[0].n),10)
+ assert.equal(Number((await db.query('SELECT SUM(quantity) AS n FROM inventories WHERE item_id=$1',['caixa_epica'])).rows[0].n),3)
  assert.equal((await db.query('SELECT * FROM inventories WHERE item_id=$1',[ECLIPSE.box])).rowCount,0)
- assert.equal(Number((await db.query('SELECT SUM(cash) AS n FROM users')).rows[0].n),4400)
+ assert.equal(Number((await db.query('SELECT SUM(cash) AS n FROM users')).rows[0].n),6000)
+ assert.equal((await db.query('SELECT * FROM inventories WHERE item_id=ANY($1::text[])',[[ECLIPSE.insignia,ECLIPSE.sovereign,'fragmento_universal_raid']])).rowCount,0)
  console.log('ECLIPSE_PG_OK: rollback, idempotent settlement, concurrent redemption, victory and timeout')
  }finally{await db.end()}
 })

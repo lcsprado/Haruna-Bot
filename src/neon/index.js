@@ -115,7 +115,7 @@ import {startRaidPetVoucherFlow,handleRaidPetVoucherFlow} from './raid-pet-vouch
 import { createWebLinkCode, prepareWebGroupLink, consumePendingWebGroupLink } from './web-api.js'
 import { initAwakening, getAwakeningStatus, awakenCharacter } from './awakening.js'
 import {initRelics,relicStatus,selectRelic,relicCatalog} from './relics.js'
-import {ECLIPSE,ECLIPSE_NOTICE} from './eclipse-noturno-rules.js'
+import {ECLIPSE,ECLIPSE_NOTICE,eclipseScheduled,eclipseScheduleLabel,ECLIPSE_PHASES} from './eclipse-noturno-rules.js'
 import {seedEclipseItems,openEclipseBox} from './eclipse-noturno.js'
 import {tickEclipseNoturno} from './games.js'
 import {homeCatalogText,homeBenefitsText,homeRestDescription} from './home-menu.js'
@@ -457,7 +457,8 @@ await reply(`💀 *VOCÊ CAIU NO BOSS!*\n\n🧪 Nenhuma cura pôde ser usada.\n�
 return
 }
 if(r.phaseChanged){
-const text={2:'🔥 *FASE 2 — FÚRIA ESTELAR!* Nharok ganhou +15% ATK.',
+const eclipseStage=r.eventId===ECLIPSE.id?ECLIPSE_PHASES[r.phaseChanged-1]:null
+const text=eclipseStage?'🌑 *FASE '+eclipseStage.phase+' — '+eclipseStage.name.toUpperCase()+'!* ATK '+eclipseStage.atk:{2:'🔥 *FASE 2 — FÚRIA ESTELAR!* Nharok ganhou +15% ATK.',
 3:'💀 *FASE 3 — COLAPSO!* Nharok ganhou +20% ATK e recebe +10% dano.'}[r.phaseChanged]
 if(text) await reply(text)
 }
@@ -560,7 +561,7 @@ await reply(text); return
 }
 const eventSession=sessionMode==='event'
 if(sessionMode==='common' && i>=29) break
-const delayMs=eventSession?8000:10000
+const delayMs=eventSession&&r.eventId!==ECLIPSE.id?8000:10000
 if((eventSession||sessionMode==='weekly')&&sessionEndsAt&&Date.now()+delayMs>=sessionEndsAt){completed=true;
 await reply(`⏰ *BOSS ENCERRADO!*\n\n🥊 Ataques automáticos: *${attacks}*\n💥 Dano causado nesta sessão: *${totalDamage.toLocaleString('pt-BR')}*\n\nO combate automático parou porque o horário do evento terminou.`)
 return
@@ -3994,7 +3995,7 @@ finally{setePecadosBusy=false}
 setePecadosScheduler.unref?.()
 }
 // Separate one-off V2 scheduler, not dependent on legacy polling or Eco mode.
-if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()){
+if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()&&eclipseScheduled()){
  let eclipseBusy=false,previewDone=false,startDone=false,resultDone=false
  const eclipseTick=async()=>{
  if(eclipseBusy)return false
@@ -4003,7 +4004,7 @@ if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()){
    const r=await tickEclipseNoturno()
    if(trevoHealth.whatsapp!=='open')return false
    if(Date.now()<ECLIPSE.start){if(!previewDone)previewDone=await sendTrackedXpEventStart(ECLIPSE_NOTICE,ECLIPSE.id+':preview');return previewDone}
-   if(r.status==='active'){if(!startDone)startDone=await sendTrackedXpEventStart('🌑 *SENTINELA DO ECLIPSE NOTURNO COMEÇOU!*\n❤️ 1.000.000 HP • até 04h18 (Brasília).\n⚔️ Use *!boss* e *!atacar*.',ECLIPSE.id+':start');return startDone}
+   if(r.status==='active'){if(!startDone)startDone=await sendTrackedXpEventStart('🌑 *SENTINELA DO ECLIPSE NOTURNO COMEÇOU!*\n❤️ 700.000 HP • '+eclipseScheduleLabel()+'.\n⚔️ Use *!boss* e *!atacar*.',ECLIPSE.id+':start');return startDone}
    if(r.status==='ended'){
      if(resultDone)return true
      const rows=r.result.rewards||[]
@@ -14098,7 +14099,7 @@ const bossLabel=r.mode==='event'?'BOSS DE EVENTO':(r.mode==='weekly'?'SUPERBOSS 
 const bossCritLine='\n🛡️ Resistência CRIT: *'+critResistancePercent(BOSS_CRIT_RESISTANCE)+' p.p.*'
 const schedule=r.mode==='weekly'?`\n📅 Sexta 00:01 → sábado 23:59\n⏰ Encerra: *${r.endsLabel}* (São Paulo)`:(r.mode==='event'?'\n🌘 Evento especial em andamento.':'')
 const golemRewards=!classesOnlyRebootEnabled()&&r.mode==='weekly'&&r.weekendKey==='2026-11-13'?'\n🏆 *PRÊMIOS EXCLUSIVOS* — 🥇 e 🥈 escolhem 1 equipamento FORJADO ★★★★★ Lv.10.\n💰 Dinheiro extra: 12M / 10M / 8M / 6M / 5M; demais 3M (mínimo 10 mil dano).\n🎁 Resgate após encerramento: *!golempremio*.\n✅ Novos prêmios pagos mesmo se o Golem resistir ao prazo.':''
-const displayedSchedule=r.eventId===ECLIPSE.id?'\n🌑 Evento único até 04h18 • prêmio por dano.\n🏆 Vitória: caixa exclusiva no Top 2; se resistir, 5 caixas épicas ao Top 2. Insígnia ao 1º.':r.eventId==='sete_pecados'
+const displayedSchedule=r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
 ?'\n🌑 *INVASÃO DOS SETE PECADOS* • Fase '+(Number(r.phaseIndex||0)+1)+'/8\n⏰ Até 20:00 (Brasília)\n🎯 10.000 de dano em cada um dos 8 Bosses para obter a insígnia.\n⚜️ +2% dano e +1pp crítico Boss/Raid.'
 :r.eventId==='ruptura_estelar'
 ?'\n🌌 *RUPTURA ESTELAR ATÉ 21H* • Fase '+Number(r.phase||1)+'/3\n🥇 20 Caixas Épicas ao 1º; 5 ao 2º; 3 ao 3º.\n🏅 Insígnia Guardião da Ruptura.'
