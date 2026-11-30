@@ -170,6 +170,47 @@ test('V2: cada nível/estrela preserva a força anterior e o teto antigo',async(
  assert.equal(Math.round(51*equipmentGrowthMultiplier(1,2,true)),128)
  assert.equal(Math.round(51*equipmentGrowthMultiplier(6,2,true)),131)
  assert.equal(Math.round(51*equipmentGrowthMultiplier(10,5,true)),148)
- assert.match(db,/equipmentGrowthMultiplier\(level,starLevel,true\)/)
+ assert.match(db,/equipmentGrowthMultiplier\(level,starLevel,true,itemId\)/)
  assert.match(db,/V2: reselect effective forged tiers/)
+})
+
+test('V2 epic Raid weapon progression: all 16 weapon IDs, exact caps and no star reset loss',async()=>{
+ const {equipmentGrowthMultiplier:g,isEpicRaidWeapon}=await import('../src/neon/equipment-growth-v2.js')
+ const {RAID_WEAPON_BUILD_TIERS}=await import('../src/neon/v2-raid-weapon-builds.js')
+ const ids=RAID_WEAPON_BUILD_TIERS.filter(t=>t.level<40).flatMap(t=>[...Object.values(t.existing),...t.weapons.map(w=>w.id)])
+ assert.equal(new Set(ids).size,16)
+ for(const id of ids){
+  assert.equal(isEpicRaidWeapon(id),true)
+  for(let st=1;st<=5;st++){
+   assert.equal(g(10,st,true,id),[2.5,2.85,3.2,3.6,4][st-1])
+   for(let lv=1;lv<=10;lv++){
+    assert.ok(g(lv,st,true,id)>=g(lv,st,true))
+    assert.equal(g(lv,st,false,id),g(lv,st,false))
+    if(lv>1)assert.ok(g(lv,st,true,id)>g(lv-1,st,true,id))
+   }
+   if(st>1){
+    assert.ok(g(1,st,true,id)>g(10,st-1,true,id))
+    assert.deepEqual(selectEffectiveGear(10,1,st,id,true),{level:1,stars:st})
+   }
+  }
+ }
+ const unchanged=RAID_WEAPON_BUILD_TIERS.filter(t=>t.level>=40).flatMap(t=>[...Object.values(t.existing),...t.weapons.map(w=>w.id)])
+ unchanged.push('armadura_eclipse','armadura_titan','espada_flamas','lamina_abissal','martelo_golem','escudo_runico','bota_relampago','elmo_aurora','unknown')
+ for(const id of unchanged)for(let st=1;st<=5;st++)for(let lv=1;lv<=10;lv++){
+  assert.equal(isEpicRaidWeapon(id),false)
+  assert.equal(g(lv,st,true,id),g(lv,st,true))
+  assert.equal(g(lv,st,false,id),g(lv,st,false))
+ }
+ for(const [id,base,legend,legendBase] of [
+  ['espada_eclipse',54,'excalibur',85],
+  ['raid_v2_machado_ruina',56,'raid_v2_machado_querubim',89],
+  ['raid_v2_martelo_trono',43,'raid_v2_martelo_serafim',68],
+  ['raid_v2_foice_rei_abissal',49,'raid_v2_foice_anjo_caido',76]
+ ]){
+  const atk=Math.round(base*g(10,5,true,id))
+  assert.ok(atk>Math.round(legendBase*g(10,1,true,legend)))
+  assert.ok(atk<Math.round(legendBase*g(10,2,true,legend)))
+ }
+ assert.match(logic,/equipmentGrowthMultiplier\(level,count,enabled,itemId\)/)
+ assert.match(db,/equipmentGrowthMultiplier\(level,starLevel,true,itemId\)/)
 })
