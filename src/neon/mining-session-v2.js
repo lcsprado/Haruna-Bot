@@ -4,7 +4,7 @@ import {miningQuote,miningRepairQuote,MINING_STONE_TABLE} from './torre-mineraca
 import {miningStoneVariant} from './enchantment-stones-catalog.js'
 export const MINING_TICK_SECONDS=300
 export const MINING_HOURLY=Object.freeze({
- madeira:{cash:1500,xp:150},ferro:{cash:2000,xp:200},aco:{cash:3000,xp:300},ouro:{cash:4000,xp:375},diamante:{cash:5000,xp:500}
+ madeira:{cash:1500,xp:150},ferro:{cash:2000,xp:200},aco:{cash:3000,xp:300},ouro:{cash:4000,xp:375},diamante:{cash:5000,xp:500},obsidiana:{cash:4250,xp:400}
 })
 // Aço é a referência da nova curva; as demais picaretas preservam sua proporção.
 export const MINING_INCOME_VERSION=3

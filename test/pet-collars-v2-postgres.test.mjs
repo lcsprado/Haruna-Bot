@@ -32,7 +32,9 @@ test('PostgreSQL integration: conservation of inventory, ownership, activity loc
   await ensureUser(jid);await ensureUser(buyer);
   await db.query('UPDATE wallets SET cash=3000000');
   await seedPetCollars(db);await seedPetCollars(db);
-  assert.equal(Number((await db.query("SELECT COUNT(*) n FROM items")).rows[0].n),6);
+  assert.equal(Number((await db.query("SELECT COUNT(*) n FROM items")).rows[0].n),7);
+  const exclusive=(await db.query("SELECT sellable,price FROM items WHERE id=$1",['coleira_eclipse_noturno'])).rows[0];
+  assert.equal(exclusive.sellable,false);assert.equal(Number(exclusive.price),0);
   const [p1,p2,foreign]= (await db.query("INSERT INTO pet_collection(jid,name,species) VALUES($1,'Pet 1','golem_ancestral'),($1,'Pet 2','golem_ancestral'),($2,'Outro','golem_ancestral') RETURNING id",[jid,buyer])).rows.map(x=>Number(x.id));
   const migration=readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8').match(/ALTER TABLE pet_collection ADD COLUMN IF NOT EXISTS collar_id TEXT REFERENCES items\(id\);/)[0];
   await db.query(migration);await db.query(migration);
@@ -40,6 +42,13 @@ test('PostgreSQL integration: conservation of inventory, ownership, activity loc
   const first=PET_COLLARS[0].id,legend=PET_COLLARS[4].id;
   const qty=async(owner,id)=>Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[owner,id])).rows[0]?.quantity||0);
   const cash=async(owner)=>Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[owner])).rows[0].cash);
+  await assert.rejects(()=>buyPetCollar(jid,'coleira_eclipse_noturno'));
+  await db.query('INSERT INTO inventories VALUES($1,$2,1)',[jid,'coleira_eclipse_noturno']);
+  await assert.rejects(()=>createMarketListing(jid,'coleira_eclipse_noturno',1,50000));
+  assert.equal(await qty(jid,'coleira_eclipse_noturno'),1);
+  await equipPetCollar(jid,p1,'coleira_eclipse_noturno');
+  await equipPetCollar(jid,p1,null);
+  assert.equal(await qty(jid,'coleira_eclipse_noturno'),1);
   const equipped=async(pet)=> (await db.query('SELECT collar_id FROM pet_collection WHERE id=$1',[pet])).rows[0].collar_id;
   await buyPetCollar(jid,first);assert.equal(await cash(jid),2950000);
   await assert.rejects(()=>equipPetCollar(jid,foreign,first),/Pet não encontrado/);

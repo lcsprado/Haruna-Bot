@@ -20,16 +20,17 @@ test('collar is multiplicative, bounded and preserves the old formula without a 
  assert.equal(petCollarDamage(1000,MYTHIC_COLLAR),750);
  assert.equal(petCollarDamage(1000,'invalid'),1000);
 });
-test('six tiers and approved recipe',()=>{
- assert.deepEqual(PET_COLLARS.map(x=>x.percent),[5,8,12,16,20,25]);
- assert.deepEqual(PET_COLLARS.map(x=>x.price),[50000,100000,250000,500000,1000000,0]);
+test('six original tiers and one exclusive Eclipse collar; approved recipe preserved',()=>{
+ assert.deepEqual(PET_COLLARS.map(x=>x.percent),[5,8,12,16,20,25,14]);
+ assert.deepEqual(PET_COLLARS.map(x=>x.price),[50000,100000,250000,500000,1000000,0,0]);
  assert.equal(MYTHIC_COLLAR_FEE,500000);
  assert.deepEqual(MYTHIC_COLLAR_MATERIALS,{coleira_egide_primordial:1,nucleo_pedra:500,olho_abissal:300,essencia_rei_abissal:150,fragmento_caos:50});
- assert.equal(new Set(PET_COLLARS.map(x=>x.id)).size,6);
+ assert.equal(new Set(PET_COLLARS.map(x=>x.id)).size,7);
 });
 test('catalog seed is idempotent SQL and never creates inventory',async()=>{
  const calls=[];await seedPetCollars({query:async(sql,params)=>calls.push({sql,params})});
- assert.equal(calls.length,6);
+ assert.equal(calls.length,7);
+ assert.equal(calls.find(c=>c.params[0]==='coleira_eclipse_noturno').params[5],false);
  for(const c of calls){assert.match(c.sql,/ON CONFLICT\(id\) DO UPDATE/);assert.doesNotMatch(c.sql,/inventories/)}
 });
 test('collar never contributes to the player or squad defense and uses a per-pet snapshot',()=>{

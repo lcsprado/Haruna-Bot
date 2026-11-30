@@ -3,6 +3,8 @@ import {weeklyInsigniaFromId} from './weekly-boss-insignias.js'
 import {HALLOWEEN_INSIGNIA_ID} from './halloween-altar.js'
 import {classesOnlyRebootEnabled,isRebootCollabItemId,assertRebootItemAllowed} from './reboot-classes-policy.js'
 const RELICS={
+  insignia_soberano_eclipse_noturno_20261130:{name:'Insígnia — Soberano do Eclipse',effect:'+2% ATK, DEF, HP e +2 p.p. CRIT em Boss/Raid (sem PvP)',eclipseStatRate:.02,bossCrit:.02,raidCrit:.02},
+  insignia_eclipse_noturno_20261130:{name:'Insígnia — Guardião do Eclipse',effect:'+1% ATK, DEF, HP e +1 p.p. CRIT em Boss/Raid (sem PvP)',eclipseStatRate:.01,bossCrit:.01,raidCrit:.01},
   reliquia_mercado_negro_20261105:{name:'🗝️ Insígnia do Mercado Negro',effect:'🗝️ +6% dano e +2,5 p.p. CRIT Boss/Raid; -1,5% dano recebido em Raid (sem PvP; não acumula com outra insígnia)',boss:0.06,raidAttack:0.06,bossCrit:0.025,raidCrit:0.025,raid:0.015},
   insignia_primeiros_conquistadores_20261102:{name:'👑 Insígnia dos Primeiros Conquistadores',effect:'👑 +7% dano e +3 p.p. CRIT Boss/Raid; -2% dano recebido em Raid (sem PvP)',boss:0.07,raidAttack:0.07,bossCrit:0.03,raidCrit:0.03,raid:0.02},
   [HALLOWEEN_INSIGNIA_ID]:{name:'💀 Insígnia da Noite Eterna',effect:'🎃 +6% dano e +2 p.p. CRIT Boss/Raid (sem PvP)',boss:0.06,raidAttack:0.06,bossCrit:0.02,raidCrit:0.02},

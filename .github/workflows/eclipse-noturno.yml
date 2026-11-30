@@ -1,0 +1,47 @@
+name: Eclipse Noturno - homologacao PostgreSQL
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/eclipse-noturno*.js'
+      - 'test/eclipse-noturno*.mjs'
+      - '.github/workflows/eclipse-noturno.yml'
+permissions:
+  contents: read
+jobs:
+  eclipse:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: alpha_eclipse_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_eclipse_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://alpha_ci:disposable_only@127.0.0.1:5432/alpha_eclipse_ci
+      ALPHA_ECLIPSE_PG_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p "$RUNNER_TEMP/eclipse-pg"
+          npm install --prefix "$RUNNER_TEMP/eclipse-pg" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund pg@8.13.0
+          ln -s "$RUNNER_TEMP/eclipse-pg/node_modules" "$GITHUB_WORKSPACE/node_modules"
+      - run: |
+          node --check src/neon/index.js
+          node --check src/neon/games.js
+          node --test test/eclipse-noturno-20261130.test.mjs test/eclipse-noturno-postgres.test.mjs test/pet-collars-v2.test.mjs test/pet-collars-v2-menu.test.mjs test/torre-mineracao-4h.test.mjs

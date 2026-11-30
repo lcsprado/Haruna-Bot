@@ -115,6 +115,9 @@ import {startRaidPetVoucherFlow,handleRaidPetVoucherFlow} from './raid-pet-vouch
 import { createWebLinkCode, prepareWebGroupLink, consumePendingWebGroupLink } from './web-api.js'
 import { initAwakening, getAwakeningStatus, awakenCharacter } from './awakening.js'
 import {initRelics,relicStatus,selectRelic,relicCatalog} from './relics.js'
+import {ECLIPSE,ECLIPSE_NOTICE,eclipseScheduled,eclipseScheduleLabel,ECLIPSE_PHASES} from './eclipse-noturno-rules.js'
+import {seedEclipseItems,openEclipseBox} from './eclipse-noturno.js'
+import {tickEclipseNoturno} from './games.js'
 import {homeCatalogText,homeBenefitsText,homeRestDescription} from './home-menu.js'
 import {startLabirintoScheduler,handleLabirintoCommand} from './labirinto-alpha.js'
 import {handlePocoCommand,startPocoPreviewScheduler} from './poco-abismo-preview.js'
@@ -454,7 +457,8 @@ await reply(`💀 *VOCÊ CAIU NO BOSS!*\n\n🧪 Nenhuma cura pôde ser usada.\n�
 return
 }
 if(r.phaseChanged){
-const text={2:'🔥 *FASE 2 — FÚRIA ESTELAR!* Nharok ganhou +15% ATK.',
+const eclipseStage=r.eventId===ECLIPSE.id?ECLIPSE_PHASES[r.phaseChanged-1]:null
+const text=eclipseStage?'🌑 *FASE '+eclipseStage.phase+' — '+eclipseStage.name.toUpperCase()+'!* ATK '+eclipseStage.atk:{2:'🔥 *FASE 2 — FÚRIA ESTELAR!* Nharok ganhou +15% ATK.',
 3:'💀 *FASE 3 — COLAPSO!* Nharok ganhou +20% ATK e recebe +10% dano.'}[r.phaseChanged]
 if(text) await reply(text)
 }
@@ -557,7 +561,7 @@ await reply(text); return
 }
 const eventSession=sessionMode==='event'
 if(sessionMode==='common' && i>=29) break
-const delayMs=eventSession?8000:10000
+const delayMs=eventSession&&r.eventId!==ECLIPSE.id?8000:10000
 if((eventSession||sessionMode==='weekly')&&sessionEndsAt&&Date.now()+delayMs>=sessionEndsAt){completed=true;
 await reply(`⏰ *BOSS ENCERRADO!*\n\n🥊 Ataques automáticos: *${attacks}*\n💥 Dano causado nesta sessão: *${totalDamage.toLocaleString('pt-BR')}*\n\nO combate automático parou porque o horário do evento terminou.`)
 return
@@ -2386,6 +2390,7 @@ await initGames()
 // A mineração habilitada precisa das estruturas do Raidlote para verificar conflito.
 if(raidLoteV1Enabled||miningRuntimeEnabled())await initRaidLoteStore(db)
 if(miningRuntimeEnabled())await initMiningStore(db)
+if(classesOnlyRebootEnabled())await seedEclipseItems(db)
 // Correção idempotente de 30/10: apenas o pet do leilão antigo, sem mexer em dinheiro.
 {
   const {removeKaiqueGuaxinimId77}=await import('./auction-kaique-pet-only-20261030.js')
@@ -3988,6 +3993,34 @@ if(event.active&&Number(event.phaseIndex||0)>=1)await announceNextPecado()
 finally{setePecadosBusy=false}
 },30000)
 setePecadosScheduler.unref?.()
+}
+// Separate one-off V2 scheduler, not dependent on legacy polling or Eco mode.
+if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()&&eclipseScheduled()){
+ console.log('[ECLIPSE] agendamento ativo',JSON.stringify({id:ECLIPSE.id,start:new Date(ECLIPSE.start).toISOString(),end:new Date(ECLIPSE.end).toISOString(),hp:ECLIPSE.hp}))
+ let eclipseBusy=false,previewDone=false,startDone=false,resultDone=false
+ const eclipseTick=async()=>{
+ if(eclipseBusy)return false
+ eclipseBusy=true
+ try{
+   const r=await tickEclipseNoturno()
+   if(trevoHealth.whatsapp!=='open')return false
+   if(Date.now()<ECLIPSE.start){if(!previewDone)previewDone=await sendTrackedXpEventStart(ECLIPSE_NOTICE,ECLIPSE.id+':preview');return previewDone}
+   if(r.status==='active'){if(!startDone)startDone=await sendTrackedXpEventStart('🌑 *SENTINELA DO ECLIPSE NOTURNO COMEÇOU!*\n❤️ 700.000 HP • '+eclipseScheduleLabel()+'.\n⚔️ Use *!boss* e *!atacar*.',ECLIPSE.id+':start');return startDone}
+   if(r.status==='ended'){
+     if(resultDone)return true
+     const rows=r.result.rewards||[]
+     const rank=rows.map(p=>p.position+'º '+String(p.name).replace(/[\r\n*_~]/g,' ').slice(0,60)+' — '+fmt(p.damage)+' dano • R$ '+fmt(p.cash)+' • +'+fmt(p.exp)+' EXP'+(p.drops?.length?'\n🎁 '+p.drops.map(d=>d.name).join(' • '):'')).join('\n')
+     resultDone=await sendTrackedXpEventStart('🌑 *ECLIPSE NOTURNO ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!':'💀 Boss resistiu ao prazo.')+'\n\n'+(rank||'Nenhum participante.')+'\nPrêmios creditados. Abra a caixa com !caixaeclipse.',ECLIPSE.id+':result');return resultDone
+   }
+   if(r.status==='missed')return await sendTrackedXpEventStart('🌑 *ECLIPSE NOTURNO* — a janela terminou sem início; nenhum prêmio foi distribuído.',ECLIPSE.id+':missed')
+   return false
+ }finally{eclipseBusy=false}
+ }
+ const stopEclipse=scheduleUntil(eclipseTick,ECLIPSE.end,{intervalMs:10000,startupMs:1000})
+ const exactTimers=[ECLIPSE.start,ECLIPSE.end].filter(t=>t>Date.now()).map(t=>{
+  const timer=setTimeout(()=>void eclipseTick().catch(err=>console.error('[ECLIPSE]',err?.message||err)),t-Date.now());timer.unref?.();return timer
+ })
+ datedEventStops.push(()=>{stopEclipse();exactTimers.forEach(clearTimeout)})
 }
 let camEventBusy=false
 datedEventStops.push(scheduleUntil(async()=>{
@@ -10909,6 +10942,12 @@ const compactMarketBuy=rawCmdLower.match(/^comprar#(\d+)$/)
 const spacedMarketBuy=rawCmdLower==='comprar' && /^#\d+$/.test(String(args[0]||''))
 if(compactMarketBuy) args.unshift('#'+compactMarketBuy[1])
 const cmd=(compactMarketBuy||spacedMarketBuy)?'compraritem':rawCmdLower
+if(classesOnlyRebootEnabled()&&cmd==='caixaeclipse'){
+ if(!miningRuntimeEnabled()) {await reply('Abertura temporariamente indisponível. Sua caixa foi preservada.');continue}
+ const r=await openEclipseBox(db,sender,msg?.key?.id?chat+':'+msg.key.id:null)
+ await reply('🎁 *CAIXA DO ECLIPSE*\n✨ Você recebeu *'+r.name+'*!\n'+(r.prize==='pickaxe'?'Use !picaretas.':'Use !coleiras.'))
+ continue
+}
 // As atividades incompatíveis são bloqueadas nas transações de Raid, Raidlote, Carpinar e Dormir.
 let ownerTarget=sender
 // A menção crua do WhatsApp pode ser @lid; nunca passar isso ao financeiro.
@@ -14061,7 +14100,7 @@ const bossLabel=r.mode==='event'?'BOSS DE EVENTO':(r.mode==='weekly'?'SUPERBOSS 
 const bossCritLine='\n🛡️ Resistência CRIT: *'+critResistancePercent(BOSS_CRIT_RESISTANCE)+' p.p.*'
 const schedule=r.mode==='weekly'?`\n📅 Sexta 00:01 → sábado 23:59\n⏰ Encerra: *${r.endsLabel}* (São Paulo)`:(r.mode==='event'?'\n🌘 Evento especial em andamento.':'')
 const golemRewards=!classesOnlyRebootEnabled()&&r.mode==='weekly'&&r.weekendKey==='2026-11-13'?'\n🏆 *PRÊMIOS EXCLUSIVOS* — 🥇 e 🥈 escolhem 1 equipamento FORJADO ★★★★★ Lv.10.\n💰 Dinheiro extra: 12M / 10M / 8M / 6M / 5M; demais 3M (mínimo 10 mil dano).\n🎁 Resgate após encerramento: *!golempremio*.\n✅ Novos prêmios pagos mesmo se o Golem resistir ao prazo.':''
-const displayedSchedule=r.eventId==='sete_pecados'
+const displayedSchedule=r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
 ?'\n🌑 *INVASÃO DOS SETE PECADOS* • Fase '+(Number(r.phaseIndex||0)+1)+'/8\n⏰ Até 20:00 (Brasília)\n🎯 10.000 de dano em cada um dos 8 Bosses para obter a insígnia.\n⚜️ +2% dano e +1pp crítico Boss/Raid.'
 :r.eventId==='ruptura_estelar'
 ?'\n🌌 *RUPTURA ESTELAR ATÉ 21H* • Fase '+Number(r.phase||1)+'/3\n🥇 20 Caixas Épicas ao 1º; 5 ao 2º; 3 ao 3º.\n🏅 Insígnia Guardião da Ruptura.'
@@ -14102,7 +14141,7 @@ if(selection.error)return await reply('⚠️ '+selection.error
 const selected=targets.find(t=>t.target===selection.target)
 const started=await runBossSession(chat,sender,msg.pushName||'Jogador',reply,selection.usePet,selection.target)
 if(!started) return await reply('⚔️ Você já está atacando um Boss. Use !pararatacar para trocar de alvo.')
-await reply(`⚔️ *COMBATE AUTOMÁTICO INICIADO!*${selected?'\n🎯 Alvo: *'+String(selected.name).replace(/[\\r\\n*_~]/g,' ').slice(0,60)+'*':''}\n\n${selection.usePet?'🐾 Pet participando: bônus ativos e *2 de energia por ataque*.':'🛡️ Você foi sem o pet: energia preservada, mas sem os bônus dele.'}\n⏱️ Duração: até o Boss acabar, seu personagem cair ou você usar !pararatacar.\n🥊 Ataque automático: a cada *${selection.target==='event'?8:10} segundos*\n🧪 Se você cair, o bot tentará usar uma poção automaticamente.\n\nUse *!boss* para acompanhar os alvos.`)
+await reply(`⚔️ *COMBATE AUTOMÁTICO INICIADO!*${selected?'\n🎯 Alvo: *'+String(selected.name).replace(/[\\r\\n*_~]/g,' ').slice(0,60)+'*':''}\n\n${selection.usePet?'🐾 Pet participando: bônus ativos e *2 de energia por ataque*.':'🛡️ Você foi sem o pet: energia preservada, mas sem os bônus dele.'}\n⏱️ Duração: até o Boss acabar, seu personagem cair ou você usar !pararatacar.\n🥊 Ataque automático: a cada *${selection.target==='event'&&selected?.state?.eventId!==ECLIPSE.id?8:10} segundos*\n🧪 Se você cair, o bot tentará usar uma poção automaticamente.\n\nUse *!boss* para acompanhar os alvos.`)
 } else if(['dungeon','masmorra'].includes(cmd)){
 const r=await dungeon(sender)
 if(!r.ok) return await reply(`⏳ Você poderá entrar novamente na dungeon em ${duration(r.remaining)}.`)

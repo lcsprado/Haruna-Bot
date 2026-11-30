@@ -6,7 +6,8 @@ export const PET_COLLARS=Object.freeze([
  collar('coleira_escamas_aco','Escamas de Aço','rare',12,250000),
  collar('coleira_couraca_selvagem','Couraça Selvagem','epic',16,500000),
  collar('coleira_egide_primordial','Égide Primordial','legendary',20,1000000),
- collar('coleira_coracao_adamantium','Coração de Adamantium','legendary',25,0)
+ collar('coleira_coracao_adamantium','Coração de Adamantium','legendary',25,0),
+ collar('coleira_eclipse_noturno','Coleira do Eclipse','epic',14,0)
 ]);
 export const MYTHIC_COLLAR=PET_COLLARS[5].id;
 export const MYTHIC_COLLAR_FEE=500000;
@@ -27,9 +28,9 @@ export function petCollarEstimate(damage,id){
 export async function seedPetCollars(db){
  for(const item of PET_COLLARS){
   await db.query(`INSERT INTO items(id,name,description,category,price,rarity,sellable,stackable)
-  VALUES($1,$2,$3,'pet_collar',$4,$5,TRUE,FALSE)
+  VALUES($1,$2,$3,'pet_collar',$4,$5,$6,FALSE)
   ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,
-  category=EXCLUDED.category,price=EXCLUDED.price,rarity=EXCLUDED.rarity,sellable=TRUE,stackable=FALSE`,
-  [item.id,'Coleira — '+item.name,'Reduz '+item.percent+'% do dano recebido exclusivamente pelo pet.',item.price,item.rarity]);
+  category=EXCLUDED.category,price=EXCLUDED.price,rarity=EXCLUDED.rarity,sellable=EXCLUDED.sellable,stackable=FALSE`,
+  [item.id,'Coleira — '+item.name,'Reduz '+item.percent+'% do dano recebido exclusivamente pelo pet.',item.price,item.rarity,item.id!=='coleira_eclipse_noturno']);
  }
 }
