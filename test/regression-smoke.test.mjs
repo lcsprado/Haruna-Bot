@@ -408,7 +408,11 @@ test('PWA rivalry actions are echoed with real opponents and dedicated duel UI',
   for(const action of ["actionName==='battle'","actionName==='petduel'","actionName==='game.roulette'","actionName==='game.coinflip'"]){
     assert.ok(webApi.includes(action),'missing rivalry log for '+action)
   }
-  assert.ok(webApi.includes('withTargetMeta(await battle'),'battle result must retain the selected opponent')
+  const battleRoute=webApi.slice(webApi.indexOf("case 'battle': {"),webApi.indexOf("case 'petduel': {"))
+  assert.match(battleRoute,/const member=await groupTarget\(session,body.targetJid\)/)
+  assert.match(battleRoute,/const r=await battle\(jid,member.jid,\{expectedHp:body.expectedHp\}\)/)
+  assert.match(battleRoute,/return withTargetMeta\(r,member\)/)
+  assert.match(webApi,/return \{\.\.\.result,targetJid,targetName\}/)
   assert.ok(webApi.includes("text='⚔️ *DUELO RPG*"),'battle activity must use a real duel message instead of raw action code')
   assert.ok(webApi.includes("if(result.ok===false)"),'battle cooldown must not create fake group activity')
   assert.ok(webApi.includes('targetName'),'social activity logs must preserve target names')
