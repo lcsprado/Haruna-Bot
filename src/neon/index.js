@@ -4950,6 +4950,13 @@ if(flow.stage===RAID_LOTE_NUMERIC_CONFIRM_STAGE){
     +'\n📊 Acompanhe: !raidlote status')
   return true
 }
+if(['mining_pickaxe','mining_duration'].includes(flow.stage)){
+if(!miningRuntimeEnabled()){clearQuickFlow(chat,sender);return true}
+if(isGroup&&!isOwner&&!(await groupModuleEnabled(chat,'progression_enabled'))){clearQuickFlow(chat,sender);await reply('🔒 Progressão desativada neste grupo.');return true}
+if(getQuickFlow(chat,sender)!==flow)return true
+return await handleMiningDurationFlow({db,stage:flow.stage,data:flow.data,input,sender,reply,
+setFlow:(next,values,ttl)=>setQuickFlow(chat,sender,next,values,ttl),clearFlow:()=>clearQuickFlow(chat,sender)})
+}
 if(['0','sair','cancelar','cancel'].includes(input)){
 clearQuickFlow(chat,sender)
 await reply(String(flow.stage||'').startsWith('pet_adopt_')?'✅ Adoção encerrada. Use *!adotar* para abrir novamente.':String(flow.stage||'').startsWith('pet_collection_')?'✅ Coleção encerrada. Use *!meuspets* para abrir novamente.':String(flow.stage||'').startsWith('enchant_')?'✅ Encantamento cancelado. Nenhuma pedra consumida. Use *!encantar* para voltar.':'✅ Menu encerrado. Use *!menu* ou *!games* quando quiser abrir novamente.')
@@ -4975,10 +4982,6 @@ if(flow.stage==='gt_sponsor_choose'){
 if(String(flow.stage||'').startsWith('voucher_')){
   return handleRaidPetVoucherFlow({flow,input,sender,reply,
     ...voucherPetFlowTools(chat,sender),...voucherPetFlowDeps()})
-}
-if(flow.stage==='mining_duration'){
-if(!miningRuntimeEnabled()){clearQuickFlow(chat,sender);return true}
-return await handleMiningDurationFlow({db,data:flow.data,input,sender,reply,clearFlow:()=>clearQuickFlow(chat,sender)})
 }
 if(String(flow.stage||'').startsWith('enchant_')){
 return await handleEnchantFlow({stage:flow.stage,data:flow.data,input,sender,reply,
