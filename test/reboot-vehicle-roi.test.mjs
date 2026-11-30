@@ -63,13 +63,14 @@ test('catálogo V2 único, preços positivos e progressivos, V1 inalterada',()=>
  assert.match(src,/FLOOR\(GREATEST\(0,um\.price_paid\)\*0\.70\)/);
 });
 test('mercado V2 tem limites aplicados antes de movimentar saldo ou estoque',()=>{
- assert.doesNotThrow(()=>assertV2MarketListing(25,250000,{enabled:true}));
- for(const args of [[26,1],[1,250001],[0,1],[1,0],[1,Infinity],[1.5,1]])
+ assert.doesNotThrow(()=>assertV2MarketListing(25,5000000,{enabled:true}));
+ assert.doesNotThrow(()=>assertV2MarketListing(1214,80000,{enabled:true,item:{category:'material',stackable:true}}));
+ for(const args of [[26,1],[1,5000001],[0,1],[1,0],[1,Infinity],[1.5,1]])
   assert.throws(()=>assertV2MarketListing(...args,{enabled:true}),RangeError);
  assert.doesNotThrow(()=>assertV2MarketListing(100,1000000,{enabled:false}));
  const db=readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8');
- assert.match(db,/assertV2MarketListing\(qty,price\)/);
- assert.match(db,/assertV2MarketListing\(Number\(x.quantity\),Number\(x.price\)\)/);
+ assert.match(db,/assertV2MarketListing\(qty,price,\{item:itemRow\}\)/);
+ assert.match(db,/assertV2MarketListing\(Number\(x.quantity\),Number\(x.price\),\{item:x\}\)/);
 });
 test('Cidade V2: contratos e roubos com teto, trava de compra e de resgate',()=>{
  assert.equal(v2DarkContractReward(1,{enabled:true}).cash,500);
