@@ -10,7 +10,8 @@ test('Eclipse: real PostgreSQL rollback, two settlements, concurrent box request
  assert.equal(url.pathname,'/alpha_eclipse_ci')
  assert.equal(url.username,'alpha_ci')
  assert.equal(url.search,'')
- const {Pool}=await import('pg')
+ const {default:pg}=await import('pg')
+ const {Pool}=pg
  const db=new Pool({connectionString:url.toString()})
  try{
  await db.query("CREATE TABLE users(jid text PRIMARY KEY,cash bigint DEFAULT 0,xp bigint DEFAULT 0); CREATE TABLE items(id text PRIMARY KEY,name text,description text,category text,price bigint,rarity text,sellable boolean,stackable boolean); CREATE TABLE inventories(jid text REFERENCES users(jid),item_id text REFERENCES items(id),quantity integer CHECK(quantity>=0),PRIMARY KEY(jid,item_id)); CREATE TABLE mining_pickaxes(jid text REFERENCES users(jid),pickaxe_id text,uses_remaining smallint CHECK(uses_remaining BETWEEN 0 AND 16),acquired_at bigint,PRIMARY KEY(jid,pickaxe_id)); CREATE TABLE trevo_settings(key text PRIMARY KEY,value jsonb NOT NULL); CREATE TABLE state(id text PRIMARY KEY,value jsonb); INSERT INTO users(jid) VALUES('a'),('b'),('c'); INSERT INTO items(id) VALUES('caixa_epica'),('fragmento_universal_raid')")
