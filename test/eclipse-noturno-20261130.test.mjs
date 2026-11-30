@@ -8,9 +8,11 @@ import {miningPurchaseQuote,miningRepairQuote} from '../src/neon/torre-mineracao
 import {petCollarDamage} from '../src/neon/pet-collars.js'
 const room={eventId:ECLIPSE.id,mode:'event',active:true,hp:1}
 test('Eclipse is one dated event; boundaries and legacy isolation',()=>{
- assert.equal(eclipseScheduled(),false)
- assert.equal(eclipseAvailable(room,Date.now()),false)
- const start=Date.parse('2026-12-01T20:00:00-03:00'),end=start+45*60*1000,schedule={start,end}
+ assert.equal(eclipseScheduled(),true)
+ assert.equal(eclipseScheduled({start:null,end:null}),false)
+ assert.equal(ECLIPSE.start,Date.parse('2026-11-30T23:00:00Z'))
+ assert.equal(ECLIPSE.end,Date.parse('2026-11-30T23:45:00Z'))
+ const {start,end}=ECLIPSE,schedule={start,end}
  assert.equal(eclipseScheduled(schedule),true)
  assert.equal(eclipseAvailable(room,start-1,schedule),false)
  assert.equal(eclipseAvailable(room,start,schedule),true)

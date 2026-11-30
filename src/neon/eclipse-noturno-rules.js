@@ -1,6 +1,6 @@
-// Edição única V2. Data/hora intencionalmente indefinidas até aprovação.
+// Edição única V2 aprovada para 30/11 às 20h (Brasília).
 export const ECLIPSE=Object.freeze({id:'eclipse_noturno_20261130',name:'Sentinela do Eclipse Noturno',
- start:null,end:null,durationMs:45*60*1000,
+ start:Date.parse('2026-11-30T20:00:00-03:00'),end:Date.parse('2026-11-30T20:45:00-03:00'),durationMs:45*60*1000,
  hp:700000,atk:220,cash:40000,xp:15000,lossCash:20000,lossXp:7500,fragments:60,minDamage:30000,
  insignia:'insignia_eclipse_noturno_20261130',sovereign:'insignia_soberano_eclipse_noturno_20261130',box:'caixa_eclipse_noturno',collar:'coleira_eclipse_noturno',pickaxe:'obsidiana'})
 export const ECLIPSE_PHASES=Object.freeze([

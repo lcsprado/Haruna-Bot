@@ -3996,6 +3996,7 @@ setePecadosScheduler.unref?.()
 }
 // Separate one-off V2 scheduler, not dependent on legacy polling or Eco mode.
 if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()&&eclipseScheduled()){
+ console.log('[ECLIPSE] agendamento ativo',JSON.stringify({id:ECLIPSE.id,start:new Date(ECLIPSE.start).toISOString(),end:new Date(ECLIPSE.end).toISOString(),hp:ECLIPSE.hp}))
  let eclipseBusy=false,previewDone=false,startDone=false,resultDone=false
  const eclipseTick=async()=>{
  if(eclipseBusy)return false
