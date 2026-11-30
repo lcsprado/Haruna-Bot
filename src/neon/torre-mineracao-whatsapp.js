@@ -59,7 +59,7 @@ export async function handleMiningDurationFlow({db,stage='mining_duration',data,
    return await openDurationMenu({db,sender,id:pickaxeId(id),requestKey:data.requestKey,reply,setFlow,fromPicker:true,deps})
   }
   if(value==='99'&&data.fromPicker){return await openPickaxeMenu({db,sender,requestKey:data.requestKey,reply,setFlow,clearFlow,deps})}
-  const durationSeconds=/^\\d+$/.test(value)?data.durations?.[Number(value)-1]:null
+  const durationSeconds=/^\d+$/.test(value)?data.durations?.[Number(value)-1]:null
   if(!durationSeconds){await reply('⛏️ Responda com um número da lista ou 0 para cancelar.');return true}
   try{await startAndReply({db,sender,id:pickaxeId(data.pickaxeId),durationSeconds,requestKey:data.requestKey,reply,start:deps.start})}
   finally{clearFlow()}
