@@ -1,0 +1,43 @@
+name: Inventory deadlock validation
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/db.js'
+      - 'src/neon/inventory-transaction.js'
+      - 'test/inventory-deadlock*.test.mjs'
+      - '.github/workflows/inventory-deadlock.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: inventory_test
+          POSTGRES_PASSWORD: inventory_test_local
+          POSTGRES_DB: alpha_reboot_inventory_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inventory_test -d alpha_reboot_inventory_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/neon/db.js && node --test test/inventory-deadlock.test.mjs test/boss-deadlock-retry.test.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: node --test test/inventory-deadlock-postgres.test.mjs
+        env:
+          ALPHA_INVENTORY_TEST_DB: postgresql://inventory_test:inventory_test_local@127.0.0.1:5432/alpha_reboot_inventory_test
+      - run: node --test test/regression-smoke.test.mjs test/legendary-box-shields-20261116.test.mjs test/paid-gear-resale-20261126.test.mjs test/unequipped-forged-sales-20261113.test.mjs test/box-menu-priority-20261024.test.mjs
