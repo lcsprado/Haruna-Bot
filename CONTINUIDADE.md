@@ -7,6 +7,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 30/11 — Eclipse: ajuste administrativo autorizado durante combate
+- 20:35 BRT: decisão anterior de manter HP sem intervenção substituída por pedido explícito do titular para 185.000 HP e rateio proporcional aos quatro participantes. Banco oficial: HP anterior 239.710, crédito administrativo total 54.710, HP após ajuste 185.000, soma de dano creditado 515.000. Rateio proporcional com maiores restos, preservando classificação, ataques reais, HP máximo 700.000, prazo 20h45 e regras de prêmio. Crédito administrativo identificado em campos próprios no estado e nos participantes; não representa ataques efetivamente executados e integra a base de dano para recompensas. Operação atômica com proteção contra repetição, sem deploy ou anúncio. Leitura pós-ajuste às 20:35:12 confirmou HP 182.798 e soma 517.202, combate ativo. Não repetir nem modificar novamente sem autorização; conferir encerramento natural.
+
 ## 30/11 — Distribuição administrativa de poções Full de Pet
 - Distribuição autorizada pelo titular: 10 unidades para cada um dos três demais jogadores com classe ativa, excluindo a conta do solicitante. Total de 30 unidades; três linhas retornadas com sucesso no banco oficial, sem cobrança, aviso ou deploy. Não repetir sem nova autorização. Nenhuma alteração de regras ou eventos.
 
