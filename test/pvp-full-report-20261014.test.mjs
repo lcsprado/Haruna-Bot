@@ -117,7 +117,7 @@ test('V2 compacto preserva dano efetivo, crítico, cura e HP salvo sem linhas ze
  assert.match(msg,/1200|1\.200/)
  assert.match(msg,/964 efetivo/)
  assert.match(msg,/\+32 dano direto/)
- assert.match(msg,/HP salvo:.*2\.100\/2\.504.*500\/2\.000/)
+ assert.match(msg,/HP após o duelo:.*2\.100\/2\.504.*500\/2\.000/)
  assert.match(msg,/R\$ 928/)
  assert.match(msg,/\+40 \/ \+15 EXP/)
  assert.doesNotMatch(msg,/CONDIÇÕES INICIAIS|RESULTADO REAL DOS PETS|0 esquiva|0 HP curados/)
@@ -129,9 +129,42 @@ test('V2 compacto limita histórico longo sem reduzir total de dano',()=>{
  r.log=Array.from({length:50},(_,i)=>({round:i+1,from:'~LP🍀☘️',fromJid:'a',to:'João Pedro',toJid:'b',dmg:100,actualDamage:100,hp:0}))
  r.roundCount=50
  const msg=formatCompactPvpBattleReport(r)
- assert.match(msg,/34 ações intermediárias/)
+ assert.match(msg,/42 rodadas intermediárias/)
  assert.match(msg,/5\.000 dano efetivo/)
- assert.match(msg,/Rodada 50/)
- assert.doesNotMatch(msg,/Rodada 25\*/)
+ assert.match(msg,/RODADA 50/)
+ assert.doesNotMatch(msg,/RODADA 25\*/)
  assert.equal(app.split('formatCompactPvpBattleReport(r)').length-1,2)
+})
+
+test('V2 placar: ordem fixa, HP antes/depois, iniciativa inversa e nocaute sem contra-ataque',()=>{
+ const r=sample(),msg=formatCompactPvpBattleReport(r)
+ const round=n=>msg.split('RODADA '+n+'*')[1].split('\x60\x60\x60')[1]
+ assert.match(round('01'),/HP\s+2\.504\s+1\.824\nDANO\s+300\s+450\nHP\s+2\.054\s+1\.524/)
+ assert.match(round('02'),/HP\s+2\.054\s+1\.524\nDANO\s+560\s+0\nHP\s+2\.154\s+964/)
+ assert.match(round('03'),/HP\s+2\.154\s+964\nDANO\s+1\.200\s+—\nHP\s+2\.154\s+0/)
+ assert.match(msg,/🔥 LP — Crítico \(560 dano total\)/)
+ assert.match(msg,/🌀 LP — Esquiva/)
+ assert.match(msg,/🐾 LP — Cura do pet \+100 HP/)
+ assert.doesNotMatch(msg,/🟢|🔴|→/)
+ assert.equal(msg.split('\x60\x60\x60').length%2,1)
+})
+test('V2 placar: habilidades e defesa têm dono certo, nomes iguais não misturam colunas',()=>{
+ const r=sample()
+ r.opening.attacker.name=r.opening.defender.name='Mesmo Nome'
+ Object.assign(r.log[1],{classTechniques:['Julgamento Divino'],defenseTechnique:'Égide Celestial',shieldAbsorbed:12})
+ const msg=formatCompactPvpBattleReport(r)
+ assert.match(msg,/JOGADOR A\s+JOGADOR B/)
+ assert.match(msg,/✨ JOGADOR A — Julgamento Divino/)
+ assert.match(msg,/🛡️ JOGADOR B — Égide Celestial/)
+ assert.match(msg,/🛡️ JOGADOR B — Absorveu 12/)
+})
+test('V2 placar: HP das rodadas ocultas é processado e não vira dano inventado',()=>{
+ const r=sample()
+ r.log=Array.from({length:30},(_,i)=>({round:i+1,fromJid:'a',toJid:'b',dmg:10,actualDamage:10,hp:1824-10*(i+1)}))
+ r.roundCount=30
+ const msg=formatCompactPvpBattleReport(r)
+ assert.match(msg,/22 rodadas intermediárias/)
+ const shown=msg.split('RODADA 27*')[1].split('\x60\x60\x60')[1]
+ assert.match(shown,/HP\s+2\.504\s+1\.564\nDANO\s+10\s+—\nHP\s+2\.504\s+1\.554/)
+ assert.match(msg,/LP: 300 dano efetivo/)
 })
