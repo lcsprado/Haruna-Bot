@@ -1,3 +1,5 @@
+import {ECLIPSE,eclipseAvailable,eclipseStats} from './eclipse-noturno-rules.js'
+import {ECLIPSE_RESULT_KEY,settleEclipseRewards} from './eclipse-noturno.js'
 import {progressGroupMission} from './progression.js'
 import {progressDailyMissionV2} from './daily-v2.js'
 import {DAILY_V2_SCALED_START} from './daily-mission-rotation.js'
@@ -1099,6 +1101,7 @@ export async function joinRaid(chat,jid,name='Jogador',level=null,options={}){
       classId:st.class_id,classApplied:Boolean(st.class_applied)&&!heroId,awakeningStage,heroId,heroMasteryStage,heroGear,heroState:{},heroCombatMaxHp:heroStats?.maxHp||null,heroPersistentMaxHp:Number(st.max_hp)+gearHp,heroStoredHp:heroId?Number(st.hp):null,heroLastHp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):null,heroHpRemainder:0,crit:Math.max(0,.10+Number(w?.crit||0)+Number(a?.crit||0)+Number(b?.crit||0)+Number(h?.crit||0)+ench.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,awakeningStage,'raid')),damage:0,petBonusDamage:0,petSkillHealing:0,classHealing:0,classHealingActivations:0,classHealingOpportunities:0,potionHealing:0,petPotionHealing:0,petPotionUses:0,alive:true,heals:0,
       ...(usePet?{}:{usePet:false}),pet:combatPet,reservePet,teamPassives,teamSynergy:petTeamSynergy(activeCombatPetTeam(teamPassives,[combatPet,reservePet])),halloweenHelmetId:st.helmet_id,enchantDamage:ench.damage,relicRaidDefense:Number((await activeRelic(c,jid))?.raid||0)
     }}
+    Object.assign(s.players[jid],eclipseStats(s.players[jid],await activeRelic(c,jid)))
     vitalRaidOpening(s.players[jid])
     // Escala pelo pico de participantes simultâneos, não pelo número de entradas.
     // O maxHp persistido impede que desistir e reentrar infle o mesmo Boss.
@@ -1394,7 +1397,8 @@ export async function startRaid(chat,host,level=null,options={}){
       const raidShieldActive=raidBuffs.some(row=>row.jid===jid&&row.item_id==='selo_guardiao')
       const raidOilActive=raidBuffs.some(row=>row.jid===jid&&row.item_id==='oleo_sombras')
       s.players[jid]={jid,name:s.players[jid]?.name||u?.push_name||'Jogador',hp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):classCombatHp(st.hp,Number(st.max_hp)+gearHp,Number(classStats?.maxHp??st.max_hp)+gearHp),maxHp:Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp,atk:Math.round((Number(heroStats?.atk??classStats?.atk??st.atk)+Number(w?.atk||0)+Number(a?.atk||0)+Number(b?.atk||0)+Number(h?.atk||0)+ench.atk)*(1+Number(ench.attackPct||0))),def:Number(heroStats?.def??classStats?.def??st.def)+Number(w?.def||0)+Number(a?.def||0)+Number(b?.def||0)+Number(h?.def||0)+ench.def,classId:st.class_id,classApplied:Boolean(st.class_applied)&&!heroId,awakeningStage,heroId,heroMasteryStage,heroGear,heroState:{},heroCombatMaxHp:heroStats?.maxHp||null,heroPersistentMaxHp:Number(st.max_hp)+gearHp,heroStoredHp:heroId?Number(st.hp):null,heroLastHp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):null,heroHpRemainder:0,crit:Math.max(0,.10+Number(w?.crit||0)+Number(a?.crit||0)+Number(b?.crit||0)+Number(h?.crit||0)+ench.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,awakeningStage,'raid')),damage:0,petBonusDamage:0,petSkillHealing:0,classHealing:0,classHealingActivations:0,classHealingOpportunities:0,potionHealing:0,petPotionHealing:0,petPotionUses:0,alive:true,heals:0,...(usePet?{}:{usePet:false}),pet:combatPet,reservePet,teamSynergy,teamPassives,halloweenHelmetId:st.helmet_id,enchantDamage:ench.damage,raidShieldActive,raidOilActive,raidRevivesUsed:0,relicRaidDefense:Number((await activeRelic(c,jid))?.raid||0)}
-      vitalRaidOpening(s.players[jid])
+      Object.assign(s.players[jid],eclipseStats(s.players[jid],await activeRelic(c,jid)))
+    vitalRaidOpening(s.players[jid])
       if(raidShieldActive) await c.query("UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id='selo_guardiao'",[jid])
       if(raidOilActive) await c.query("UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id='oleo_sombras'",[jid])
     }
@@ -2375,6 +2379,27 @@ async function giveBossDrops(c,jid,position,extraChance=0,sourceKey=null,placeme
 // Todo Boss de evento é universal: um único HP/ranking/cooldown compartilhado entre todos os grupos.
 // Isso impede o mesmo jogador de ganhar ataques extras só por estar em vários grupos.
 const GLOBAL_BOSS_EVENT_CHAT='__alpha_global_boss_event__'
+async function settleEclipse(c,s,defeated,now=Date.now()){
+ return settleEclipseRewards(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
+}
+export async function tickEclipseNoturno(now=Date.now()){
+ if(!rebootEconomyEnabled()||now<ECLIPSE.start)return {status:'scheduled'}
+ return tx(async c=>{
+ const s=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
+ const result=(await c.query('SELECT value FROM trevo_settings WHERE key=$1',[ECLIPSE_RESULT_KEY])).rows[0]?.value
+ if(result)return {status:'ended',result}
+ if(s?.eventId===ECLIPSE.id){
+ if(now>=ECLIPSE.end||Number(s.hp)<=0)return {status:'ended',result:await settleEclipse(c,s,Number(s.hp)<=0,now)}
+ return {status:'active'}
+ }
+ if(now>=ECLIPSE.end)return {status:'missed'}
+ if(s?.active!==false&&s?.mode==='event'&&Number(s.hp)>0&&(!s.endsAt||Number(s.endsAt)>now))return {status:'blocked'}
+ const state={mode:'event',eventId:ECLIPSE.id,scheduleKey:ECLIPSE.id,active:true,origin:'scheduled',name:ECLIPSE.name,hp:ECLIPSE.hp,maxHp:ECLIPSE.hp,atk:ECLIPSE.atk,startedAt:now,endsAt:ECLIPSE.end,participants:{}}
+ await saveGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event',state)
+ return {status:'active'}
+ })
+}
+
 
 
 const CALCANHAR_ID='calcanhar_jp_20261016'
@@ -3562,7 +3587,7 @@ export async function getAttackableBossTargets(chat){
     const now=Date.now()
     const eventAvailable=event&&event.mode==='event'&&event.active!==false
       &&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>now)
-      &&!rebootEconomyEnabled()
+      &&(!rebootEconomyEnabled()||eclipseAvailable(event,now))
     const weeklyAvailable=weekend.open&&weekly?.mode==='weekly'
       &&Number(weekly.hp)>0&&Number(weekly.endsAt||0)>now
     const commonAvailable=common?.mode==='common'&&Number(common.hp)>0&&!weeklyAvailable&&!eventAvailable
@@ -3579,7 +3604,7 @@ export async function startBoss(chat){
   const weekend=bossWeekendInfo()
   return tx(async c=>{
     const event=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
-    if(!rebootEconomyEnabled()&&event&&event.active!==false&&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())) return {already:true,...event}
+    if((!rebootEconomyEnabled()||eclipseAvailable(event))&&event&&event.active!==false&&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())) return {already:true,...event}
     if(weekend.open){
       const weekly=await loadWeeklyBoss(c,weekend,{create:true})
       if(weekly&&(!rebootEconomyEnabled()||(weekly.mode==='weekly'&&Number(weekly.hp)>0&&Number(weekly.endsAt||0)>Date.now()))) return {already:true,...weekly,endsLabel:weekend.endsLabel,finished:weekly.mode==='completed'&&weekly.weeklyCompleted===true&&Array.isArray(weekly.result?.rewards)}
@@ -3657,7 +3682,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const event=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
     const eventAvailable=Boolean(event&&event.mode==='event'&&event.active!==false
       &&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())
-      &&!rebootEconomyEnabled())
+      &&(!rebootEconomyEnabled()||eclipseAvailable(event)))
     const weeklyState=weekend.open&&(rebootEconomyEnabled()||!eventAvailable)?await loadWeeklyBoss(c,weekend,{create:true}):null
     const weeklyAvailable=Boolean(weekend.open&&weeklyState?.mode==='weekly'&&Number(weeklyState.hp)>0&&Number(weeklyState.endsAt||0)>Date.now())
     if(requestedTarget==='event'&&!eventAvailable)
@@ -3733,7 +3758,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     if(s.eventId===COLLAB_FARM_ID && collabRemainingPersonalDamage(s.maxHp,existingParticipant.damage||0)<=0){
       return {cooldown:true,remainingMs:15000,mode:'event',hp:Number(s.hp),maxHp:Number(s.maxHp),endsAt:s.endsAt}
     }
-    const bossCadenceMs=gameType==='boss_event'?8000:10000
+    const bossCadenceMs=gameType==='boss_event'&&s.eventId!==ECLIPSE.id?8000:10000
     const bossLastAttackAt=Number(existingParticipant.lastAttackAt||0)
     const bossNow=Date.now()
     if(bossLastAttackAt && bossNow-bossLastAttackAt<bossCadenceMs-250){
@@ -3835,11 +3860,14 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const armor=st.armor_id?equipmentStatsAtLevel(st.armor_id,itemLevel(st.armor_id),Number(combatSnapshot?.armor_stars||1)):{atk:0,def:0,hp:0,crit:0}
     const boots=st.boot_id?equipmentStatsAtLevel(st.boot_id,itemLevel(st.boot_id)):{atk:0,def:0,hp:0,crit:0}
     const helmet=st.helmet_id?equipmentStatsAtLevel(st.helmet_id,itemLevel(st.helmet_id),Number(combatSnapshot?.helmet_stars||1)):{atk:0,def:0,hp:0,crit:0}
-    const atk=Math.round((Number(heroStats?.atk??classStats?.atk??st.atk)+Number(weapon?.atk||0)+Number(armor?.atk||0)+Number(boots?.atk||0)+Number(helmet?.atk||0)+enchanted.atk)*(1+Number(enchanted.attackPct||0)))
-    const def=Number(heroStats?.def??classStats?.def??st.def)+Number(weapon?.def||0)+Number(armor?.def||0)+Number(boots?.def||0)+Number(helmet?.def||0)+enchanted.def
+    let atk=Math.round((Number(heroStats?.atk??classStats?.atk??st.atk)+Number(weapon?.atk||0)+Number(armor?.atk||0)+Number(boots?.atk||0)+Number(helmet?.atk||0)+enchanted.atk)*(1+Number(enchanted.attackPct||0)))
+    let def=Number(heroStats?.def??classStats?.def??st.def)+Number(weapon?.def||0)+Number(armor?.def||0)+Number(boots?.def||0)+Number(helmet?.def||0)+enchanted.def
     const gearHp=Number(weapon?.hp||0)+Number(armor?.hp||0)+Number(boots?.hp||0)+Number(helmet?.hp||0)
-    const baseMaxHp=Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp
+    let baseMaxHp=Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp
     if(!heroId)heroCombatHp=classCombatHp(st.hp,Number(st.max_hp)+gearHp,baseMaxHp)
+    const equippedRelic=await activeRelic(c,jid)
+    const eclipseAdjusted=eclipseStats({atk,def,hp:heroCombatHp,maxHp:baseMaxHp},equippedRelic)
+    ;({atk,def,maxHp:baseMaxHp,hp:heroCombatHp}=eclipseAdjusted)
     const vital=applyVitalCombatHp(heroCombatHp,baseMaxHp,Number(petBonus.hp||0),Number(teamSynergy.hp||0))
     const effectiveMaxHp=vital.maxHp
     // Versão 3: HP percentual temporário incluído na projeção do herói.
@@ -3856,7 +3884,6 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const gearCritChance=Math.max(0,Number(weapon?.crit||0)+Number(armor?.crit||0)+Number(boots?.crit||0)+Number(helmet?.crit||0))
     const baseCritChance=.10
     const roll=Math.random()
-    const equippedRelic=await activeRelic(c,jid)
     const totalCritChance=Math.max(0,baseCritChance+gearCritChance+petCritChance+enchanted.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,heroId?0:awakeningStage,'boss')+Number(equippedRelic?.bossCrit||0))
     const effectiveCritChance=effectivePveCritChance(totalCritChance,BOSS_CRIT_RESISTANCE)
     const crit=roll<effectiveCritChance
@@ -4067,6 +4094,10 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
         autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
+    }
+    if(s.hp<=0&&s.eventId===ECLIPSE.id){
+      const result=await settleEclipse(c,s,true)
+      return {dead:true,mode:s.mode,eventId:s.eventId,damage,missionSourceKey,bossDamage,bossCritical,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable}
     }
     if(s.hp<=0&&s.eventId===INICIO_MADRUGADA_ID){
       const result=await settleInicioMadrugada(c,s,true)
@@ -4310,6 +4341,6 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
       return {dead:true,mode:s.mode,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,hp:0,maxHp:s.maxHp,players:entries.length,rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
     await saveBossAttackProgress(c,eventActive?GLOBAL_BOSS_EVENT_CHAT:bossChat,gameType,s,jid)
-    return {dead:false,mode:s.mode||'common',endsAt:Number(s.endsAt||0),phase:s.phase||0,phaseChanged,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,playerMaxHp:effectiveMaxHp,playerDead:php<=0,hp:s.hp,maxHp:s.maxHp,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch),pet:pet?{name:pet.name,species:pet.species,bonus:petBonus.label,damage:petDamage,crit,energy:pet.energy,hp:Number(pet.hp),maxHp:Number(pet.max_hp||petMaxHp(pet.level,pet.xp,pet.species)),damageTaken:Number(pet.petDamageTaken||0),fainted:Boolean(pet.petFainted)}:null}
+    return {dead:false,mode:s.mode||'common',eventId:s.eventId,endsAt:Number(s.endsAt||0),phase:s.phase||0,phaseChanged,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,playerMaxHp:effectiveMaxHp,playerDead:php<=0,hp:s.hp,maxHp:s.maxHp,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch),pet:pet?{name:pet.name,species:pet.species,bonus:petBonus.label,damage:petDamage,crit,energy:pet.energy,hp:Number(pet.hp),maxHp:Number(pet.max_hp||petMaxHp(pet.level,pet.xp,pet.species)),damageTaken:Number(pet.petDamageTaken||0),fainted:Boolean(pet.petFainted)}:null}
   }),{onRetry:({attempt,waitMs})=>console.warn('[Boss] deadlock SQL 40P01; transação revertida, nova tentativa',attempt,'em',waitMs,'ms')})
 }
