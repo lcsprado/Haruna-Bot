@@ -45,7 +45,9 @@ test('database consumes attempt with material and pet transaction and never anno
   assert.ok(tx.includes("if(scheduled.clear)"));
   assert.ok(tx.includes("DELETE FROM trevo_settings WHERE key=$1',[scheduledKey]"));
   assert.ok(tx.includes("jsonb_set(value,'{completed}',to_jsonb($2::integer),true)"));
-  assert.ok(tx.includes('const forcedSpecies=scheduled?.forcedSpecies||'));
+  assert.ok(tx.includes('const forcedSpecies=v2AwardSpecies||scheduled?.forcedSpecies||'));
+  assert.ok(tx.includes("const scheduledRow=classesOnlyRebootEnabled()?null:(await client.query('SELECT value FROM trevo_settings WHERE key=$1 FOR UPDATE',[scheduledKey])).rows[0]"));
+  assert.ok(tx.includes("const forcedRow=classesOnlyRebootEnabled()?null:"), 'V2 não importa a configuração forçada da V1');
   assert.ok(tx.indexOf('if(owned+universalOwned<summonCost)')<tx.indexOf('const scheduledKey='),
     'insufficient materials must not increment attempt count');
   assert.ok(tx.includes("SELECT id FROM pet_collection WHERE jid=$1 AND species=$2 LIMIT 1 FOR UPDATE"),

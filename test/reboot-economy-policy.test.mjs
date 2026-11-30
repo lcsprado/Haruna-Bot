@@ -35,7 +35,7 @@ test('V1 mantém todos os valores originais, inclusive premiações antigas',()=
 test('V2 limita Boss semanal, ranking e etapas do GT, sem reduzir piloto',()=>{
  withMode('classes_only',()=>{
   assert.equal(rebootEconomyEnabled(),true);
-  assert.equal(budgetReport().weeklyBoss,40_000);
+  assert.equal(budgetReport().weeklyBoss,300_000);
   assert.equal(budgetReport().weeklyGt,102_500);
   assert.equal(budgetReport().gtThreeHeatsFourPlayers,52_500);
   assert.deepEqual(gtEffectiveWeeklyPrizes(),V2_EVENT_BUDGET.gtWeeklyPrizes);
@@ -45,6 +45,8 @@ test('V2 limita Boss semanal, ranking e etapas do GT, sem reduzir piloto',()=>{
   const winners=weeklyBossCashPoolShares('2026-11-20',[
    {jid:'a',damage:3},{jid:'b',damage:2},{jid:'c',damage:1}]);
   assert.equal([...winners.values()].reduce((a,b)=>a+b,0),40_000);
+  const newEdition=weeklyBossCashPoolShares('2026-12-04',[{jid:'a',damage:3},{jid:'b',damage:2},{jid:'c',damage:1}]);
+  assert.deepEqual([...newEdition.values()],[150000,100000,50000]);
  });
 });
 test('Economia V2 tem orçamentos explícitos para todos os principais eventos',()=>{

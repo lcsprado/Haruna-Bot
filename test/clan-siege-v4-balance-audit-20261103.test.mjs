@@ -248,7 +248,8 @@ test('V5: regra de início/encerramento mantém máximo de seis rodadas e dinhei
   assert.ok(g.blueHp>=0&&g.redHp>=0);
   const server=readFileSync(new URL('../src/neon/clan-siege.js',import.meta.url),'utf8');
   assert.match(server,/VALUES\(\$1,\$2,\$3,\$4,'active',5/);
-  assert.match(server,/Recuperação REAL de HP/);
+  assert.match(server,/if\(x\[side\+'Heal'\]>0\)lines\.push\('💚 HP recuperado: \+'/);
+  assert.match(server,/VALUES\(\$1,\$2,\$3,\$4,'active',6/);
   assert.doesNotMatch(server,/UPDATE users SET/);
 });
 

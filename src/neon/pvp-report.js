@@ -144,3 +144,75 @@ export function formatPvpBattleReport(r){
   if(Number(r.loseExp?.levels||0)>0)lines.push(`⬆️ ${name(r.loser.name)} subiu ${fmt(r.loseExp.levels)} nível(is)!`)
   return lines.join('\n')
 }
+
+
+// Compact V2 WhatsApp presentation. Only reads the combat result; never changes it.
+// Opening identifies the two symbols, so repeated turns do not duplicate names.
+export function formatCompactPvpBattleReport(r){
+  if(!r?.ok||!r.winner||!r.loser)throw new Error('Resultado de PvP inválido.')
+  const a=r.opening?.attacker,b=r.opening?.defender,players=[a,b].filter(Boolean)
+  const events=Array.isArray(r.log)?r.log:[]
+  const rounds=Number(r.roundCount)||events.reduce((n,e)=>Math.max(n,Number(e.round)||0),0)
+  const identity=(jid,label)=>players.find(p=>jid&&p.jid===jid)||players.find(p=>p.name===label)
+  const key=p=>p?.jid||p?.name
+  const side=(jid,label)=>{const p=identity(jid,label);return p&&p===a?'🟢':p&&p===b?'🔴':name(label)}
+  const totals=new Map(players.map(p=>[key(p),{damage:0,crits:0,dodges:0,heal:0,petDamage:0,petBlock:0,petCrit:0,petDodge:0,petHeal:0}]))
+  const add=(p,field,n)=>{const t=totals.get(key(p));if(t)t[field]+=Math.max(0,Number(n)||0)}
+  for(const e of events){
+    const from=identity(e.fromJid,e.from),to=identity(e.toJid,e.to)
+    if(e.petHeal||e.classHeal){add(from,'heal',e.heal);if(e.petHeal)add(from,'petHeal',e.heal);continue}
+    add(from,'damage',e.actualDamage??e.dmg);add(from,'crits',e.crit?1:0);add(to,'dodges',e.dodged?1:0)
+    add(from,'petDamage',e.petExtraDamage);add(to,'petBlock',e.petDamageBlocked)
+    add(from,'petCrit',e.petCrit?1:0);add(to,'petDodge',e.petDodge?1:0)
+  }
+  const lines=['⚔️ *DUELO ALPHA* • '+fmt(rounds)+(rounds===1?' rodada':' rodadas'),'']
+  for(const p of players){
+    const tag=p===a?'🟢':'🔴'
+    const role=p.classApplied&&p.classId?(getPlayerClass(p.classId)?.name||p.classId)+' • D'+fmt(p.awakeningStage||0):'Sem classe'
+    lines.push(tag+' *'+name(p.name)+'* | '+role,
+      '❤️ '+fmt(p.hp)+'/'+fmt(p.maxHp)+' • ⚔️ '+fmt(p.atk)+' • 🛡️ '+fmt(p.def))
+    const gear=[p.weaponName?'🗡️ '+p.weaponName:'',p.armorName?'🥋 '+p.armorName:'',p.shieldName?'🛡️ '+p.shieldName:'',p.petName?'🐾 '+p.petName:''].filter(Boolean)
+    if(gear.length)lines.push(gear.join(' • '))
+  }
+  lines.push('','⚔️ *COMBATE*')
+  // Short battles remain complete; lengthy ones include the opening and ending,
+  // but the summary always accounts for every recorded event.
+  const shown=events.length>20?[...events.slice(0,8),{omitted:events.length-16},...events.slice(-8)]:events
+  let previous=null
+  for(const e of shown){
+    if(e.omitted){lines.push('… '+fmt(e.omitted)+' ações intermediárias');previous=null;continue}
+    const round=Number(e.round)||1
+    if(round!==previous){lines.push('*Rodada '+round+'*');previous=round}
+    const from=side(e.fromJid,e.from),to=side(e.toJid,e.to)
+    if(e.petHeal||e.classHeal)lines.push(from+' 💚 +'+fmt(e.heal)+' HP ('+(e.vitalPulse?'Coração Eterno':e.petHeal?'pet':'classe')+') • ❤️ '+fmt(e.hp))
+    else if(e.dodged)lines.push(to+' 🌀 esquivou de '+from+' • ❤️ '+fmt(e.hp))
+    else {
+      const hit=fmt(e.dmg),actual=fmt(e.actualDamage??e.dmg)
+      lines.push(from+' '+(e.crit?'💥':'⚔️')+' '+hit+(e.crit?' crítico':' dano')+' → '+to+' ❤️ '+fmt(e.hp)+(actual!==hit?' ('+actual+' efetivo)':''))
+    }
+    const skills=Array.isArray(e.classTechniques)&&e.classTechniques.length?e.classTechniques:e.classTechnique?[e.classTechnique]:[]
+    const effects=[...skills,e.heroTechnique,e.defenseTechnique].filter(Boolean)
+    if(Number(e.classShieldCreated)>0)effects.push('escudo +'+fmt(e.classShieldCreated))
+    if(Number(e.shieldAbsorbed)>0)effects.push('absorveu '+fmt(e.shieldAbsorbed))
+    if(Number(e.fatigueDamage)>0)effects.push('fadiga +'+fmt(e.fatigueDamage))
+    if(effects.length)lines.push('  ✨ '+effects.join(' • '))
+  }
+  lines.push('','📊 *DESEMPENHO*')
+  for(const p of players){
+    const t=totals.get(key(p)),tag=p===a?'🟢':'🔴'
+    const fields=[fmt(t.damage)+' dano efetivo']
+    if(t.crits)fields.push('🎯 '+fmt(t.crits)+' CRIT')
+    if(t.dodges)fields.push('🌀 '+fmt(t.dodges)+' esquiva')
+    if(t.heal)fields.push('💚 +'+fmt(t.heal)+' HP')
+    lines.push(tag+' '+fields.join(' • '))
+    const pet=[t.petDamage?'+'+fmt(t.petDamage)+' dano direto':'',t.petBlock?fmt(t.petBlock)+' bloqueado':'',t.petCrit?fmt(t.petCrit)+' crítico':'',t.petDodge?fmt(t.petDodge)+' esquiva':'',t.petHeal?'+'+fmt(t.petHeal)+' HP':''].filter(Boolean)
+    if(pet.length)lines.push('🐾 '+(p.petName||'Pet')+': '+pet.join(' • '))
+  }
+  if(r.decidedByLimit)lines.push('⚖️ Decisão por percentual de HP restante.')
+  lines.push('','🏆 *'+name(r.winner.name)+' venceu!*',
+    '💰 R$ '+fmt(r.reward)+' • ✨ +'+fmt(r.winExp?.awardedGain??r.winXpGain??40)+' / +'+fmt(r.loseExp?.awardedGain??r.loseXpGain??15)+' EXP (vencedor/derrotado)')
+  if(r.final&&a&&b)lines.push('❤️ *HP salvo:* 🟢 '+fmt(r.final.attackerHp)+'/'+fmt(r.final.attackerMaxHp)+' • 🔴 '+fmt(r.final.defenderHp)+'/'+fmt(r.final.defenderMaxHp))
+  else lines.push('❤️ HP final: '+fmt(r.winner.hp))
+  for(const [p,x] of [[r.winner,r.winExp],[r.loser,r.loseExp]])if(Number(x?.levels||0)>0)lines.push('⬆️ '+name(p.name)+' +'+fmt(x.levels)+' nível(is)')
+  return lines.join('\n')
+}

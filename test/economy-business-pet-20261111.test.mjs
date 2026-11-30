@@ -119,6 +119,6 @@ test('Raid preventiva, revival e Boss usam a mesma regra com HP real',()=>{
  assert.match(games,/context:'raid-preventive'/)
  assert.match(games,/context:'raid-fainted'/)
  assert.match(games,/context:'raid-revive'/)
- assert.match(games,/imminentDamage:Math\.ceil\(Number\(bossAtk\|\|0\)\*\.52\)/)
- assert.equal(games.split('estimatedRaidPetHit(cfg.level,cfg.atk)').length-1,3)
+ assert.match(games,/imminentDamage:petCollarEstimate\(Math\.ceil\(Number\(bossAtk\|\|0\)\*\.52\),classesOnlyRebootEnabled\(\)\?pet\.collar_id:null\)/)
+ assert.equal(games.split('petCollarEstimate(estimatedRaidPetHit(cfg.level,cfg.atk,{mode:s.mode}),p.pet?.collarId)').length-1,3)
 })

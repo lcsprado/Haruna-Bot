@@ -11,14 +11,14 @@ const b=source.indexOf('export async function cancelMarketListing(',a)
 assert.ok(a>=0&&b>a)
 const body=source.slice(a,b).replace('export async function','async function')
 
-function fixture({price=600,buyerCash=450,buyerBank=250,hasSeller=true,expired=false}={}){
+function fixture({price=600,buyerCash=450,buyerBank=250,hasSeller=true,expired=false,quantity=1,category='consumable',stackable=true}={}){
  const wallet=new Map([['A',{jid:'A',cash:buyerCash,bank:buyerBank}],...(hasSeller?[['B',{jid:'B',cash:0,bank:0}]]:[])])
- const listing={id:11,item_id:'pocao_p',seller_jid:'B',status:'active',sellable:true,created_at:Math.floor(Date.now()/1000),expires_at:Math.floor(Date.now()/1000)+(expired?-2:3600),price,quantity:1}
+ const listing={id:11,item_id:'pocao_p',seller_jid:'B',status:'active',sellable:true,created_at:Math.floor(Date.now()/1000),expires_at:Math.floor(Date.now()/1000)+(expired?-2:3600),price,quantity,category,stackable}
  const queries=[],accountMutations=[]
  const client={async query(sql,params=[]){
   const q=String(sql).replace(/\s+/g,' ').trim()
   queries.push({q,params})
-  if(q.startsWith('SELECT m.*,i.name,i.sellable FROM market_listings'))return {rows:[{...listing}]}
+  if(q.startsWith('SELECT m.*,i.name,i.sellable,i.category,i.stackable FROM market_listings'))return {rows:[{...listing}]}
   if(q.startsWith('SELECT jid,cash,bank FROM wallets WHERE jid=ANY')){
    assert.match(q,/ORDER BY jid FOR UPDATE/)
    const ids=params[0];assert.deepEqual(Array.from(ids),['A','B'])
@@ -35,7 +35,7 @@ function fixture({price=600,buyerCash=450,buyerBank=250,hasSeller=true,expired=f
   if(q.startsWith('UPDATE market_listings SET status=')){listing.status='sold';accountMutations.push('sold');return {rowCount:1}}
   throw Error('unknown SQL: '+q.slice(0,170))
  }}
- const ctx={assertV2MarketListing,assertRebootItemAllowed,ensureUser:async()=>{},expireMarketListings:async()=>{},transaction:async run=>run(client),nowSql:'EXTRACT(EPOCH FROM NOW())::BIGINT',Date}
+ const ctx={assertV2MarketListing:(qty,price,options)=>assertV2MarketListing(qty,price,{...options,enabled:true}),assertRebootItemAllowed,ensureUser:async()=>{},expireMarketListings:async()=>{},transaction:async run=>run(client),nowSql:'EXTRACT(EPOCH FROM NOW())::BIGINT',Date}
  const buy=vm.runInNewContext(body+'\nbuyMarketListing',ctx)
  return {buy:()=>buy('A',11),listing,wallet,queries,accountMutations}
 }
@@ -71,11 +71,38 @@ test('não permite comprar anúncio expirado nem com preço impossível',async()
  await assert.rejects(expired.buy(),/anúncio expirou/)
  assert.equal(expired.accountMutations.length,0)
  const invalid=fixture({price:0})
- await assert.rejects(invalid.buy(),/Preço inválido/)
+ await assert.rejects(invalid.buy(),/Mercado 2\.0: valor total/)
  assert.equal(invalid.accountMutations.length,0)
 })
 test('contrato SQL de duas carteiras é idêntico ao ordenamento seguro do PIX',()=>{
  assert.match(body,/SELECT jid,cash,bank FROM wallets WHERE jid=ANY\(\$1::text\[\]\) ORDER BY jid FOR UPDATE/)
  assert.match(source,/SELECT jid,cash FROM wallets WHERE jid=ANY\(\$1::text\[\]\) ORDER BY jid FOR UPDATE/)
  assert.doesNotMatch(body,/SELECT cash,bank FROM wallets WHERE jid=\$1 FOR UPDATE/)
+})
+
+test('V2 mercado aceita lote de 1214 consumíveis e conserva o dinheiro',async()=>{
+ const f=fixture({quantity:1214,price:80000,buyerCash:50000,buyerBank:30000})
+ const total=conserved(f)
+ const r=await f.buy()
+ assert.equal(r.quantity,1214)
+ assert.equal(conserved(f),total)
+ assert.equal(f.wallet.get('B').cash,80000)
+ assert.equal(f.listing.status,'sold')
+ const inventory=f.queries.find(x=>x.q.startsWith('INSERT INTO inventories'))
+ assert.equal(inventory.params[2],1214)
+})
+test('V2 mercado bloqueia lote de equipamento e preço acima do teto antes de alterar saldo',async()=>{
+ for(const args of [{quantity:26,category:'weapon'},{price:5000001}]){
+  const f=fixture(args)
+  await assert.rejects(f.buy(),/Mercado 2\.0/)
+  assert.deepEqual(f.accountMutations,[])
+ }
+})
+test('segunda tentativa não compra anúncio já vendido',async()=>{
+ const f=fixture()
+ await f.buy()
+ const before=conserved(f), mutations=f.accountMutations.length
+ await assert.rejects(f.buy(),/não está mais disponível/)
+ assert.equal(f.accountMutations.length,mutations)
+ assert.equal(conserved(f),before)
 })
