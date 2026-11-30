@@ -99,6 +99,7 @@ export async function bingoV2Status(pool,jid,{env=process.env}={}){
 export async function createBingoV2Edition(pool,{id,startAt,endAt,now=Date.now(),
   env=process.env}={}){
   validateTime(now);
+  assertBingoV2Release(env);
   return financeTx(pool,env,'bingo',async c=>{
     const prior=await readSetting(c,BINGO_KEY,true);
     if(prior&&['registration','running'].includes(prior.phase))
@@ -141,7 +142,7 @@ export async function flashBingoPendingNotices(pool,{env=process.env}={}){
   check(env,'bingo');
   const s=await readSetting(pool,BINGO_KEY);
   if(s?.id!==BINGO_FLASH.id)return [];
-  return (s.notices||[]).flatMap(n=>(s.groups||[]).filter(jid=>!n.delivered?.[jid]).map(jid=>({id:n.id,jid,text:n.text})));
+  return (s.notices||[]).filter(n=>n.id!=='registration'||s.phase==='registration').filter(n=>n.id!=='start'||s.phase==='running').flatMap(n=>(s.groups||[]).filter(jid=>!n.delivered?.[jid]).map(jid=>({id:n.id,jid,text:n.text})));
 }
 export async function markFlashBingoNotice(pool,{id,jid,env=process.env}={}){
   if(!flashRules(env))return false;
@@ -275,8 +276,8 @@ async function stepFlashBingo(c,s,now,rng){
   }
   if(now<s.startAt)return {phase:'registration',paid:[]};
   if(s.phase==='registration'){
-    if(!Object.keys(s.players||{}).length){
-      s.phase='cancelled';addFlashNotice(s,'final','🎰 Bingo cancelado: nenhum inscrito.');
+    if(!Object.keys(s.players||{}).length||!Object.values(s.notices?.find(n=>n.id==='registration')?.delivered||{}).some(Boolean)){
+      await flashRefund(c,s);s.phase='cancelled';addFlashNotice(s,'final','🎰 Bingo cancelado: sem inscritos ou aviso confirmado. Cartelas devolvidas, quando houver.');
       await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,paid:[]};
     }
     s.queue=selectCardSequence(rng,BINGO_FLASH.numberCount);s.phase='running';s.nextAt=now+BINGO_FLASH.intervalMs;
