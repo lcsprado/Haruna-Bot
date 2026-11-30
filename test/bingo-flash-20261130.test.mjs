@@ -20,7 +20,7 @@ test('approved configuration and non-repeating full-card ranks; regular rules un
  assert.throws(()=>flashLaunchAllowed(now,{...env,DATABASE_URL:'postgresql://ci:ci@synthetic.aivencloud.com/alpha_old'}));
 });
 test('PostgreSQL disposable: charge, duplicate, cancellation refund, concurrent draw, cash + inventory', {skip:process.env.ALPHA_BINGO_PG_TEST!=='1'},async()=>{
- const {Pool}=await import('pg');
+ const {default:{Pool}}=await import('pg');
  const url=new URL(process.env.DATABASE_URL);
  assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/alpha_bingo_ci');
  const pool=new Pool({connectionString:url.href});
