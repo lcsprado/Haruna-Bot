@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 30/11 — Distribuição administrativa de poções Full de Pet
+- Distribuição autorizada pelo titular: 10 unidades para cada um dos três demais jogadores com classe ativa, excluindo a conta do solicitante. Total de 30 unidades; três linhas retornadas com sucesso no banco oficial, sem cobrança, aviso ou deploy. Não repetir sem nova autorização. Nenhuma alteração de regras ou eventos.
+
 ## 30/11 — Concessão administrativa de consumíveis
 - Às 20h BRT, repetição do lote anterior expressamente solicitada pelo titular: +40 Full de Pet, +40 Suprema de Pet e +50 Épica de Pet (130 unidades). Destinatário único conferido no banco oficial, três linhas atualizadas atomicamente; sem cobrança, anúncio, alteração de código ou deploy. Eventos em curso preservados. Não repetir sem novo pedido.
 
