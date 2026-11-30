@@ -7,6 +7,10 @@ Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não au
 
 
 
+
+## 30/11 — Eclipse: terceiro crédito administrativo autorizado
+- 20:40 BRT: pedido explícito de remover mais 7.000 HP, rateados pelo número de ataques registrados, sem aviso nos grupos. Banco oficial confirmou 74.146 → 67.146 HP, 598 ataques reais preservados e crédito adicional exato de 7.000 por maiores restos. Total dos três créditos administrativos: 86.710, incluídos na base de premiação, sem representar golpes reais. Identificação separada em adminAdjustment3_20261130 e adminDamage3_20261130. Operação atômica com proteção contra repetição, HP máximo, ranking e prazo mantidos. Sem deploy ou anúncio. Não repetir sem novo pedido.
+
 ## 30/11 — Eclipse: segundo crédito administrativo autorizado
 - 20:37 BRT: novo pedido explícito de remover 25.000 HP e ratear pelo número de ataques registrados (não pelo dano anterior). Banco oficial: 145.120 → 120.120 HP, 546 ataques reais no momento do ajuste, crédito adicional exato de 25.000 com rateio de maiores restos. Ranking e contadores de ataques preservados; crédito identificado separadamente do primeiro ajuste nos campos adminAdjustment2_20261130 e adminDamage2_20261130. Total dos dois créditos administrativos: 79.710, incluídos na base de premiação, sem representar golpes reais. Operação atômica, proteção contra repetição, HP máximo e prazo mantidos, sem deploy ou anúncio. Leitura às 20:37:58 confirmou HP 116.935, soma de dano 583.065 e evento ativo. Projeção sem créditos administrativos: 14.936 dano real/min, necessário 16.632/min. Não repetir sem novo pedido.
 
