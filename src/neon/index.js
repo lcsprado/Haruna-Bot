@@ -3995,20 +3995,30 @@ setePecadosScheduler.unref?.()
 }
 // Separate one-off V2 scheduler, not dependent on legacy polling or Eco mode.
 if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()){
+ let eclipseBusy=false,previewDone=false,startDone=false,resultDone=false
  const eclipseTick=async()=>{
+ if(eclipseBusy)return false
+ eclipseBusy=true
+ try{
    const r=await tickEclipseNoturno()
    if(trevoHealth.whatsapp!=='open')return false
-   if(Date.now()<ECLIPSE.start)return await sendTrackedXpEventStart(ECLIPSE_NOTICE,ECLIPSE.id+':preview')
-   if(r.status==='active')return await sendTrackedXpEventStart('🌑 *SENTINELA DO ECLIPSE NOTURNO COMEÇOU!*\n❤️ 1.000.000 HP • até 04h18 (Brasília).\n⚔️ Use *!boss* e *!atacar*.',ECLIPSE.id+':start')
+   if(Date.now()<ECLIPSE.start){if(!previewDone)previewDone=await sendTrackedXpEventStart(ECLIPSE_NOTICE,ECLIPSE.id+':preview');return previewDone}
+   if(r.status==='active'){if(!startDone)startDone=await sendTrackedXpEventStart('🌑 *SENTINELA DO ECLIPSE NOTURNO COMEÇOU!*\n❤️ 1.000.000 HP • até 04h18 (Brasília).\n⚔️ Use *!boss* e *!atacar*.',ECLIPSE.id+':start');return startDone}
    if(r.status==='ended'){
+     if(resultDone)return true
      const rows=r.result.rewards||[]
      const rank=rows.map(p=>p.position+'º '+String(p.name).replace(/[\r\n*_~]/g,' ').slice(0,60)+' — '+fmt(p.damage)+' dano • R$ '+fmt(p.cash)+' • +'+fmt(p.exp)+' EXP'+(p.drops?.length?'\n🎁 '+p.drops.map(d=>d.name).join(' • '):'')).join('\n')
-     return await sendTrackedXpEventStart('🌑 *ECLIPSE NOTURNO ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!':'💀 Boss resistiu ao prazo.')+'\n\n'+(rank||'Nenhum participante.')+'\nPrêmios creditados. Abra a caixa com !caixaeclipse.',ECLIPSE.id+':result')
+     resultDone=await sendTrackedXpEventStart('🌑 *ECLIPSE NOTURNO ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!':'💀 Boss resistiu ao prazo.')+'\n\n'+(rank||'Nenhum participante.')+'\nPrêmios creditados. Abra a caixa com !caixaeclipse.',ECLIPSE.id+':result');return resultDone
    }
    if(r.status==='missed')return await sendTrackedXpEventStart('🌑 *ECLIPSE NOTURNO* — a janela terminou sem início; nenhum prêmio foi distribuído.',ECLIPSE.id+':missed')
    return false
+ }finally{eclipseBusy=false}
  }
- datedEventStops.push(scheduleUntil(eclipseTick,ECLIPSE.end,{intervalMs:10000,startupMs:1000}))
+ const stopEclipse=scheduleUntil(eclipseTick,ECLIPSE.end,{intervalMs:10000,startupMs:1000})
+ const exactTimers=[ECLIPSE.start,ECLIPSE.end].filter(t=>t>Date.now()).map(t=>{
+  const timer=setTimeout(()=>void eclipseTick().catch(err=>console.error('[ECLIPSE]',err?.message||err)),t-Date.now());timer.unref?.();return timer
+ })
+ datedEventStops.push(()=>{stopEclipse();exactTimers.forEach(clearTimeout)})
 }
 let camEventBusy=false
 datedEventStops.push(scheduleUntil(async()=>{

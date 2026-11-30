@@ -6,7 +6,7 @@ import {MINING_DURATION_SECONDS,MINING_GUARANTEED_REWARD,MINING_PICKAXES,MINING_
 test('4 horas fixas; porcentagem depende exclusivamente da picareta',()=>{
   assert.equal(MINING_DURATION_SECONDS,14400)
   assert.deepEqual(Object.fromEntries(Object.entries(MINING_PICKAXES).map(([id,row])=>[id,row.stoneChancePercent])),{
-    madeira:3,ferro:6,aco:10,ouro:12,diamante:15
+    madeira:3,ferro:6,aco:10,ouro:12,diamante:15,obsidiana:13
   })
   assert.equal(miningQuote('madeira').durationSeconds,14400)
   assert.throws(()=>miningQuote('sem_picareta'),/inválida/)
@@ -51,14 +51,15 @@ test('entrada inválida e resultado incompleto não podem fornecer prêmio',()=>
 })
 
 test('tres picaretas com nomes exclusivos na loja, uma no primeiro evento e uma no Cerco',()=>{
-  assert.equal(Object.keys(MINING_PICKAXES).length,5)
-  assert.deepEqual(Object.keys(MINING_PICKAXE_SOURCES),['loja','evento_inaugural','cerco'])
+  assert.equal(Object.keys(MINING_PICKAXES).length,6)
+  assert.deepEqual(Object.keys(MINING_PICKAXE_SOURCES),['loja','evento_inaugural','cerco','eclipse_noturno'])
   assert.equal(miningPickaxesBySource('loja').length,3)
   assert.deepEqual(miningPickaxesBySource('evento_inaugural').map(p=>p.id),['diamante'])
   assert.deepEqual(miningPickaxesBySource('cerco').map(p=>p.id),['ouro'])
   const names=Object.values(MINING_PICKAXES).map(p=>p.name)
-  assert.equal(new Set(names).size,5)
-  assert.deepEqual(names,['Picareta de Madeira','Picareta de Ferro','Picareta de Aço','Picareta de Ouro','Picareta de Diamante'])
+  assert.equal(new Set(names).size,6)
+  assert.deepEqual(names,['Picareta de Madeira','Picareta de Ferro','Picareta de Aço','Picareta de Ouro','Picareta de Diamante','Picareta de Obsidiana'])
+  assert.deepEqual(miningPickaxesBySource('eclipse_noturno').map(p=>p.id),['obsidiana'])
   assert.equal(miningQuote('diamante').source,'evento_inaugural')
   assert.throws(()=>miningPickaxesBySource('outro'),/inválida/)
 })
@@ -127,7 +128,7 @@ test('precificacao segue faixas da economia real; somente 3 picaretas de loja sa
    assert.equal(quote.durationSeconds,14400)
    assert.equal(quote.stoneChancePercent,MINING_PICKAXES[id].stoneChancePercent)
  }
- for(const id of ['ouro','diamante']){
+ for(const id of ['ouro','diamante','obsidiana']){
    assert.equal(miningQuote(id).purchaseCash,null)
    assert.throws(()=>miningPurchaseQuote(id),/nao esta a venda/)
  }
