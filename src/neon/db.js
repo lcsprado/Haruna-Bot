@@ -2,6 +2,7 @@ import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-coun
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
 import crypto from 'node:crypto'
+import {runInventoryTransaction} from './inventory-transaction.js'
 import {assertV2MarketListing,v2MarketQuantityLimit} from './reboot-assets-policy.js'
 import {PET_COLLARS,MYTHIC_COLLAR,MYTHIC_COLLAR_FEE,MYTHIC_COLLAR_MATERIALS,petCollar,seedPetCollars} from './pet-collars.js'
 import {nextScheduledSummon} from './pet-summon-schedule.js'
@@ -1805,7 +1806,7 @@ assertRebootItemAllowed(itemId)
 qty=Number(qty)
 if(!Number.isInteger(qty) || qty<1 || qty>9999) throw new Error('Quantidade inválida.')
 await ensureUser(jid)
-return transaction(async client=>{
+return runInventoryTransaction(db,jid,async client=>{
 const invR=await client.query(
 'SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE',
 [jid,itemId]
@@ -1905,7 +1906,7 @@ throw new Error('Quantidade inválida na venda em lote.')
 if(new Set(normalized.map(r=>r.itemId)).size!==normalized.length)throw new Error('Seleção de venda duplicada.')
 for(const row of normalized)assertRebootItemAllowed(row.itemId)
 await ensureUser(jid)
-return transaction(async client=>{
+return runInventoryTransaction(db,jid,async client=>{
 const statsR=await client.query(
 'SELECT weapon_id,armor_id,boot_id,helmet_id,shield_id FROM stats WHERE jid=$1 FOR UPDATE',
 [jid]
@@ -4399,7 +4400,7 @@ qty=Number(qty)
 const config=BOX_CONFIG[boxId]
 if(!config) throw new Error('Essa caixa não pode ser aberta.')
 if(!Number.isInteger(qty) || qty<1 || qty>rebootBoxBatchLimit()) throw new Error('Quantidade inválida de caixas.')
-return transaction(async client=>{
+return runInventoryTransaction(db,jid,async client=>{
 const inv=await client.query(
 'SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE',
 [jid,boxId]
