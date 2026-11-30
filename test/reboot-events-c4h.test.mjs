@@ -152,7 +152,7 @@ test('WA e Web chamam o mesmo serviço, sem agendamento e sem mudar V1',()=>{
  const wa=read('reboot-events-whatsapp.js'),web=read('web-api.js'),bot=read('index.js');
  const engine=read('reboot-events-service.js');
  for(const cmd of ['bingov2','cartelav2','leilaov2','lancev2'])assert.ok(wa.includes("'"+cmd+"'"));
- assert.match(bot,/handleRebootEventsCommand\(\{cmd,args,sender,chat,reply\}\)/);
+ assert.match(bot,/handleRebootEventsCommand\(\{cmd,args,sender,chat,reply,name:msg\.pushName\|\|'Jogador'\}\)/);
  assert.match(web,/\/api\/v1\/me\/bingo-v2/);
  assert.match(web,/\/api\/v1\/me\/auction-v2/);
  assert.match(web,/name==='bingoV2\.buy'/);

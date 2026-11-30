@@ -4,10 +4,11 @@ import {db,getGroupLicense,groupLicenseIsActive} from './db.js';
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js';
 import {bingoV2Status,buyBingoV2Ticket,auctionV2Status,bidAuctionV2}
  from './reboot-events-service.js';
+import {formatBingoCard} from './reboot-bingo-card-whatsapp.js';
 const money=x=>'R$ '+Number(x).toLocaleString('pt-BR');
 const COMMAND_ALIASES=Object.freeze({bingo:'bingov2',cartela:'cartelav2',leilao:'leilaov2',lance:'lancev2'});
 export function rebootEventCommand(cmd){return Object.hasOwn(COMMAND_ALIASES,cmd)?COMMAND_ALIASES[cmd]:cmd;}
-export async function handleRebootEventsCommand({cmd,args=[],sender,chat,reply}){
+export async function handleRebootEventsCommand({cmd,args=[],sender,chat,reply,name}){
  if(!classesOnlyRebootEnabled())return false;
  cmd=rebootEventCommand(cmd);
  if(!['bingov2','cartelav2','leilaov2','lancev2'].includes(cmd))return false;
@@ -23,16 +24,10 @@ export async function handleRebootEventsCommand({cmd,args=[],sender,chat,reply})
  try{
    if(cmd==='bingov2'){
      const r=await buyBingoV2Ticket(db,sender);
-     await reply((r.alreadyOwned?'🎟️ Cartela já registrada.':'✅ Cartela V2 comprada por '+money(r.price)+'.')+
-       '\n🗓️ Edição: '+r.id+'\n🎫 Sua cartela: '+
-       (r.card||[]).map(n=>n===null?'LIV':String(n).padStart(2,'0')).join(' · ')+
-       '\n🏆 Prêmio total do evento: '+money(r.maxEmission)+'.');
+     await reply(formatBingoCard(r,{name,purchase:true}));
    }else if(cmd==='cartelav2'){
      const s=await bingoV2Status(db,sender);
-     await reply(!s.available?'🎟️ Bingo V2 ainda não agendado.':
-       '🎟️ Bingo V2: '+s.phase+' • '+s.id+
-       '\n🎫 '+(s.card?s.card.map(n=>n===null?'LIV':n).join(' · '):'Sem cartela. Use !bingov2')+
-       '\n🔢 Bolas: '+s.drawn.length+'/'+s.numberCount);
+     await reply(formatBingoCard(s,{name}));
    }else if(cmd==='leilaov2'){
      const s=await auctionV2Status(db);
      await reply(!s.available?'🔨 Leilão V2 ainda não agendado.':
