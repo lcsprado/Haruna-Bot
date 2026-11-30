@@ -1,6 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+
+## 30/11 — armas épicas de Raid: progressão competitiva (PR #484)
+- Modelo aprovado: 16 armas épicas de Raid 15–30, ★1–★5 Lv.10 com multiplicadores 2,50 / 2,85 / 3,20 / 3,60 / 4,00; progressão linear dentro de ★2–5 sobre o teto anterior, sem perder força ao forjar. Armas lendárias, demais equipamentos, custos, materiais, cópias, drops e encantamentos intactos. A equivalência é de ATK por arquétipo Raid 30→40, não de todos os atributos: Valdrik FULL 172 ATK/48 DEF/140 HP contra Ascalon ★2 FULL 177/44/130; Réquiem FULL 196 ATK/140 HP/4% crit contra Sepultura dos Anjos ★2 FULL 198/117/2,6%. As épicas inferiores continuam abaixo das lendárias avançadas. Código candidato `308c35d3c0450359de59d70258572fcd84383e94`, [PR #484](https://github.com/lcsprado/Haruna-Bot/pull/484), base oficial `0b722c6` (somente documentação à frente de 21f36d5). Alterados equipment-growth-v2.js, equipment-star-logic.js, db.js e teste star-forge-level-20261021. CI Forja Estelar [46523289428](https://github.com/lcsprado/Haruna-Bot/actions/runs/46523289428) concluído com sucesso (sintaxe, regras sem banco e regressão); CI geral e testes de combate ainda não certificados. Render summoner 7 live 21f36d5, Vercel READY e667f34c verificados; sem alteração de banco ou publicação. Próximo: validar CI final, simular impacto real em PvP/Boss/Raid/Raidlote e conferir atividades/Eclipse 20h–20h45; publicação só com autorização separada. Não tratar a nova curva como live.
+
 ## Última tarefa — estrutura permanente de memória
 - Pedido aprovado: não perder contexto ao trocar de chat. Atualizar documentação do GitHub; não mexer no jogo, banco ou executar deploy.
 - Estado: reconstrução inicial dos quatro documentos; alterações exclusivamente Markdown, status antigo preservado em arquivo histórico. Auditoria de código/PRs/deploys feita por leitura. Base antes da documentação: `e7d31378f734a2f5e8a49470f8bd22062db0a097`.
