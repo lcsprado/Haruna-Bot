@@ -1,0 +1,20 @@
+name: PvP V2 - placar WhatsApp
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/pvp-report.js'
+      - 'test/pvp-full-report-20261014.test.mjs'
+      - '.github/workflows/pvp-scoreboard-validation.yml'
+permissions:
+  contents: read
+jobs:
+  scoreboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check src/neon/pvp-report.js
+      - run: node --test test/pvp-full-report-20261014.test.mjs
