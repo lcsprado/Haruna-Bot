@@ -30,7 +30,11 @@ test('cerco excepcional domingo 08/11 as 19h e sabados regulares as 21h30 BRT',(
   assert.equal(siegeDailySchedule(ms('2026-11-14T21:30:00-03:00')).opening,true);
   assert.equal(siegeDailySchedule(ms('2026-11-15T00:30:00Z')).opening,true);
   assert.equal(siegeDailySchedule(ms('2026-11-14T21:30:00Z')).opening,false);
-  assert.match(source,/eligibleDate&&nowMs>=startsAt/);
+  assert.match(source,/opening:eligibleDate&&\(\(nowMs>=startsAt&&nowMs<startsAt\+DAILY_OPEN_GRACE_MS\)\|\|recovery\)/);
+  assert.equal(siegeDailySchedule(ms('2026-11-28T22:00:00-03:00')).opening,true);
+  assert.equal(siegeDailySchedule(ms('2026-11-28T22:14:59-03:00')).recovery,true);
+  assert.equal(siegeDailySchedule(ms('2026-11-28T22:15:00-03:00')).opening,false);
+  assert.equal(siegeDailySchedule(ms('2026-12-05T22:00:00-03:00')).opening,false);
   assert.match(source,/EXTRA_SIEGE_DATE='2026-11-08'/);
 });
 
