@@ -1,6 +1,7 @@
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
+import {readGatheringOverlap,gatheringBonus} from './gathering-event-v2.js'
 import crypto from 'node:crypto'
 import {ownerLevelStats} from './owner-level-stats.js'
 import {runInventoryTransaction} from './inventory-transaction.js'
@@ -5430,8 +5431,10 @@ export function getCarpinarPlans(){
 return Object.values(CARPINAR_PLANS).map(x=>({...x}))
 }
 async function settleCompletedCarpinar(client,jid,row,upgradedXp,upgradedCash){
-const xp=upgradedXp
-const cash=upgradedCash
+const overlap=await readGatheringOverlap(client,row.started_at,row.ends_at)
+const duration=Number(row.ends_at)-Number(row.started_at)
+const xp=upgradedXp+gatheringBonus(upgradedXp,duration,overlap)
+const cash=upgradedCash+gatheringBonus(upgradedCash,duration,overlap)
 const level=await applyExp(client,jid,xp)
 if(cash>0){
 await client.query('UPDATE wallets SET cash=cash+$1,updated_at='+nowSql+' WHERE jid=$2',[cash,jid])
@@ -5584,8 +5587,11 @@ await client.query(
 const elapsed=Math.max(0,now-Number(row.started_at))
 const progress=Math.min(1,elapsed/total)
 const partialPlan=CARPINAR_PLANS[Number(row.hours)]
-const xp=Math.floor((classesOnlyRebootEnabled()?Math.max(0,Math.min(Number(row.xp_reward||0),Number(partialPlan?.xp||0))):Number(row.xp_reward||0))*progress)
-const cashReward=Math.floor((classesOnlyRebootEnabled()?Math.max(0,Math.min(Number(row.cash_reward||0),Number(partialPlan?.cash||0))):Number(row.cash_reward||0))*progress)
+const baseXp=classesOnlyRebootEnabled()?Math.max(0,Math.min(Number(row.xp_reward||0),Number(partialPlan?.xp||0))):Number(row.xp_reward||0)
+const baseCash=classesOnlyRebootEnabled()?Math.max(0,Math.min(Number(row.cash_reward||0),Number(partialPlan?.cash||0))):Number(row.cash_reward||0)
+const overlap=await readGatheringOverlap(client,row.started_at,Math.min(now,Number(row.ends_at)))
+const xp=Math.floor(baseXp*progress)+gatheringBonus(baseXp,total,overlap)
+const cashReward=Math.floor(baseCash*progress)+gatheringBonus(baseCash,total,overlap)
 const level=xp>0?await applyExp(client,jid,xp):null
 if(cashReward>0){
 await client.query('UPDATE wallets SET cash=cash+$1,updated_at='+nowSql+' WHERE jid=$2',[cashReward,jid])
