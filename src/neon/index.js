@@ -10289,7 +10289,7 @@ startBingoNov16Scheduler(sock)
 }
 // C4i: agendador ÚNICO somente no cutover aprovado e no banco isolado.
 // Sem as flags de aprovação, não cria timer, SQL, socket ou serviço.
-startRebootEventsScheduler(db)
+startRebootEventsScheduler(db,{transport:{isConnected:()=>trevoHealth.whatsapp==='open',groups:async()=>[...new Set((await listGroupLicenses(500)).filter(groupLicenseIsActive).map(x=>x.chat_jid).filter(x=>String(x).endsWith('@g.us')))],send:(jid,text)=>sock.sendMessage(jid,{text})}})
 if(!classesOnlyRebootEnabled()&&!temporaryRecoveryMode){
 startLabirintoScheduler(sock)
 void announceBauGolpeEvent(sock).catch(err=>console.error('[BAU GOLPE] scheduler',err?.message||err))

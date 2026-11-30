@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261129-endgame-xp';
+const WEB_ASSET_ID='alpha-web-reboot-20261130-bingo-flash';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -2966,13 +2966,13 @@ function renderBingoV2Card(){
  const prizes=Object.entries(b.prizes||{}).map(([name,x])=>'<span>'+esc(name)+' • '+money(x.amount||0)+'</span>').join('');
  return '<section class="event-center-section"><div class="card"><div class="section-title"><h3>🎰 Bingo Alpha 2.0</h3>'+
   '<small>'+esc(b.phase||'')+'</small></div>'+
-  '<p>Uma cartela por jogador • R$ 500 • até R$ 9.000 de premiação global.</p>'+
+  '<p>Uma cartela por jogador • '+money(b.price||500)+' • até '+money(b.maxEmission||9000)+' de premiação global.'+(b.flash?' Cartela cheia: 3 épicas, 2 raras e 1 rara para os três primeiros.':'')+'</p>'+
   '<p class="muted">Início: '+new Date(Number(b.startAt)).toLocaleString('pt-BR')+
-  ' • '+num((b.drawn||[]).length)+'/40 números sorteados</p>'+card+
+  ' • '+num((b.drawn||[]).length)+'/'+num(b.numberCount||40)+' números sorteados</p>'+card+
   (prizes?'<div class="event-center-pieces">'+prizes+'</div>':'')+
   '<div class="hero-actions"><button class="btn primary" data-bingo-v2-buy'+
     (register&&!ui.bingoV2Busy?'':' disabled')+'>'+
-    (b.card?'Cartela adquirida':register?'Comprar cartela por R$ 500':'Inscrições fechadas')+'</button>'+
+    (b.card?'Cartela adquirida':register?'Comprar cartela por '+money(b.price||500):'Inscrições fechadas')+'</button>'+
   '<button class="btn" data-bingo-v2-refresh>Atualizar</button></div></div></section>';
 }
 
