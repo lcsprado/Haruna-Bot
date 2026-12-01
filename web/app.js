@@ -989,17 +989,18 @@ async function loadBingoV2(){
   }
 }
 async function buyBingoV2Web(){
-  if(ui.bingoV2Busy)return;
-  const b=ui.bingoV2;
+  if(ui.bingoV2Busy||!ui.token)return;
+  const token=ui.token,b=ui.bingoV2;
   if(!b?.enabled||!b.available||b.phase!=='registration'||!b.startAt||Date.now()>=b.startAt)
     return toast('Não existem inscrições abertas no Bingo V2.');
   ui.bingoV2Busy=true;
   try{
     const response=await api('/api/v1/action/bingoV2.buy',{method:'POST',body:'{}'});
-    toast(response.result?.alreadyOwned?'Sua cartela já estava registrada.':'Cartela V2 comprada por R$ 500.');
+    if(ui.token!==token)return;
+    toast(response.result?.alreadyOwned?'Sua cartela já estava registrada.':'Cartela V2 comprada por '+money(response.result?.price??b.price)+'.');
     await Promise.all([loadBingoV2(),sync(true,true)]);
-  }catch(err){toast(String(err.message||'Falha ao adquirir a cartela.'));}
-  finally{ui.bingoV2Busy=false;if(ui.page==='events')render();}
+  }catch(err){if(ui.token===token)toast(String(err.message||'Falha ao adquirir a cartela.'));}
+  finally{if(ui.token===token){ui.bingoV2Busy=false;if(ui.page==='events')render();}}
 }
 async function loadAuction(){
   if(!ui.token || ui.auctionLoading) return;
@@ -1228,7 +1229,7 @@ async function logout(remote){
   }
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
-  natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;
+  natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;ui.eventTab='active';ui.natalTab='shop';
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2902,7 +2903,7 @@ function eventCenterCard(info){
         (phase==='finished'?'Encerrado':(phase==='upcoming'?'Começa em ':'Termina em ')+eventCenterRemaining(phase==='upcoming'?start:end))+
       '</span>':'';
   const when=start&&end
-    ? '<div class="event-center-schedule">📅 '+eventCenterTime(start,true)+' • '+eventCenterTime(start)+'–'+eventCenterTime(end)+' (Brasília)</div>'
+    ? '<div class="event-center-schedule">📅 '+eventCenterTime(start,true)+' — '+eventCenterTime(end,true)+' (Brasília)</div>'
     : '';
   return '<article class="card event-center-card event-center-'+phase+'" id="event-'+esc(info.id)+'">'+
     '<div class="event-center-card-top"><span class="event-center-art">'+esc(info.icon||'🎉')+'</span>'+

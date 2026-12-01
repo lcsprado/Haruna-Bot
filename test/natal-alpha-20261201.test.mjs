@@ -313,6 +313,6 @@ test('Central V2 consulta apenas chaves de bônus autorizadas, não expõe regis
  assert.equal(data.ownerEvents[0].multiplier,3)
  assert.doesNotMatch(JSON.stringify(data),/secret|private/)
  assert.equal(data.weeklyBoss.startsAt,Date.parse('2026-12-04T00:01:00-03:00'))
- assert.equal(data.weeklyBoss.endsAt,Date.parse('2026-12-06T00:00:00-03:00'))
+ assert.equal(data.weeklyBoss.endsAt,Date.parse('2026-12-05T23:59:59.999-03:00'))
  assert.equal(data.mimic,null)
 })

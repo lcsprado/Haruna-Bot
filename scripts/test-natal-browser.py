@@ -1,0 +1,99 @@
+"""Chromium isolated component test: no real API, player accounts or network."""
+from pathlib import Path
+import json
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+app = (ROOT / "web/app.js").read_text()
+css = (ROOT / "web/styles.css").read_text()
+
+def section(start, end):
+    i = app.index(start)
+    return app[i:app.index(end, i + len(start))]
+
+helpers = section("const esc = value", "const rarityClass =")
+events = section("function eventCenterPhase(", "function renderActivities(){")
+bindings = section("function bind(){", "if(ui.page==='racing')bindRacing") + "}"
+state = """
+const clock=Date.parse('2026-12-01T12:00:00-03:00');
+Date.now=()=>clock;
+const products=[
+{id:'silver_xp',name:'Ampulheta Prateada de XP',group:'silver',price:35,minutes:60,effects:['xp']},
+{id:'gold_xp',name:'Ampulheta Dourada de XP',group:'gold',price:60,minutes:120,effects:['xp']},
+{id:'stone_forca',name:'Pedra da Força Épica',group:'stone',family:'forca',price:30,quantity:1}
+];
+const state={phase:'first',stars:100,earnedToday:15,dailyLimit:20,products,limits:{silver:4,gold:2,stone:4},purchases:{},holdings:{},activations:[]};
+const ui={token:'fixture-only',eventTab:'active',natalTab:'shop',eventCenterLoading:false,
+eventCenter:{rebootV2:true,natal:state,weeklyBoss:{startsAt:Date.parse('2026-12-04T00:01:00-03:00'),endsAt:Date.parse('2026-12-05T23:59:59.999-03:00'),hp:5000000,atk:180,cashPool:300000},ownerEvents:[{type:'xp',startsAt:clock-10000,endsAt:clock+120000,multiplier:2,scope:'Raids manuais'}]},
+data:{events:{}},extras:{},bingoV2:{enabled:true,available:true,phase:'completed',startAt:clock-100000,endAt:clock-10000,drawn:[],price:1000}};
+const currentGroup=()=>null;
+const requests=[],receipts=new Map();
+let failFirst=true;
+function toast(message){document.querySelector('#feedback').textContent=message}
+async function sync(){}
+async function api(path,opts){
+  if(path!=='/api/v1/me/natal')throw Error('Unexpected request');
+  const body=JSON.parse(opts.body);requests.push(body);
+  const {action,id,requestKey}=body;
+  if(!receipts.has(requestKey)){
+    const p=products.find(p=>p.id===id);
+    if(action==='buy'){
+      state.stars-=p.price;state.purchases[id]=(state.purchases[id]||0)+1;
+      state.holdings[id]=(state.holdings[id]||0)+1;
+    }else{
+      state.holdings[id]--;state.activations.push({id,startsAt:clock,endsAt:clock+3600000});
+    }
+    receipts.set(requestKey,true);
+  }
+  if(failFirst){failFirst=false;throw Error('Resposta perdida (simulação)')}
+  return {result:{balance:state.stars},natal:structuredClone(state)};
+}
+function render(){document.querySelector('#content').innerHTML=renderEvents();bind()}
+"""
+source = "\n".join((state, helpers, events, bindings, "render();"))
+out = ROOT / "artifacts/natal-browser"
+out.mkdir(parents=True, exist_ok=True)
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    for width,height in [(1440,900),(390,844)]:
+        page=browser.new_page(viewport={"width":width,"height":height})
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.on("dialog",lambda dialog:dialog.accept())
+        def serve(route):
+            if route.request.url=="https://natal-alpha.test/":
+                route.fulfill(content_type="text/html",body='<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+css+'</style></head><body><main id="content" style="padding:12px;max-width:1200px;margin:auto"></main><div id="feedback"></div><script>'+source+'</script></body></html>')
+            else:
+                route.abort()
+        page.route("**/*",serve)
+        page.goto("https://natal-alpha.test/")
+        expect(page.get_by_text("XP do jogador",exact=True)).to_be_visible()
+        expect(page.get_by_text("Bingo Alpha 2.0",exact=False)).to_have_count(0)
+        page.locator('[data-event-tab="upcoming"]').click()
+        expect(page.get_by_text("Superboss 2.0",exact=True)).to_be_visible()
+        expect(page.locator("#event-weekly .event-center-schedule")).to_contain_text("05/12")
+        page.locator('[data-event-tab="finished"]').click()
+        expect(page.get_by_text("Bingo Alpha 2.0",exact=False)).to_be_visible()
+        expect(page.locator("[data-bingo-v2-buy]")).to_have_count(0)
+        page.locator('[data-event-tab="natal"]').first.click()
+        expect(page.get_by_text("Loja natalina",exact=False)).to_be_visible()
+        page.screenshot(path=str(out/f"loja-{width}.png"),full_page=True)
+        page.locator('[data-natal-buy="silver_xp"]').click()
+        expect(page.locator("#feedback")).to_contain_text("Resposta perdida")
+        page.locator('[data-natal-buy="silver_xp"]').click()
+        expect(page.locator("#feedback")).to_contain_text("saldo ⭐ 65")
+        assert page.evaluate("requests[0].requestKey===requests[1].requestKey && state.stars===65 && state.holdings.silver_xp===1")
+        page.locator('[data-natal-tab="bag"]').click()
+        page.locator('[data-natal-activate="silver_xp"]').click()
+        expect(page.locator("#feedback")).to_contain_text("Ampulheta ativada")
+        expect(page.get_by_text("60 min",exact=True)).to_be_visible()
+        expect(page.locator('[data-natal-activate="silver_xp"]')).to_have_count(0)
+        page.screenshot(path=str(out/f"ampulhetas-{width}.png"),full_page=True)
+        page.locator('[data-natal-tab="rules"]').click()
+        expect(page.get_by_text("Como ganhar estrelas",exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), "Horizontal overflow"
+        assert not errors, errors
+        page.close()
+        print(f"PASS: Chromium {width}x{height} - navigation, retry, activation, layout")
+    browser.close()

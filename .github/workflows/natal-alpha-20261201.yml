@@ -18,6 +18,7 @@ on:
       - 'src/neon/torre-mineracao-store.js'
       - 'src/neon/reboot-pet-xp-event.js'
       - 'test/natal-alpha-20261201.test.mjs'
+      - 'scripts/test-natal-browser.py'
       - '.github/workflows/natal-alpha-20261201.yml'
   workflow_dispatch:
 jobs:
@@ -48,3 +49,16 @@ jobs:
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js && node --check src/neon/web-api.js && node --check web/app.js && node --check web/sw.js
       - run: node --test test/natal-alpha-20261201.test.mjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/test-natal-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natal-browser-screenshots
+          path: artifacts/natal-browser/
+          if-no-files-found: ignore

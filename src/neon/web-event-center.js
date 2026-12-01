@@ -103,7 +103,7 @@ export async function getWebEventCenter(db,jid,now=Date.now(),{reboot=classesOnl
     friday.setUTCDate(friday.getUTCDate()+daysToFriday)
     const weekendKey=friday.toISOString().slice(0,10)
     const cashPool=weekendKey>=V2_WEEKLY_BOSS_REBALANCE_START?V2_EVENT_BUDGET.weeklyBossPool:40000
-    const startsAt=Date.parse(weekendKey+'T00:01:00-03:00'),endsAt=startsAt+2*86400000-60000
+    const startsAt=Date.parse(weekendKey+'T00:01:00-03:00'),endsAt=startsAt+2*86400000-60001
     let ownerEvents=[]
     try{
       const types=Object.keys(V2_OWNER_EVENT_POLICIES)
