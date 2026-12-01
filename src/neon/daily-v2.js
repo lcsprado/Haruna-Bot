@@ -1,3 +1,4 @@
+import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {db,ensureUser,grantExpInTransaction,petMaxHp,petMaxEnergy} from './db.js'
 import {DAILY_V3_START,DAILY_MAIN_TYPES,dailyV3MainMissions,dailyV3SpecialMission,dailySpecialActivity,DAILY_V2_REWARD_START,DAILY_V2_COMPLETION,dailyV2RebalancedRewards,DAILY_V2_SCALED_START,dailyV2ScaledRewards,dailyV2ScaledBudget,DAILY_V2_SCALED_STREAK} from './daily-mission-rotation.js'
 import {rebootEconomyEnabled,V2_EVENT_BUDGET} from './reboot-economy-policy.js'
@@ -325,8 +326,10 @@ export async function claimDailyMissionsV2(jid){
    if(cash)await creditCash(c,jid,cash,'missions',ctx.today)
    if(exp)await grantExpInTransaction(c,jid,exp)
    const pet=await givePetExp(c,jid,petXp)
+   // Quadro de cinco desafios: somente a primeira conclusão efetivamente resgatada.
+   const natalStars=all&&claimed>0?await awardNatalStars(c,jid,'daily:'+ctx.today,'daily',{completed:true},{enabled:natalRuntimeEnabled()}):0
    if(claimed||drops.length)console.log('[MISSIONS V2 CLAIM]',JSON.stringify({jid,day:ctx.today,claimed,cash,exp,petXp:pet.petXp,boxes,drops}))
-   return {claimed,cash,exp,petXp:pet.petXp,boxes,drops,bonusAwarded:drops.some(x=>x.includes('x '))}
+   return {claimed,cash,exp,petXp:pet.petXp,boxes,drops,...(natalStars?{natalStars}:{}),bonusAwarded:drops.some(x=>x.includes('x '))}
  })
 }
 
