@@ -14,13 +14,18 @@ export function formatNatalMenu(s,now=Date.now()){
  if(s.phase!=='first'){
   lines.push(s.phase==='before'?'A primeira loja ainda não abriu.':'A primeira loja encerrou. Suas estrelas estão guardadas para a próxima loja.')
  }else{
-  lines.push('🎁 *LOJA — 01 A 24/12*')
+  lines.push('🎯 *MISSÕES DE NATAL — HOJE*')
+  for(const m of s.missions||[]){
+   const progress=m.unit==='segundos'?fmt(Math.floor(m.value/60))+'/'+fmt(m.target/60)+' min':fmt(m.value)+'/'+fmt(m.target)
+   lines.push((m.completed?'✅':'▫️')+' '+m.title+' — '+progress+' • +'+m.stars+' ⭐')
+  }
+  lines.push('Progresso diário; estrelas creditadas ao concluir cada meta, até 20 por dia.','Mineração: tempo de expedições concluídas soma no dia do resgate.','', '🎁 *LOJA — 01 A 24/12*')
   for(const p of s.products){
    const used=Object.entries(s.purchases).reduce((n,[id,q])=>n+(NATAL_PRODUCTS[id]?.group===p.group?Number(q):0),0)
    const left=Math.max(0,Math.min(s.limits[p.group]-used,p.family?2-Number(s.purchases[p.id]||0):Infinity))
    lines.push('*'+code(p)+'.* '+p.name+' — ⭐ '+p.price+' (restam '+left+')'+(p.effects?' • '+p.minutes+' min • '+effects(p):''))
   }
-  lines.push('','Para comprar: *!natal comprar NÚMERO*','Os limites são compartilhados por categoria.','⭐ Missões diárias completas: 5 | Raid manual 30–49: 2 | 50+: 4 | Mineração concluída ≥1h: 2 | Boss semanal vencido (10 mil de dano): 10.','Raidlote não gera estrelas.','Nova loja a partir de 25/12; reserve estrelas.')
+  lines.push('','Para comprar: *!natal comprar NÚMERO*','Os limites são compartilhados por categoria.','Cada meta conta uma vez por dia; Boss semanal mantém o requisito de dano.','Raidlote não gera estrelas.','Nova loja a partir de 25/12; reserve estrelas.')
  }
  lines.push('','⏳ *!ampulhetas* — consultar e ativar bônus pessoais.')
  return lines.join('\n')
