@@ -4,7 +4,7 @@ import {assertRebootItemAllowed,classesOnlyRebootEnabled,isRebootCollabItemId} f
 
 import {randomInt,randomUUID} from 'node:crypto'
 import {stoneLevels,stoneLevelValue,stoneRowValue,stoneUpgradeQuote,stoneUpgradeOutcome,stoneLevelLabel} from './stone-upgrade-policy.js'
-import {STONES,planStoneApplication} from './enchantment-stones-catalog.js'
+import {STONES,planStoneApplication,isPercentageStoneStat,limitStoneAttributePercent} from './enchantment-stones-catalog.js'
 export {STONES}
 const fm=n=>Number(n).toLocaleString('pt-BR')
 const itemRows=Object.entries(STONES).map(([id,v])=>[id,v.name,'Encantamento permanente: '+v.label+'. Até 3 pedras por equipamento.','consumable',0,v.rarity])
@@ -54,7 +54,7 @@ export async function initEnchantments(){
   try{return await initPromise}catch(e){initPromise=null;throw e}
 }
 export function sumEnchants(rows=[]){
-  const out={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,stones:[]}
+  const out={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,stones:[]}
   for(const r of rows){
     const stone=STONES[r.stone_id]
     if(!stone)continue
@@ -63,6 +63,8 @@ export function sumEnchants(rows=[]){
     out.stones.push({id:r.stone_id,itemId:r.item_id,quantity:n,label:stone.name,bonus:stoneLevels(r).map(lv=>'Lv.'+lv+' '+stoneLevelLabel(stone,lv)).join(' • '),levels:stoneLevels(r)})
   }
   out.damage=Math.min(.24,out.damage)
+  out.atkPct=limitStoneAttributePercent(out.atkPct)
+  out.defPct=limitStoneAttributePercent(out.defPct)
   return out
 }
 export async function getEquippedEnchants(queryable,jid,itemIds=[]){
@@ -112,7 +114,7 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null){
 }
 
 const ENCHANT_FLOW_MINUTES=5
-const percentageStoneIds=Object.keys(STONES).filter(id=>['damage','crit'].includes(STONES[id].stat))
+const percentageStoneIds=Object.keys(STONES).filter(id=>isPercentageStoneStat(STONES[id].stat))
 const fmtBonus=n=>Number(n.toFixed(2)).toLocaleString('pt-BR',{maximumFractionDigits:2})
 const nChoice=raw=>/^\d+$/.test(String(raw||''))?Number(raw):NaN
 
@@ -134,7 +136,8 @@ export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1
     hp:Number(base.hp||0),
     spd:Number(base.spd||0)+applied.spd,
     crit:Number(base.crit||0)+applied.crit,
-    damage:applied.damage
+    damage:applied.damage,
+    atkPct:applied.atkPct,defPct:applied.defPct
   }
   const plan=planStoneApplication(rows,stoneId)
   if(!plan)return null
@@ -145,9 +148,9 @@ export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1
 }
 const statDescriptions={
   atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],
-  spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO']
+  spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual']
 }
-const statValue=(key,value)=>fmtBonus((key==='crit'||key==='damage'?100:1)*Number(value||0))+(key==='crit'||key==='damage'?'%':'')
+const statValue=(key,value)=>fmtBonus((isPercentageStoneStat(key)?100:1)*Number(value||0))+(isPercentageStoneStat(key)?'%':'')
 function equipmentStatLine(stats){
   return Object.entries(statDescriptions)
     .filter(([key])=>Math.abs(Number(stats?.[key]||0))>1e-8)

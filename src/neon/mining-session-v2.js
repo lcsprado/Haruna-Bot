@@ -8,11 +8,20 @@ export const MINING_HOURLY=Object.freeze({
 })
 // Aço é a referência da nova curva; as demais picaretas preservam sua proporção.
 export const MINING_INCOME_VERSION=3
+export const MINING_POLICY_VERSION=4
+export const modernMiningPolicy=version=>[2,MINING_INCOME_VERSION,MINING_POLICY_VERSION].includes(Number(version))
+// Versões 2 e 3 mantêm a distribuição antiga e as sementes originais.
+export const PERCENT_STONE_TABLE=Object.freeze([
+ {id:'pedra_forca_alpha',weight:24},{id:'pedra_fortaleza_alpha',weight:19},
+ {id:'pedra_agilidade_alpha',weight:20},{id:'pedra_precisao_alpha',weight:15},
+ {id:'pedra_furia_alpha',weight:10},{id:'pedra_potencia_alpha',weight:6},
+ {id:'pedra_protecao_alpha',weight:6}
+].map(Object.freeze))
 const CASH_CURVE=Object.freeze([[0,0],[1800,2000],[3600,4500],[7200,10000],[14400,22000],[28800,48000],[43200,75000]])
 export function miningSessionCash(id,seconds,policyVersion=MINING_INCOME_VERSION){
  const hourly=MINING_HOURLY[id]?.cash
  if(!hourly||!Number.isSafeInteger(seconds)||seconds<0||seconds>43200)throw Error('Receita de mineração inválida.')
- if(Number(policyVersion)!==MINING_INCOME_VERSION)return Math.floor(hourly*seconds/3600)
+ if(![MINING_INCOME_VERSION,MINING_POLICY_VERSION].includes(Number(policyVersion)))return Math.floor(hourly*seconds/3600)
  const i=CASH_CURVE.findIndex(([t])=>seconds<=t)
  if(i===0)return 0
  const [t0,c0]=CASH_CURVE[i-1], [t1,c1]=CASH_CURVE[i]
@@ -40,11 +49,12 @@ export function miningSessionOutcome(row,now){
  if(!/^[0-9a-f]{64}$/.test(seed||'')||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||!Number.isSafeInteger(now)||end<=start||end-start>43200)throw Error('Expedição inválida.')
  const ticks=Math.floor(Math.max(0,Math.min(now,end)-start)/MINING_TICK_SECONDS),stones={}
  const chance=miningQuote(id).stoneChancePercent/100
+ const table=Number(row.policy_version)===MINING_POLICY_VERSION?PERCENT_STONE_TABLE:MINING_STONE_TABLE
  for(let i=0;i<ticks;i++){
   if(roll(seed,i,'drop')>=chance)continue
   const kind=roll(seed,i,'kind')*100
   let cumulative=0
-  const base=MINING_STONE_TABLE.find(s=>(cumulative+=s.weight)>kind)
+  const base=table.find(s=>(cumulative+=s.weight)>kind)
   const stone=miningStoneVariant(base.id,id,roll(seed,i,'rarity'))
   stones[stone]=(stones[stone]||0)+1
  }

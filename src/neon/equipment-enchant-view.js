@@ -1,7 +1,7 @@
 import {stoneRowValue} from './stone-upgrade-policy.js'
 // Apresentação: os encantamentos pertencem ao modelo e continuam após forjar.
 // Nunca altera atributos persistidos, pedras ou o estado de jogo.
-const displayFields=new Set(['atk','def','spd','crit'])
+const displayFields=new Set(['atk','def','spd','crit','atkPct','defPct'])
 export function gearStatsWithEnchants(base={},rows=[],stones={}){
   const out={...base}
   for(const row of rows||[]){
