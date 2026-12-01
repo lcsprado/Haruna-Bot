@@ -16,6 +16,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 01/12 — Revisão da proposta de compensação privada
+- Dono observou que farm noturno deve refletir balanceamento. Consulta somente leitura a sessões concluídas Raid 10 sob v2-relative-b1: referência de 8h (558 vitórias, R$ 160.704 após chaves/taxas, 80.352 EXP, 1.412 materiais, 13.950 XP pet) e 12h (657 vitórias, R$ 189.216 após chaves/taxas, 94.608 EXP, 1.627 materiais, 10.400 XP pet), sem descontar poções; referência histórica, não perda comprovada nem regra horária específica. Proposta revisada de cortesia igual equivalente aproximado a 6h de farm: R$ 100.000, 50.000 EXP, 5.000 XP pet, 800 fragmentos Raid 10, 1 Caixa Épica e 5 Poções Supremas de Pet por destinatário. Substitui proposta anterior de R$ 50 mil, pendente de aprovação dos valores e pet destinatário. Entrega privada, sem anúncio; nenhum crédito, envio, código ou deploy realizado.
+
 ## 01/12 — Proposta de compensação privada pela indisponibilidade
 - Dono pediu compensação apenas para dois jogadores identificados na solicitação, com entrega individual no privado e sem anúncio em grupo. Janela observada de erro WhatsApp 405 de 30/11 21:01:46 a 01/12 06:13:58 BRT (~9h12); backend e PostgreSQL permaneceram acessíveis. Consulta dos destinatários: dois Raidlotes cancelados com cancel_requested=true antes da indisponibilidade para um deles; nenhum lote afetado comprovado para os dois. Não tratar tempo offline como perda automática de renda/EXP nem repor pacote voluntariamente cancelado. Proposta de cortesia por jogador: R$ 50.000, 10.000 EXP base, 3 Caixas Épicas e 5 Poções Supremas de Pet, pendente de aprovação de valores; nada creditado ou enviado. Relay Web existente é restrito a grupo; recibo privado requer caminho específico com idempotência e confirmação de envio, não usar fila de grupo ou falsificar recibo de Raidlote. Não alterar nem publicar PR #490 por consequência.
 
