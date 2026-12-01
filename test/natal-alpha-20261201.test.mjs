@@ -1,3 +1,4 @@
+import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalStars,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier} from '../src/neon/natal-alpha.js'
@@ -101,4 +102,32 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,185)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'reserved')
  }finally{await db.end()}
+})
+
+test('WhatsApp: código permanece estável se pedra não estiver cadastrada e catálogo for serializado',()=>{
+ const products=JSON.parse(JSON.stringify(Object.values(NATAL_PRODUCTS))).filter(p=>p.id!=='stone_potencia')
+ const s={phase:'first',stars:100,earnedToday:5,dailyLimit:20,products,purchases:{},limits:NATAL_GROUP_LIMITS,holdings:{},activations:[]}
+ const menu=formatNatalMenu(s,now)
+ const boxCode=Object.keys(NATAL_PRODUCTS).indexOf('box')+1
+ assert.ok(menu.includes('*'+boxCode+'.* Caixa Épica'))
+ assert.equal(natalProductFromCode(String(boxCode)).id,'box')
+ assert.equal(natalProductFromCode('0'),undefined)
+ assert.equal(natalProductFromCode('1.5'),undefined)
+ assert.ok(formatNatalHourglasses(s,now).includes('Nenhuma disponível'))
+ assert.ok(formatNatalMenu({...s,phase:'reserved'},now).includes('estrelas estão guardadas'))
+})
+test('WhatsApp: comando explícito, identidade e chave de mensagem; sem efeitos se desabilitado',async()=>{
+ const calls=[],messages=[]
+ const opts={db:{},jid:'10000000001@s.whatsapp.net',cmd:'natal',args:['comprar','1'],requestKey:'group:message',reply:async m=>messages.push(m),action:async(...args)=>{calls.push(args);return {name:'Ampulheta',spent:35,balance:65}},enabled:true}
+ assert.equal(await handleNatalCommand({...opts,enabled:false}),true)
+ assert.equal(calls.length,0)
+ assert.equal(await handleNatalCommand({...opts,args:['comprar','0']}),true)
+ assert.equal(calls.length,0)
+ await assert.rejects(handleNatalCommand({...opts,requestKey:null}),/identificar/)
+ assert.equal(await handleNatalCommand(opts),true)
+ assert.deepEqual(calls[0],[opts.db,opts.jid,'buy','silver_xp','group:message'])
+ assert.ok(messages.at(-1).includes('Compra concluída'))
+ assert.equal(await handleNatalCommand({...opts,cmd:'ampulhetas',args:['usar',String(Object.keys(NATAL_PRODUCTS).indexOf('box')+1)]}),true)
+ assert.equal(calls.length,1)
+ assert.equal(await handleNatalCommand({...opts,cmd:'outro'}),false)
 })
