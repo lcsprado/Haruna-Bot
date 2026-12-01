@@ -1,7 +1,7 @@
 import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalStars,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalStars,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -101,6 +101,12 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+3600000}),1)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,185)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'reserved')
+  const start=NATAL_END/1000-1800,end=NATAL_END/1000+5400
+  await activate('silver_xp','act:4',NATAL_END+3600000)
+  const windows=await readNatalIntervals(db,jid,'xp',start,end,{enabled:true})
+  assert.deepEqual(windows,[{from:1800,to:7200,seconds:5400}])
+  assert.equal(await readNatalIntervals(db,other,'xp',start,end,{enabled:true}).then(x=>x.length),0)
+  assert.equal(await readNatalIntervals(db,jid,'xp',start,end,{enabled:false}).then(x=>x.length),0)
  }finally{await db.end()}
 })
 
@@ -130,4 +136,16 @@ test('WhatsApp: comando explícito, identidade e chave de mensagem; sem efeitos 
  assert.equal(await handleNatalCommand({...opts,cmd:'ampulhetas',args:['usar',String(Object.keys(NATAL_PRODUCTS).indexOf('box')+1)]}),true)
  assert.equal(calls.length,1)
  assert.equal(await handleNatalCommand({...opts,cmd:'outro'}),false)
+})
+
+test('recompensa longa: somente período efetivo, não duplica intervalo global',()=>{
+ const start=NATAL_START/1000,end=start+12*3600
+ const a={id:'silver_xp',startsAt:(end-1800)*1000,endsAt:(end+1800)*1000}
+ assert.deepEqual(natalIntervals([a],'xp',start,end),[{from:41400,to:43200,seconds:1800}])
+ assert.equal(natalLinearBonus(12000,43200,natalIntervals([a],'xp',start,end)),500)
+ assert.deepEqual(natalIntervals([a],'dinheiro',start,end),[])
+ const global={from:40500,to:42300}
+ assert.deepEqual(natalIntervals([a],'xp',start,end,global),[{from:40500,to:43200,seconds:2700}])
+ assert.equal(natalLinearBonus(12000,43200,natalIntervals([a],'xp',start,end,global)),750)
+ assert.deepEqual(natalIntervals([a],'xp',start,end-3600),[])
 })
