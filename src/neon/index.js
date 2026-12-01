@@ -1742,7 +1742,7 @@ const petCrit=Number(combatPets.active.crit||0)
 const baseAtk=Math.max(0,Number(p.base_atk||0))
 const gearAtk=Math.max(0,Math.round(Number(p.equipment_atk||0)))
 const sealAtk=Number(p.attack_pct_bonus||0)>0?`\n🔥 Selo de Potência Alpha: *+${Math.round(Number(p.attack_pct_bonus)*100)}% ATK*`:''
-const stonePctText=[Number(p.stone_atk_pct||0)>0?'⚔️ +'+(Number(p.stone_atk_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% ATK':null,Number(p.stone_def_pct||0)>0?'🛡️ +'+(Number(p.stone_def_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% DEF':null].filter(Boolean).join(' • ')
+const stonePctText=[Number(p.stone_atk_pct||0)>0?'⚔️ +'+(Number(p.stone_atk_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% ATK':null,Number(p.stone_def_pct||0)>0?'🛡️ +'+(Number(p.stone_def_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% DEF':null,Number(p.stone_hp_pct||0)>0?'❤️ +'+(Number(p.stone_hp_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% HP':null].filter(Boolean).join(' • ')
 const stonePctLine=stonePctText?'\n💎 Encantos: '+stonePctText:''
 const passive=heroSheet?{}:(getClassPassive(p.class_id,p.class_applied)||{})
 const classId=String(p.class_id||'').toLowerCase()
@@ -4595,7 +4595,7 @@ await reply(
 )
 }
 const EQUIPMENT_BONUS_FIELDS={
-atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],spd:['💨','VEL'],crit:['🎯','CRIT'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],critResist:['🛡️','RESIST. CRIT (p.p.)'],critGuard:['🧱','PROTEÇÃO DO BÔNUS CRÍTICO']
+atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],spd:['💨','VEL'],crit:['🎯','CRIT'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual'],critResist:['🛡️','RESIST. CRIT (p.p.)'],critGuard:['🧱','PROTEÇÃO DO BÔNUS CRÍTICO']
 }
 const gearStatKeys=category=>{
 const primary=category==='weapon'?'atk':category==='boots'?'spd':category==='shield'?'critResist':'def'
@@ -4603,7 +4603,7 @@ return [primary,...Object.keys(EQUIPMENT_BONUS_FIELDS).filter(key=>key!==primary
 }
 const gearStatValue=(key,value)=>{
 const n=Number(value||0)
-return ['crit','critResist','critGuard','atkPct','defPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(n)
+return ['crit','critResist','critGuard','atkPct','defPct','hpPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(n)
 }
 const gearStatsText=(stats,category)=>{
 const keys=gearStatKeys(category)

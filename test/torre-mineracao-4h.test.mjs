@@ -134,8 +134,8 @@ test('precificacao segue faixas da economia real; somente 3 picaretas de loja sa
  }
 })
 
-test('28 pedras: raridade condicional, bônus e compatibilidade preservados',()=>{
- assert.equal(Object.keys(STONES).length,28)
+test('32 pedras: raridade condicional, bônus e compatibilidade preservados',()=>{
+ assert.equal(Object.keys(STONES).length,32)
  assert.equal(STONES.pedra_forca_alpha.value,5)
  assert.equal(STONES.pedra_forca_lendaria_alpha.value,35)
  assert.equal(STONES.pedra_furia_lendaria_alpha.value,.10)
@@ -214,9 +214,9 @@ test('12h disponíveis com resistência e opções limitadas ao saldo',()=>{
 })
 
 
-import {enchantedAttack,enchantedDefense,limitStoneAttributePercent} from '../src/neon/enchantment-stones-catalog.js'
+import {enchantedAttack,enchantedDefense,enchantedMaxHp,limitStoneAttributePercent} from '../src/neon/enchantment-stones-catalog.js'
 import {stoneLevelLabel,stoneLevelValue} from '../src/neon/stone-upgrade-policy.js'
-import {MINING_POLICY_VERSION,PERCENT_STONE_TABLE,modernMiningPolicy,miningSessionCash} from '../src/neon/mining-session-v2.js'
+import {MINING_POLICY_VERSION,PERCENT_STONE_TABLE,VITALITY_STONE_TABLE,modernMiningPolicy,miningSessionCash} from '../src/neon/mining-session-v2.js'
 test('Potência e Proteção: valores, compatibilidade, níveis e limite percentual compartilhado',()=>{
  for(const [family,stat,categories] of [['potencia','atkPct',['weapon']],['protecao','defPct',['armor','helmet']]]){
   const stones=['','_rara','_epica','_lendaria'].map(s=>STONES['pedra_'+family+s+'_alpha'])
@@ -236,8 +236,8 @@ test('Potência e Proteção: valores, compatibilidade, níveis e limite percent
  assert.equal(limitStoneAttributePercent(.28),.14)
 })
 test('mineração v4: novas famílias sem alterar renda, frequência ou sementes de versões antigas',()=>{
- assert.equal(MINING_POLICY_VERSION,4)
- assert.ok([2,3,4].every(modernMiningPolicy))
+ assert.equal(MINING_POLICY_VERSION,5)
+ assert.ok([2,3,4,5].every(modernMiningPolicy))
  assert.equal(PERCENT_STONE_TABLE.reduce((sum,s)=>sum+s.weight,0),100)
  const row={pickaxe_id:'obsidiana',started_at:100,ends_at:43300,roll_seed:'ab'.repeat(32)}
  const old=miningSessionOutcome({...row,policy_version:3},43300)
@@ -255,4 +255,33 @@ test('mineração v4: novas famílias sem alterar renda, frequência ou sementes
   if(Object.keys(r.stones).some(id=>id.includes('potencia')||id.includes('protecao')))found=true
  }
  assert.ok(found)
+})
+
+
+test('Vitalidade: HP percentual, raridades, limite e espaços compartilhados',()=>{
+ const stones=['','_rara','_epica','_lendaria'].map(s=>STONES['pedra_vitalidade'+s+'_alpha'])
+ assert.deepEqual(stones.map(s=>s.value),[.01,.02,.04,.05])
+ assert.ok(stones.every(s=>s.stat==='hpPct'&&s.categories.join(',')==='armor,helmet'))
+ assert.equal(Number(stoneLevelValue(stones[3].value,10).toFixed(6)),.07)
+ assert.match(stoneLevelLabel(stones[3],10),/7.*% HP/)
+ assert.equal(enchantedMaxHp(1000,.14),1140)
+ assert.equal(enchantedMaxHp(1000,.28),1140)
+ assert.equal(enchantedMaxHp(1000,0),1000)
+ assert.equal(planStoneApplication([{stone_id:'pedra_protecao_alpha',quantity:2}],'pedra_vitalidade_alpha'),null)
+ assert.deepEqual(planStoneApplication([{stone_id:'pedra_vitalidade_alpha',quantity:2}],'pedra_vitalidade_rara_alpha'),{replaceId:'pedra_vitalidade_alpha',totalAfter:2})
+})
+test('mineração v5: chance total e renda iguais; v4 mantém sorteios sem Vitalidade',()=>{
+ assert.equal(VITALITY_STONE_TABLE.reduce((n,s)=>n+s.weight,0),100)
+ for(const id of ['potencia','protecao','vitalidade']) assert.equal(VITALITY_STONE_TABLE.find(s=>s.id==='pedra_'+id+'_alpha').weight,6)
+ let found=false
+ for(let i=0;i<30;i++){
+  const row={pickaxe_id:'obsidiana',started_at:100,ends_at:43300,roll_seed:i.toString(16).padStart(64,'0')}
+  const a=miningSessionOutcome({...row,policy_version:4},43300),b=miningSessionOutcome({...row,policy_version:5},43300)
+  assert.equal(a.cash,b.cash);assert.equal(a.xp,b.xp)
+  assert.equal(Object.values(a.stones).reduce((x,y)=>x+y,0),Object.values(b.stones).reduce((x,y)=>x+y,0))
+  assert.ok(Object.keys(a.stones).every(id=>!id.includes('vitalidade')))
+  assert.deepEqual(a,miningSessionOutcome({...row,policy_version:4},99999))
+  if(Object.keys(b.stones).some(id=>id.includes('vitalidade')))found=true
+ }
+ assert.ok(found);assert.equal(miningSessionCash('aco',43200,5),75000)
 })

@@ -278,3 +278,22 @@ test('percentuais entram no cálculo real do perfil, acumulador de combate e pr�
  assert.equal(preview.after.atkPct,.02)
  assert.equal(sumEnchants(rows).defPct,.14)
 })
+
+
+import {classCombatHp,classPersistentHp} from '../src/neon/class-combat-balance.js'
+test('Vitalidade mantém HP persistido, escala o HP atual sem curar e respeita teto global',async()=>{
+ const p={atk:1000,def:800,hp:500,max_hp:1000,spd:10,class_applied:false,class_id:'warrior'}
+ const rows=[{stone_id:'pedra_vitalidade_lendaria_alpha',quantity:2,upgrade_levels:[10,10]},{stone_id:'pedra_vitalidade_epica_alpha',quantity:2}]
+ const base=calculateCombatEquipment(p),withStones=calculateCombatEquipment(p,{}, {},rows)
+ assert.equal(withStones.effective_max_hp,Math.round(base.effective_max_hp*1.14))
+ assert.equal(withStones.effective_hp,570)
+ assert.equal(withStones.stone_hp_pct,.14)
+ assert.equal(withStones.equipment_hp,base.equipment_hp)
+ assert.equal(classPersistentHp(withStones.effective_hp,withStones.effective_max_hp,p.max_hp),500)
+ assert.equal(classCombatHp(0,p.max_hp,withStones.effective_max_hp),0)
+ assert.equal(classCombatHp(p.max_hp,p.max_hp,withStones.effective_max_hp),withStones.effective_max_hp)
+ assert.equal(sumEnchants(rows).hpPct,.14)
+ assert.equal((await getEquippedEnchants({query:async()=>({rows})},'test-player',[])).hpPct,.14)
+ const gear=gearStatsWithEnchants({hp:200},[rows[0]],STONES)
+ assert.equal(gear.hp,200);assert.ok(Math.abs(gear.hpPct-.14)<1e-9)
+})
