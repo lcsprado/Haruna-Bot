@@ -26,6 +26,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 01/12 — Autocura econômica V2 publicada (PR #491)
+- Autorização explícita do dono; CI final 18 aprovados, 1 ignorado, 0 falhas; suíte economia/autocura 37 testes. Merge d1f2f4910ae8f12e26a108545510ff1c00ef9a26, Render dep-dc7b49gm7kps73dr07cg live 08:41:12 BRT, PostgreSQL conectado, lock exclusivo e sessão preservados, versão Web obtida da fonte oficial, WhatsApp CONECTADO E AUTENTICADO às 08:41:45 com sincronização concluída. As duas minerações mantiveram timestamps; Raidlote 40 passou de 2 tentativas/1 vitória para 3/2; Raid manual 50 manteve início, avançou rodada 19→27 e runner recuperado. Apenas lógica de escolha V2 por custo/HP útil e testes foram publicados. Sem mudanças em preços, cura, coleiras, Full emergencial, inventário, Web ou outros projetos; pedras percentuais e Natal não incluídos. A/B isolado 120→48 poções, R$132.000→115.200, mesmo HP recuperado e final. Efeito em consumo real pós-deploy ainda precisa ser observado; não garantir percentuais em produção. Rollback executável #489 21a5676c617d786786a168e1368d51d6afa88503.
+
 ## 01/12 — PR #491 integrado, deploy de autocura autorizado e iniciado
 - Dono autorizou publicar. CI do candidato b9e6bd224ddc885b822bcec2cc4aae2e20181f5f finalizado: 18 aprovados, 1 ignorado, 0 falhas; 37 testes da suíte economia/autocura. Diff entre produção #489 e merge d1f2f4910ae8f12e26a108545510ff1c00ef9a26 confirmado: apenas pet-potion-economy.js, teste correspondente e documentação. Render summoner 7 deploy dep-dc7b49gm7kps73dr07cg iniciado 08:40:22 BRT. Pré-deploy: 2 minerações, 1 lote Raid40 (2 tentativas/1 vitória), 1 Raid manual Lv50 (rodada19), nenhum Boss auto/evento. Sem deploy Web, sem SQL de escrita, sem integração de pedras/Natal. Rollback executável anterior 21a5676c617d786786a168e1368d51d6afa88503. Próximo: confirmar live, WhatsApp autenticado e preservação das atividades antes de declarar conclusão.
 
