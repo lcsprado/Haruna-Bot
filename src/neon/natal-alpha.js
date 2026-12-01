@@ -38,7 +38,7 @@ export function natalStars(kind,{level=0,seconds=0,manual=false,won=false,comple
  return 0
 }
 export function natalPurchasePlan(id,{balance=0,purchases={},available=true}={}){
- const p=NATAL_PRODUCTS[id]
+ const p=Object.hasOwn(NATAL_PRODUCTS,id)?NATAL_PRODUCTS[id]:null
  if(!p||!available)throw Error('Item indisponível.')
  const bought=Object.entries(purchases).reduce((sum,[key,n])=>sum+(NATAL_PRODUCTS[key]?.group===p.group?Number(n):0),0)
  if(bought>=NATAL_GROUP_LIMITS[p.group]||(p.family&&Number(purchases[id]||0)>=2))throw Error('Limite de compra atingido.')
@@ -49,7 +49,7 @@ export function natalActiveEffects(activations,now=Date.now()){
  return new Set((activations||[]).filter(a=>Number(a.startsAt)<=now&&now<Number(a.endsAt)).flatMap(a=>NATAL_PRODUCTS[a.id]?.effects||[]))
 }
 export function natalActivationPlan(id,activations,now=Date.now(),legacyXpActive=false){
- const p=NATAL_PRODUCTS[id]
+ const p=Object.hasOwn(NATAL_PRODUCTS,id)?NATAL_PRODUCTS[id]:null
  if(!p?.effects)throw Error('Ampulheta inválida.')
  const active=natalActiveEffects(activations,now)
  if(legacyXpActive)active.add('xp')
@@ -112,8 +112,10 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
 export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
  if(!enabled)throw Error('Natal Alpha ainda não está ativo.')
  assertKey(key)
+ if(!canonicalJid(jid))throw Error('Conta inválida.')
+ await c.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
  if(!await eligible(c,jid))throw Error('Escolha uma classe e vincule sua conta antes de comprar.')
- const p=NATAL_PRODUCTS[id]
+ const p=Object.hasOwn(NATAL_PRODUCTS,id)?NATAL_PRODUCTS[id]:null
  if(!p)throw Error('Item indisponível.')
  const available=Boolean(!p.itemId||(await c.query('SELECT 1 FROM items WHERE id=$1',[p.itemId])).rowCount)
  // Bloqueia o inventário antes da conta sazonal, na mesma ordem da liquidação de recompensas.
