@@ -13,7 +13,7 @@ const families=[
 ]
 export function isPercentageStoneStat(stat){return ['crit','damage','atkPct','defPct'].includes(stat)}
 export const STONE_ATTRIBUTE_PERCENT_CAP=.14
-export function limitStoneAttributePercent(value){return Math.max(0,Math.min(STONE_ATTRIBUTE_PERCENT_CAP,Number(value)||0))}
+export function limitStoneAttributePercent(value){return Math.round(Math.max(0,Math.min(STONE_ATTRIBUTE_PERCENT_CAP,Number(value)||0))*1e8)/1e8}
 // Fixed attributes and separate passive seal are preserved; stone percentages add before multiplying.
 export function enchantedAttack(base,stonePct=0,sealPct=0){return Math.round(Number(base)*(1+limitStoneAttributePercent(stonePct)+Number(sealPct||0)))}
 export function enchantedDefense(base,stonePct=0){const pct=limitStoneAttributePercent(stonePct);return pct?Math.round(Number(base)*(1+pct)):Number(base)}
