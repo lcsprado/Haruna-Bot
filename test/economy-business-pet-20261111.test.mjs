@@ -122,3 +122,65 @@ test('Raid preventiva, revival e Boss usam a mesma regra com HP real',()=>{
  assert.match(games,/imminentDamage:petCollarEstimate\(Math\.ceil\(Number\(bossAtk\|\|0\)\*\.52\),classesOnlyRebootEnabled\(\)\?pet\.collar_id:null\)/)
  assert.equal(games.split('petCollarEstimate(estimatedRaidPetHit(cfg.level,cfg.atk,{mode:s.mode}),p.pet?.collarId)').length-1,3)
 })
+
+
+// Testes explícitos da V2; os cenários históricos acima mantêm a V1.
+const epic='pocao_pet_epica',rare='pocao_pet_rara'
+test('V2 escolhe Suprema em vez de Épica quando aproveita a cura e ambas são seguras',()=>{
+ const rows=potionRows([epic,s,f])
+ const ctx={currentHp:950,maxHp:2775,imminentDamage:40,enabled:true}
+ const chosen=chooseEconomicPetPotion(rows,1825,ctx)
+ assert.equal(chosen.item_id,s)
+ assert.equal(chosen.price,2400)
+ assert.equal(chosen.heal,800)
+})
+test('V2 evita desperdício de HP em pet pequeno, usa menor custo por cura efetiva',()=>{
+ const rows=potionRows([rare,epic,s,f])
+ const chosen=chooseEconomicPetPotion(rows,350,{currentHp:150,maxHp:500,imminentDamage:50,enabled:true})
+ assert.equal(chosen.item_id,epic)
+ assert.equal(chosen.price,1100)
+ assert.equal(chooseEconomicPetPotion(rows,0,{currentHp:500,maxHp:500,enabled:true}),null)
+})
+test('V2 mantém Full para nocaute/emergência, respeita estoque e horizonte de segurança',()=>{
+ const rows=potionRows([epic,s,f])
+ const select=(hp,hit,stock=rows)=>chooseEconomicPetPotion(stock,2775-hp,{currentHp:hp,maxHp:2775,imminentDamage:hit,enabled:true})
+ assert.equal(select(0,80).item_id,f)
+ assert.equal(select(20,500).item_id,f)
+ assert.equal(select(950,40,rows.filter(x=>x.item_id!==s)).item_id,epic)
+ assert.equal(select(950,40,[]),null)
+ assert.equal(select(950,40,[{item_id:s,quantity:0},{item_id:epic,quantity:1}]).item_id,epic)
+ assert.equal(select(10,500,[{item_id:s,quantity:1}]).item_id,s)
+})
+test('V2 A/B isolado: mesmo dano, HP inicial, estoque e preços; menor custo e menos poções no farm longo',()=>{
+ // Comparador anterior: menor preço unitário entre opções sustentáveis.
+ // Todas as rodadas deste cenário são não letais e ambas as poções
+ // cruzam o limiar de 35% + dois golpes.
+ const maxHp=2775,threshold=Math.ceil(maxHp*.35)
+ const simulate=modern=>{
+  let hp=maxHp,cost=0,uses=0,healed=0
+  const rows=potionRows([epic,s]).map(x=>({...x,quantity:1000}))
+  for(let i=0;i<1000;i++){
+   const hit=[30,35,40,45,50][i%5]
+   hp-=hit
+   assert.ok(hp>0)
+   if(hp/maxHp>=.35)continue
+   const chosen=modern
+    ? chooseEconomicPetPotion(rows,maxHp-hp,{currentHp:hp,maxHp,imminentDamage:50,enabled:true})
+    : [{item_id:epic,price:1100,heal:320},{item_id:s,price:2400,heal:800}].find(x=>Math.min(maxHp,hp+x.heal)>=threshold+100)
+   assert.ok(chosen)
+   const before=hp
+   hp=Math.min(maxHp,hp+chosen.heal)
+   healed+=hp-before
+   cost+=chosen.price
+   uses++
+   rows.find(x=>x.item_id===chosen.item_id).quantity--
+  }
+  return {hp,cost,uses,healed}
+ }
+ const old=simulate(false),next=simulate(true)
+ assert.ok(next.cost<old.cost)
+ assert.ok(next.uses<old.uses)
+ assert.ok(next.hp>=threshold&&old.hp>=threshold)
+ assert.ok(next.cost/next.healed<old.cost/old.healed)
+ console.log('A/B V2 autocura',JSON.stringify({old,next}))
+})
