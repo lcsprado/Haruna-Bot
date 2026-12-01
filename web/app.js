@@ -19,6 +19,7 @@ const ui = {
   eventCenterLoading: false,
   eventCenterError: '',
   eventTab: 'active',
+  natalTab: 'shop',
   lastResult: null,
   lootReveal: null,
   page: 'home',
@@ -890,7 +891,7 @@ async function openWebCode(code){
 
 async function finishWebLogin(session){
   if(!session?.token)throw new Error('O servidor não confirmou a sessão.');
-  natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;
+  natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.eventTab='active';ui.natalTab='shop';ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;
   ui.token=session.token;
   localStorage.setItem(TOKEN_KEY,ui.token);
   pendingWebCode='';
@@ -975,15 +976,16 @@ async function syncBossLive(){
 
 async function loadBingoV2(){
   if(!ui.token||ui.bingoV2Loading)return;
+  const token=ui.token;
   ui.bingoV2Loading=true;
   try{
     const response=await api('/api/v1/me/bingo-v2');
+    if(ui.token!==token)return;
     ui.bingoV2=response.data||null;
   }catch(err){
-    ui.bingoV2={enabled:false,requiresApproval:true,error:String(err.message||'Consulta indisponível')};
+    if(ui.token===token)ui.bingoV2=null;
   }finally{
-    ui.bingoV2Loading=false;
-    if(ui.page==='events'&&ui.data&&ui.catalog)render();
+    if(ui.token===token){ui.bingoV2Loading=false;if(ui.page==='events'&&ui.data&&ui.catalog)render();}
   }
 }
 async function buyBingoV2Web(){
@@ -2966,7 +2968,8 @@ function renderBingoV2Card(){
  const card=b.card?'<div class="event-center-player"><strong>Sua cartela</strong><div class="event-center-pieces">'+
    b.card.map(n=>'<span>'+(n==null?'⭐ LIV':(marked.has(n)?'✅ ':'○ ')+num(n))+'</span>').join('')+
    '</div></div>':'<p class="muted">Você ainda não comprou sua cartela.</p>';
- const register=b.phase==='registration'&&Date.now()<Number(b.startAt||0)&&!b.card;
+ const register=b.phase==='registration'&&Date.now()<Number(b.startAt||0)&&Date.now()<Number(b.endAt||0)&&!b.card;
+ const closed=['completed','cancelled'].includes(b.phase)||Number(b.endAt)<=Date.now();
  const prizes=Object.entries(b.prizes||{}).map(([name,x])=>'<span>'+esc(name)+' • '+money(x.amount||0)+'</span>').join('');
  return '<section class="event-center-section"><div class="card"><div class="section-title"><h3>🎰 Bingo Alpha 2.0</h3>'+
   '<small>'+esc(({registration:'Inscrições abertas',running:'Em andamento',completed:'Encerrado',cancelled:'Cancelado'})[b.phase]||'Edição anterior')+'</small></div>'+
@@ -2974,10 +2977,10 @@ function renderBingoV2Card(){
   '<p class="muted">Início: '+new Date(Number(b.startAt)).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+
   ' • '+num((b.drawn||[]).length)+'/'+num(b.numberCount||40)+' números sorteados</p>'+card+
   (prizes?'<div class="event-center-pieces">'+prizes+'</div>':'')+
-  '<div class="hero-actions"><button class="btn primary" data-bingo-v2-buy'+
+  (closed?'':'<div class="hero-actions"><button class="btn primary" data-bingo-v2-buy'+
     (register&&!ui.bingoV2Busy?'':' disabled')+'>'+
     (b.card?'Cartela adquirida':register?'Comprar cartela por '+money(b.price||500):'Inscrições fechadas')+'</button>'+
-  '<button class="btn" data-bingo-v2-refresh>Atualizar</button></div></div></section>';
+  '<button class="btn" data-bingo-v2-refresh>Atualizar</button></div>')+'</div></section>';
 }
 
 const natalPending=new Map();
@@ -2987,6 +2990,7 @@ const natalLabels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Di
 function renderNatalCard(s){
   if(!s)return '';
   const catalog=s.products||[],holdings=s.holdings||{},purchases=s.purchases||{};
+  const tab=ui.natalTab||'shop';
   const effects=p=>(p.effects||[]).map(e=>'2× '+(natalLabels[e]||e)).join(' + ');
   const row=(p,kind)=>{
     const used=catalog.filter(q=>q.group===p.group).reduce((n,q)=>n+Number(purchases[q.id]||0),0);
@@ -2997,9 +3001,10 @@ function renderNatalCard(s){
     return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.effects?effects(p)+' • '+p.minutes+' min':('Quantidade: '+p.quantity))+' • '+(kind==='buy'?'Restam '+num(left)+' compras':'Estoque ×'+num(owned))+'</small></div><button class="btn primary" data-natal-'+kind+'="'+esc(p.id)+'" '+(disabled?'disabled':'')+'>'+(kind==='buy'?'⭐ '+num(p.price):'Ativar')+'</button></div>';
   };
   const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
-  return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div>'+
-    '<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>')+
-    '<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p><details class="event-center-ranking"><summary>Como ganhar estrelas e usar bônus</summary><p>Quadro diário resgatado: +5 ⭐ • Raid manual Lv.30–49: +2 ⭐ • Raid manual Lv.50+: +4 ⭐ • Mineração concluída de 1h+: +2 ⭐ • Boss semanal vencido com 10 mil de dano: +10 ⭐. Limite de 20 por dia. Raidlote não gera estrelas.</p><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p></details></section>';
+  const shop='<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>');
+  const bag='<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p>';
+  const rules='<h4>Como ganhar estrelas</h4><div class="list"><div class="list-row"><span>Quadro diário completo e resgatado</span><strong>+5 ⭐</strong></div><div class="list-row"><span>Raid manual vencida Lv.30–49</span><strong>+2 ⭐</strong></div><div class="list-row"><span>Raid manual vencida Lv.50+</span><strong>+4 ⭐</strong></div><div class="list-row"><span>Mineração concluída de 1h ou mais</span><strong>+2 ⭐</strong></div><div class="list-row"><span>Boss semanal vencido (10 mil de dano)</span><strong>+10 ⭐</strong></div></div><p>Até 20 estrelas por dia, sem Raidlote.</p><h4>Como funcionam os bônus</h4><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p>';
+  return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div><div class="event-tabs">'+[['shop','🎁 Loja'],['bag','⏳ Ampulhetas'],['rules','Como ganhar']].map(([id,label])=>'<button class="btn '+(tab===id?'primary':'')+'" data-natal-tab="'+id+'" aria-pressed="'+(tab===id)+'">'+label+'</button>').join('')+'</div>'+(tab==='bag'?bag:tab==='rules'?rules:shop)+'</section>';
 }
 async function natalWebAction(action,id){
   if(natalBusy||ui.eventCenterLoading||!ui.token)return;
@@ -3500,6 +3505,7 @@ function render(){
 }
 
 function bind(){
+  document.querySelectorAll('[data-natal-tab]').forEach(x=>x.onclick=()=>{ui.natalTab=x.dataset.natalTab;render();});
   document.querySelectorAll('[data-event-tab]').forEach(x=>x.onclick=()=>{ui.eventTab=x.dataset.eventTab;render();});
   document.querySelectorAll('[data-natal-buy]').forEach(x=>x.onclick=()=>natalWebAction('buy',x.dataset.natalBuy));
   document.querySelectorAll('[data-natal-activate]').forEach(x=>x.onclick=()=>natalWebAction('activate',x.dataset.natalActivate));

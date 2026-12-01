@@ -1,3 +1,4 @@
+import {getWebEventCenter} from '../src/neon/web-event-center.js'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {applyV2OwnerEvent,applyV2PetXpEvent} from '../src/neon/reboot-pet-xp-event.js'
@@ -217,11 +218,15 @@ test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e vira
  assert.match(html,/Estrelas hoje: 20\/20/)
  assert.match(html,/data-natal-buy="silver_xp" disabled/)
  assert.match(html,/data-natal-buy="gold_xp" >/)
- assert.match(html,/data-natal-activate="silver_xp" >/)
+ assert.doesNotMatch(html,/data-natal-activate=/)
+ ui.natalTab='bag'
+ assert.match(render(s),/data-natal-activate="silver_xp" >/)
  assert.match(render({...s,activations:[{id:'supreme',startsAt:now-1,endsAt:now+60000}]}),/data-natal-activate="silver_xp" disabled/)
  const reserved=render({...s,phase:'reserved'})
  assert.doesNotMatch(reserved,/data-natal-buy=/)
  assert.match(reserved,/data-natal-activate="silver_xp"/)
+ ui.natalTab='shop';assert.doesNotMatch(render({...s,phase:'reserved'}),/data-natal-buy=/)
+ ui.natalTab='rules';assert.match(render(s),/Como ganhar estrelas/)
  assert.equal(render(null),'')
 })
 test('Web Natal: uma operação por vez, retry conserva chave e usa estado autoritativo',async()=>{
@@ -286,4 +291,28 @@ test('Central Web separa ativos, agenda, histórico e Natal sem exibir Bingo ind
  ui.eventTab='upcoming';assert.match(render(),/Superboss 2.0/)
  ui.eventTab='natal';assert.match(render(),/Loja natalina/)
  ui.eventTab='finished';assert.match(render(),/Nenhum evento encerrado/)
+})
+
+test('Central V2 consulta apenas chaves de bônus autorizadas, não expõe registros expirados ou privados',async()=>{
+ const queries=[]
+ const db={query:async(sql,args)=>{
+  queries.push({sql,args})
+  return {rows:[
+   {key:'owner_event_v2:xp',value:{id:'active',startsAt:now-60000,endsAt:now+60000,multiplier:3,internal:'secret'}},
+   {key:'owner_event_v2:pet',value:{startsAt:now+60000,endsAt:now+120000,multiplier:2}},
+   {key:'owner_event_v2:dinheiro',value:{startsAt:now-120000,endsAt:now-60000,multiplier:2}},
+   {key:'owner_event_v2:xp:budget:private',value:{startsAt:now-60000,endsAt:now+60000,multiplier:3}},
+   {key:'owner_event_v2:sorte',value:{startsAt:now+60000,endsAt:now+30000,multiplier:2}}
+  ]}
+ }}
+ const data=await getWebEventCenter(db,'not-used',now,{reboot:true})
+ assert.equal(queries.length,1)
+ assert.match(queries[0].sql,/WHERE key=ANY/)
+ assert.equal(queries[0].args[0].length,8)
+ assert.deepEqual(data.ownerEvents.map(e=>e.type),['xp','pet'])
+ assert.equal(data.ownerEvents[0].multiplier,3)
+ assert.doesNotMatch(JSON.stringify(data),/secret|private/)
+ assert.equal(data.weeklyBoss.startsAt,Date.parse('2026-12-04T00:01:00-03:00'))
+ assert.equal(data.weeklyBoss.endsAt,Date.parse('2026-12-06T00:00:00-03:00'))
+ assert.equal(data.mimic,null)
 })
