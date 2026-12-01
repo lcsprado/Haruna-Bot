@@ -1,3 +1,4 @@
+import {V2_OWNER_EVENT_POLICIES,v2OwnerEventKey} from './reboot-pet-xp-event.js'
 import {PECADOS_EDITIONS,PECADOS_BOSS_PHASES,PECADOS_ESSENCES_PER_PHASE,PECADOS_FULL_CLEAR_BONUS_ESSENCES,PECADOS_MIN_BOSS_DAMAGE,pecadosEditionCompletionBonus} from './sete-pecados-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {v2WeeklyBossConfig,V2_WEEKLY_BOSS_REBALANCE_START,V2_COMMON_BOSS} from './reboot-pve-policy.js'
@@ -102,7 +103,18 @@ export async function getWebEventCenter(db,jid,now=Date.now(),{reboot=classesOnl
     friday.setUTCDate(friday.getUTCDate()+daysToFriday)
     const weekendKey=friday.toISOString().slice(0,10)
     const cashPool=weekendKey>=V2_WEEKLY_BOSS_REBALANCE_START?V2_EVENT_BUDGET.weeklyBossPool:40000
-    return {rebootV2:true,sevenSins:[],mimic:null,saturdayRaid:null,weeklyBoss:{...v2WeeklyBossConfig(weekendKey),cashPool,weekendKey,schedule:'Sexta 00:01 a sábado 23:59 (Brasília)'},commonBoss:{...V2_COMMON_BOSS},generatedAt:now,readOnly:true}
+    const startsAt=Date.parse(weekendKey+'T00:01:00-03:00'),endsAt=startsAt+2*86400000-60000
+    let ownerEvents=[]
+    try{
+      const types=Object.keys(V2_OWNER_EVENT_POLICIES)
+      const {rows}=await db.query("SELECT key,value FROM trevo_settings WHERE key=ANY($1::text[])",[types.map(v2OwnerEventKey)])
+      ownerEvents=rows.flatMap(({key,value})=>{
+        const type=types.find(t=>v2OwnerEventKey(t)===key),policy=V2_OWNER_EVENT_POLICIES[type]
+        const start=Number(value?.startsAt),end=Number(value?.endsAt),multiplier=Number(value?.multiplier)
+        return policy&&Number.isFinite(start)&&Number.isFinite(end)&&start>0&&end>Math.max(now,start)&&Number.isFinite(multiplier)&&multiplier>1?[{type,startsAt:start,endsAt:end,multiplier:Math.min(multiplier,policy.max),scope:policy.scope}]:[]
+      })
+    }catch(err){console.warn('[Web Event Center] bônus temporários indisponíveis',err?.code||'unavailable')}
+    return {rebootV2:true,sevenSins:[],mimic:null,saturdayRaid:null,ownerEvents,weeklyBoss:{...v2WeeklyBossConfig(weekendKey),cashPool,weekendKey,startsAt,endsAt,schedule:'Sexta 00:01 a sábado 23:59 (Brasília)'},commonBoss:{...V2_COMMON_BOSS},generatedAt:now,readOnly:true}
   }
   const event={sevenSins:buildSevenSinsSchedule(now,{reboot}),mimic:normalizeMimicSnapshot(null,now),saturdayRaid:{
     id:SATURDAY_WEB_EVENT.id,name:SATURDAY_WEB_EVENT.name,

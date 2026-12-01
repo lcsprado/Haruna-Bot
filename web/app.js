@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261201-natal';
+const WEB_ASSET_ID='alpha-web-reboot-20261201-natal-events';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -18,6 +18,7 @@ const ui = {
   eventCenterFetchedAt: 0,
   eventCenterLoading: false,
   eventCenterError: '',
+  eventTab: 'active',
   lastResult: null,
   lootReveal: null,
   page: 'home',
@@ -2960,11 +2961,7 @@ function eventCenterMimicCard(mimic){
 }
 function renderBingoV2Card(){
  const b=ui.bingoV2;
- if(!b?.enabled&&!b?.requiresApproval)return '';
- if(!b.enabled||!b.available)return '<section class="event-center-section"><div class="card">'+
-  '<h3>🎰 Bingo 2.0</h3><p class="muted">'+
-  (b.error?esc(b.error):b.requiresApproval?'Em homologação. Sem sorteio ou cobrança ativa.':'Nenhuma edição agendada.')+
-  '</p><button class="btn" data-bingo-v2-refresh>Atualizar</button></div></section>';
+ if(!b?.enabled||!b.available)return '';
  const marked=new Set(b.drawn||[]);
  const card=b.card?'<div class="event-center-player"><strong>Sua cartela</strong><div class="event-center-pieces">'+
    b.card.map(n=>'<span>'+(n==null?'⭐ LIV':(marked.has(n)?'✅ ':'○ ')+num(n))+'</span>').join('')+
@@ -2972,9 +2969,9 @@ function renderBingoV2Card(){
  const register=b.phase==='registration'&&Date.now()<Number(b.startAt||0)&&!b.card;
  const prizes=Object.entries(b.prizes||{}).map(([name,x])=>'<span>'+esc(name)+' • '+money(x.amount||0)+'</span>').join('');
  return '<section class="event-center-section"><div class="card"><div class="section-title"><h3>🎰 Bingo Alpha 2.0</h3>'+
-  '<small>'+esc(b.phase||'')+'</small></div>'+
+  '<small>'+esc(({registration:'Inscrições abertas',running:'Em andamento',completed:'Encerrado',cancelled:'Cancelado'})[b.phase]||'Edição anterior')+'</small></div>'+
   '<p>Uma cartela por jogador • '+money(b.price||500)+' • até '+money(b.maxEmission||9000)+' de premiação global.'+(b.flash?' Cartela cheia: 3 épicas, 2 raras e 1 rara para os três primeiros.':'')+'</p>'+
-  '<p class="muted">Início: '+new Date(Number(b.startAt)).toLocaleString('pt-BR')+
+  '<p class="muted">Início: '+new Date(Number(b.startAt)).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+
   ' • '+num((b.drawn||[]).length)+'/'+num(b.numberCount||40)+' números sorteados</p>'+card+
   (prizes?'<div class="event-center-pieces">'+prizes+'</div>':'')+
   '<div class="hero-actions"><button class="btn primary" data-bingo-v2-buy'+
@@ -3001,8 +2998,8 @@ function renderNatalCard(s){
   };
   const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
   return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div>'+
-    '<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+catalog.map(p=>row(p,'buy')).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>')+
-    '<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p></section>';
+    '<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>')+
+    '<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p><details class="event-center-ranking"><summary>Como ganhar estrelas e usar bônus</summary><p>Quadro diário resgatado: +5 ⭐ • Raid manual Lv.30–49: +2 ⭐ • Raid manual Lv.50+: +4 ⭐ • Mineração concluída de 1h+: +2 ⭐ • Boss semanal vencido com 10 mil de dano: +10 ⭐. Limite de 20 por dia. Raidlote não gera estrelas.</p><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p></details></section>';
 }
 async function natalWebAction(action,id){
   if(natalBusy||ui.eventCenterLoading||!ui.token)return;
@@ -3074,7 +3071,7 @@ function renderEvents(){
       actions:'<button class="btn primary" data-go-page="raids">⚔️ Abrir Raids</button>'
     })});
   }
-  const double=ui.data?.events?.doubleReward;
+  const double=data.rebootV2?null:ui.data?.events?.doubleReward;
   if(double&&Number(double.endsAt||0)>now&&Number(double.startsAt||0)>0){
     const phase=eventCenterPhase(double.startsAt,double.endsAt,now);
     items.push({id:'double',phase,from:double.startsAt,to:double.endsAt,html:eventCenterCard({
@@ -3085,7 +3082,7 @@ function renderEvents(){
       actions:'<button class="btn" data-go-page="activities">Ver atividades</button>'
     })});
   }
-  const lucky=ui.data?.events?.luckyBox;
+  const lucky=data.rebootV2?null:ui.data?.events?.luckyBox;
   if(lucky&&Number(lucky.endsAt||0)>now&&Number(lucky.startsAt||0)>0){
     const phase=eventCenterPhase(lucky.startsAt,lucky.endsAt,now);
     items.push({id:'lucky',phase,from:lucky.startsAt,to:lucky.endsAt,html:eventCenterCard({
@@ -3120,38 +3117,37 @@ function renderEvents(){
       actions:'<button class="btn good" data-group-event-claim>Resgatar prêmio</button>'
     })});
   }
-  const mission=extras.groupMissionLeaderboard?.mission||extras.groupMission;
-  if(group&&mission){
-    const target=Math.max(1,Number(mission.target||1)),completed=Boolean(mission.completed);
-    items.push({id:'mission',phase:completed?'finished':'active',from:0,to:0,html:eventCenterCard({
-      id:'mission',icon:'🎯',category:'Missão coletiva do grupo',
-      title:mission.title||'Desafio coletivo',
-      phase:completed?'finished':'active',startsAt:0,endsAt:0,
-      description:'Progresso conjunto: '+num(mission.progress||0)+'/'+num(target)+'.',
-      reward:'Prêmio coletivo de '+money(mission.reward_cash||0)+' conforme a contribuição.',
-      extra:'<div class="progress"><span style="width:'+pct(Number(mission.progress||0)/target*100)+'%"></span></div>',
-      actions:'<button class="btn" data-go-page="activities">Ver missão e resgates</button>'
-    })});
+  // Missões coletivas continuam em Atividades.
+  if(data.rebootV2&&data.weeklyBoss){
+    const b=data.weeklyBoss,phase=eventCenterPhase(b.startsAt,b.endsAt,now);
+    const status=phase==='active'&&group?.boss?.mode==='completed'?'finished':phase;
+    items.push({id:'weekly',phase:status,from:b.startsAt,to:b.endsAt,html:eventCenterCard({id:'weekly',icon:'👹',category:'Boss semanal',title:'Superboss 2.0',phase:status,startsAt:b.startsAt,endsAt:b.endsAt,description:'Sexta a sábado, combate compartilhado com o WhatsApp.',reward:'❤️ '+num(b.hp)+' HP • ⚔️ '+num(b.atk)+' ATK • Fundo '+money(b.cashPool),actions:'<button class="btn" data-go-page="boss">Ver Boss</button>'})});
+  }
+  const eventNames={xp:'XP do jogador',pet:'XP dos pets',dinheiro:'Bônus de dinheiro',corre:'Hora do Corre',sorte:'Sorte nas caixas',raid:'XP de Raid',drop:'Drops de Raid',fragmentos:'Fragmentos de Raid'};
+  for(const e of data.ownerEvents||[]){
+    const phase=eventCenterPhase(e.startsAt,e.endsAt,now);
+    if(phase==='finished'||!Object.hasOwn(eventNames,e.type))continue;
+    items.push({id:'owner-'+e.type,phase,from:e.startsAt,to:e.endsAt,html:eventCenterCard({id:'owner-'+e.type,icon:'⚡',category:'Bônus temporário',title:eventNames[e.type],phase,startsAt:e.startsAt,endsAt:e.endsAt,description:e.scope,reward:'Até '+num(e.multiplier)+'× • limites por jogador aplicados pelo servidor'})});
+  }
+  const bingo=ui.bingoV2;
+  if(bingo?.enabled&&bingo.available){
+    const phase=['completed','cancelled'].includes(bingo.phase)||Number(bingo.endAt)<=now?'finished':bingo.phase==='registration'||bingo.phase==='running'?'active':'finished';
+    items.push({id:'bingo',phase,from:Number(bingo.startAt)||0,to:Number(bingo.endAt)||0,html:renderBingoV2Card()});
   }
   const order={active:0,upcoming:1,finished:2};
   items.sort((a,b)=>order[a.phase]-order[b.phase]||
     (a.phase==='upcoming'?a.from-b.from:a.phase==='active'?Number(a.to||Infinity)-Number(b.to||Infinity):Number(b.to||0)-Number(a.to||0)));
   const active=items.filter(e=>e.phase==='active'),upcoming=items.filter(e=>e.phase==='upcoming'),finished=items.filter(e=>e.phase==='finished');
-  const groupCards=(title,rows,empty)=>'<section class="event-center-section"><div class="section-title"><h3>'+title+'</h3><small>'+rows.length+' evento(s)</small></div>'+
-    (rows.length?'<div class="event-center-grid">'+rows.map(e=>e.html).join('')+'</div>':'<div class="empty">'+empty+'</div>')+'</section>';
-  return '<div class="page-head event-center-heading"><div><p class="eyebrow">AO VIVO • ALPHA RPG</p><h2>🎉 Central de Eventos</h2><p>Eventos compartilhados com o WhatsApp, com horários de Brasília e recompensas reais.</p></div>'+
-    '<button class="btn primary" data-event-center-refresh '+(ui.eventCenterLoading?'disabled':'')+'>↻ Atualizar eventos</button></div>'+
-    (!group?'<div class="notice warn">Use !web dentro de um grupo ativo para acompanhar os eventos coletivos.</div>':'')+
-    (ui.eventCenterError?'<div class="notice warn">⚠️ '+esc(ui.eventCenterError)+' — tente atualizar a Central.</div>':'')+
-    (!ui.eventCenter?'<div class="notice">'+(ui.eventCenterLoading?'Carregando eventos…':'Abra a Central novamente para carregar os eventos.')+'</div>':'')+
-    renderNatalCard(data.natal)+
-    renderBingoV2Card()+
-    (data.rebootV2&&data.weeklyBoss?'<div class="card"><h3>Superboss 2.0</h3><p>'+esc(data.weeklyBoss.schedule)+'</p><p>❤️ '+num(data.weeklyBoss.hp)+' HP • ⚔️ '+num(data.weeklyBoss.atk)+' ATK • Fundo '+money(data.weeklyBoss.cashPool)+'</p><button class="btn" data-go-page="boss">Abrir Boss</button></div>':'')+
-    '<div class="event-center-summary"><div><strong>'+active.length+'</strong><span>Em andamento</span></div><div><strong>'+upcoming.length+'</strong><span>Próximos</span></div><div><strong>'+finished.length+'</strong><span>Encerrados</span></div></div>'+
-    groupCards('🔴 Acontecendo agora',active,'Nenhum evento em andamento neste momento.')+
-    groupCards('🕒 Próximos eventos',upcoming,'Nenhum próximo evento confirmado.')+
-    groupCards('🏁 Eventos encerrados',finished,'Nenhum encerramento recente registrado nesta Central.')+
-    '<div class="event-center-footnote">Os botões do site só executam as ações já existentes no RPG. Eventos exclusivos do WhatsApp mostram o comando para copiar. Sem consultas automáticas constantes ao banco.</div>';
+  const tabs=[['active','Agora',active.length],...(data.natal?[['natal','🎄 Natal',null]]:[]),['upcoming','Agenda',upcoming.length],['finished','Histórico',null]];
+  const tab=tabs.some(t=>t[0]===ui.eventTab)?ui.eventTab:'active';
+  const rows=tab==='upcoming'?upcoming:tab==='finished'?finished:active;
+  const empty=tab==='upcoming'?'Nenhum próximo evento confirmado.':tab==='finished'?'Nenhum evento encerrado disponível.':'Nenhum evento em andamento agora.';
+  return '<div class="page-head event-center-heading"><div><p class="eyebrow">ALPHA RPG • EVENTOS</p><h2>Central de Eventos</h2><p>Eventos reais, agenda e recompensas. Horário de Brasília.</p></div><button class="btn" data-event-center-refresh '+(ui.eventCenterLoading?'disabled':'')+'>Atualizar</button></div>'+
+    (ui.eventCenterError?'<div class="notice warn">'+esc(ui.eventCenterError)+' — tente atualizar.</div>':'')+
+    (!ui.eventCenter?'<div class="notice">'+(ui.eventCenterLoading?'Carregando eventos…':'Atualize para consultar eventos.')+'</div>':'')+
+    (data.natal&&tab!=='natal'?'<div class="natal-feature"><div><strong>🎄 Natal Alpha</strong><small>⭐ '+num(data.natal.stars)+' estrelas • '+num(data.natal.earnedToday)+'/'+num(data.natal.dailyLimit)+' hoje</small></div><button class="btn primary" data-event-tab="natal">Abrir Natal</button></div>':'')+
+    '<div class="event-tabs" aria-label="Filtros de eventos">'+tabs.map(([id,label,count])=>'<button class="btn '+(tab===id?'primary':'')+'" aria-pressed="'+(tab===id)+'" data-event-tab="'+id+'">'+label+(count!==null?' · '+num(count):'')+'</button>').join('')+'</div>'+
+    (tab==='natal'?renderNatalCard(data.natal):rows.length?'<div class="event-center-grid event-clean-grid">'+rows.map(e=>e.html).join('')+'</div>':'<div class="empty">'+empty+'</div>');
 }
 
 function renderActivities(){
@@ -3504,6 +3500,7 @@ function render(){
 }
 
 function bind(){
+  document.querySelectorAll('[data-event-tab]').forEach(x=>x.onclick=()=>{ui.eventTab=x.dataset.eventTab;render();});
   document.querySelectorAll('[data-natal-buy]').forEach(x=>x.onclick=()=>natalWebAction('buy',x.dataset.natalBuy));
   document.querySelectorAll('[data-natal-activate]').forEach(x=>x.onclick=()=>natalWebAction('activate',x.dataset.natalActivate));
   if(ui.page==='racing')bindRacing(ui,{action:racingAction,refresh:loadRacing,render});
@@ -4002,12 +3999,11 @@ function bind(){
     if(ui.eventCenterLoading)return;
     button.disabled=true;
     button.textContent='Atualizando…';
-    await loadEventCenter(true);
-    await syncExtras(true).catch(()=>null);
+    await Promise.all([loadEventCenter(true),loadBingoV2(),syncExtras(true).catch(()=>null)]);
     if(Date.now()-ui.lastFullSyncAt>45000)await sync(true,true);
     if(ui.page==='events')render();
     if(ui.eventCenterError)toast(ui.eventCenterError);
-    else toast('🎉 Eventos e ranking atualizados.');
+    else toast('🎉 Eventos atualizados.');
   });
   document.querySelectorAll('[data-event-copy]').forEach(button=>button.onclick=async()=>{
     const command=String(button.dataset.eventCopy||'').trim();

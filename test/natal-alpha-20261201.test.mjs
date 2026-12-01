@@ -272,3 +272,18 @@ test('API Natal: sessão obrigatória, flag, UUID e produto validados; sem ident
  assert.equal(responses.at(-1).data.natal.stars,65)
  assert.ok(headers.some(h=>h[0]==='cache-control'&&h[1]==='no-store'))
 })
+
+test('Central Web separa ativos, agenda, histórico e Natal sem exibir Bingo indisponível',()=>{
+ const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ const code=source.slice(source.indexOf('function renderBingoV2Card(){'),source.indexOf('function renderActivities(){'))
+ const ui={eventTab:'active',eventCenter:{rebootV2:true,weeklyBoss:{startsAt:now+86400000,endsAt:now+2*86400000,hp:5000000,atk:180,cashPool:50000},ownerEvents:[{type:'xp',startsAt:now-1,endsAt:now+60000,multiplier:2,scope:'Raids'}],natal:{stars:100,earnedToday:5,dailyLimit:20,phase:'first',products:[],holdings:{},purchases:{}}},data:{events:{doubleReward:{startsAt:now-1,endsAt:now+60000}}},extras:{groupMission:{title:'MISSÃO LEGADA'}},bingoV2:{enabled:false,requiresApproval:true}}
+ const context={ui,Date:{now:()=>now},currentGroup:()=>({}),eventCenterPhase:(s,e,n)=>n<s?'upcoming':n<e?'active':'finished',eventCenterCard:e=>'<article>'+e.title+'</article>',esc:String,num:String,pct:Number,money:String}
+ const render=runInNewContext(code+'\nrenderEvents',context)
+ const active=render()
+ assert.match(active,/XP do jogador/)
+ assert.match(active,/Abrir Natal/)
+ assert.doesNotMatch(active,/Superboss 2.0|MISSÃO LEGADA|Em homologação|Evento de multiplicadores/)
+ ui.eventTab='upcoming';assert.match(render(),/Superboss 2.0/)
+ ui.eventTab='natal';assert.match(render(),/Loja natalina/)
+ ui.eventTab='finished';assert.match(render(),/Nenhum evento encerrado/)
+})
