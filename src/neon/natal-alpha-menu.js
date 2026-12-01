@@ -2,7 +2,7 @@ import {NATAL_PRODUCTS,natalAction,natalRuntimeEnabled} from './natal-alpha.js'
 const catalog=Object.values(NATAL_PRODUCTS)
 const fmt=n=>Number(n).toLocaleString('pt-BR')
 const labels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Dinheiro'}
-const code=p=>String(catalog.indexOf(p)+1)
+const code=p=>String(catalog.findIndex(item=>item.id===p.id)+1)
 const effects=p=>p.effects.map(e=>'2× '+labels[e]).join(' + ')
 const stamp=ms=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(ms))
 export function natalProductFromCode(value){
