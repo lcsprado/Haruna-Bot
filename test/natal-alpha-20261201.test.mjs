@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalStars,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier} from '../src/neon/natal-alpha.js'
+const now=NATAL_START+3600000
+test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
+ assert.equal(natalPhase(NATAL_START-1),'before')
+ assert.equal(natalDay(NATAL_START),'2026-12-01')
+ assert.equal(natalDay(NATAL_END-1),'2026-12-24')
+ assert.equal(natalPhase(NATAL_END),'reserved')
+ assert.equal((NATAL_END-NATAL_START)/86400000*20,480)
+ assert.deepEqual(NATAL_GROUP_LIMITS,{silver:4,gold:2,supreme:1,stone:4,box:5,potion:3})
+ assert.equal(natalRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only'}),false)
+ assert.equal(natalRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only',ALPHA_NATAL_2026:'enabled'}),true)
+})
+test('fontes de estrelas: só conclusões elegíveis, sem lote',()=>{
+ assert.equal(natalStars('daily',{completed:true}),5)
+ assert.equal(natalStars('raid',{completed:true,level:30,won:true,manual:true}),2)
+ assert.equal(natalStars('raid',{completed:true,level:50,won:true,manual:true}),4)
+ for(const d of [{level:60,won:true,manual:false},{level:60,won:false,manual:true},{level:25,won:true,manual:true}]){
+  assert.equal(natalStars('raid',{...d,completed:true}),0)
+ }
+ assert.equal(natalStars('mining',{completed:true,seconds:3599}),0)
+ assert.equal(natalStars('mining',{completed:true,seconds:3600}),2)
+ assert.equal(natalStars('weeklyBoss',{completed:true,won:true}),10)
+ assert.equal(natalStars('weeklyBoss',{completed:true,won:false}),0)
+})
+test('limites compartilhados, famílias de pedra, saldo, catálogo e duração',()=>{
+ assert.equal(natalPurchasePlan('silver_xp',{balance:35}).balanceAfter,0)
+ assert.equal(NATAL_PRODUCTS.gold_sorte.minutes,120)
+ assert.equal(NATAL_PRODUCTS.gold_sorte.price,70)
+ assert.deepEqual(NATAL_PRODUCTS.supreme.effects,['xp','pet','sorte'])
+ assert.throws(()=>natalPurchasePlan('silver_xp',{balance:480,purchases:{silver_pet:3,silver_sorte:1}}),/Limite/)
+ assert.throws(()=>natalPurchasePlan('gold_pet',{balance:480,purchases:{gold_xp:1,gold_dinheiro:1}}),/Limite/)
+ assert.throws(()=>natalPurchasePlan('stone_forca',{balance:480,purchases:{stone_forca:2}}),/Limite/)
+ assert.throws(()=>natalPurchasePlan('stone_furia',{balance:480,purchases:{stone_forca:2,stone_fortaleza:2}}),/Limite/)
+ assert.throws(()=>natalPurchasePlan('supreme',{balance:99}),/insuficientes/)
+ assert.throws(()=>natalPurchasePlan('stone_potencia',{balance:480,available:false}),/indisponível/)
+ const a=natalActivationPlan('supreme',[],now)
+ assert.equal(a.endsAt-now,3600000)
+ assert.throws(()=>natalActivationPlan('gold_xp',[a],now),/ativo/)
+ assert.throws(()=>natalActivationPlan('supreme',[],now,true),/ativo/)
+ assert.doesNotThrow(()=>natalActivationPlan('gold_dinheiro',[a],now))
+ assert.equal(natalActiveEffects([a],a.endsAt).size,0)
+})
+test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e virada de loja',{skip:process.env.ALPHA_NATAL_TEST_PG!=='1'},async()=>{
+ const url=new URL(process.env.DATABASE_URL)
+ assert.equal(url.hostname,'127.0.0.1')
+ assert.equal(url.pathname,'/alpha_natal_test')
+ const {Pool}=await import('pg')
+ const db=new Pool({connectionString:url.toString(),max:8})
+ const jid='10000000001@s.whatsapp.net',other='10000000002@s.whatsapp.net'
+ const tx=fn=>natalTransaction(db,fn)
+ const opts={enabled:true,now}
+ try{
+  await db.query(`CREATE TABLE users(jid text PRIMARY KEY,banned boolean DEFAULT false);
+   CREATE TABLE stats(jid text PRIMARY KEY REFERENCES users(jid),class_applied boolean);
+   CREATE TABLE items(id text PRIMARY KEY);
+   CREATE TABLE inventories(jid text REFERENCES users(jid),item_id text REFERENCES items(id),quantity integer CHECK(quantity>=0),PRIMARY KEY(jid,item_id));
+   CREATE TABLE alpha_xp_boosts(jid text PRIMARY KEY,expires_at bigint,bonus_remaining integer);
+  `)
+  await db.query("INSERT INTO users(jid) VALUES($1),($2)",[jid,other])
+  await db.query("INSERT INTO stats VALUES($1,true),($2,true)",[jid,other])
+  await db.query("INSERT INTO items VALUES('caixa_epica'),('pocao_pet_full'),('pedra_forca_epica_alpha')")
+  await initNatalStore(db)
+  const earn=(key,date=now)=>tx(c=>awardNatalStars(c,jid,key,'weeklyBoss',{completed:true,won:true},{enabled:true,now:date}))
+  const credits=await Promise.all(Array.from({length:10},(_,i)=>earn('boss:'+i)))
+  assert.equal(credits.reduce((a,b)=>a+b,0),20)
+  assert.equal(await earn('boss:1',now+86400000),0)
+  for(let i=1;i<24;i++){
+   await earn('day:'+i+':1',now+i*86400000)
+   await earn('day:'+i+':2',now+i*86400000)
+  }
+  const last=now+23*86400000
+  assert.equal((await readNatalStatus(db,jid,{now:last})).stars,480)
+  const buy=(id,key,date=last)=>tx(c=>buyNatalProduct(c,jid,id,key,{enabled:true,now:date}))
+  const receipts=await Promise.all([buy('silver_xp','buy:1'),buy('silver_xp','buy:1')])
+  assert.deepEqual(receipts[0],receipts[1])
+  await buy('silver_pet','buy:2')
+  await buy('silver_sorte','buy:3')
+  await buy('silver_dinheiro','buy:4')
+  await assert.rejects(buy('silver_xp','buy:5'),/Limite/)
+  await buy('supreme','buy:6')
+  await buy('stone_forca','buy:7')
+  await buy('potion','buy:8')
+  await assert.rejects(buy('stone_potencia','buy:9'),/indisponível/)
+  assert.equal((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='pocao_pet_full'",[jid])).rows[0].quantity,10)
+  const status=await readNatalStatus(db,jid,{now:last})
+  assert.equal(status.stars,185)
+  assert.equal(status.holdings.silver_xp,1)
+  assert.ok(!status.products.some(x=>x.id==='stone_potencia'))
+  assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
+  await assert.rejects(buy('box','buy:10',NATAL_END),/fechada/)
+  const activate=(id,key,date=NATAL_END)=>tx(c=>activateNatalProduct(c,jid,id,key,{enabled:true,now:date}))
+  const act=await Promise.all([activate('supreme','act:1'),activate('supreme','act:1')])
+  assert.deepEqual(act[0],act[1])
+  await assert.rejects(activate('silver_xp','act:2'),/ativo/)
+  await activate('silver_dinheiro','act:3')
+  assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+100}),2)
+  assert.equal(await natalMultiplier(db,jid,'dinheiro',{enabled:true,now:NATAL_END+100}),2)
+  assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+3600000}),1)
+  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,185)
+  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'reserved')
+ }finally{await db.end()}
+})
