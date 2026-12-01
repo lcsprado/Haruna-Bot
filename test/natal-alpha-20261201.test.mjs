@@ -117,6 +117,8 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    await earn(who,'mine:'+i,'mining',{seconds:21600},date)
    for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{manual:true,won:true,level:50},date)
    for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
+   assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,19)
+   for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',{manual:true,won:true,level:30},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
   }
   for(let i=1;i<24;i++)await fill(jid,i)
