@@ -1,3 +1,5 @@
+import {applyV2OwnerEvent,applyV2PetXpEvent} from '../src/neon/reboot-pet-xp-event.js'
+import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js'
 import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -102,6 +104,10 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,185)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'reserved')
   const start=NATAL_END/1000-1800,end=NATAL_END/1000+5400
+  await db.query("INSERT INTO alpha_xp_boosts VALUES($1,$2,1000)",[jid,NATAL_END/1000+7200])
+  await assert.rejects(activate('silver_xp','act:4',NATAL_END+3600000),/ativo/)
+  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END+3600000})).holdings.silver_xp,1)
+  await db.query("DELETE FROM alpha_xp_boosts WHERE jid=$1",[jid])
   await activate('silver_xp','act:4',NATAL_END+3600000)
   const windows=await readNatalIntervals(db,jid,'xp',start,end,{enabled:true})
   assert.deepEqual(windows,[{from:1800,to:7200,seconds:5400}])
@@ -148,4 +154,45 @@ test('recompensa longa: somente período efetivo, não duplica intervalo global'
  assert.deepEqual(natalIntervals([a],'xp',start,end,global),[{from:40500,to:43200,seconds:2700}])
  assert.equal(natalLinearBonus(12000,43200,natalIntervals([a],'xp',start,end,global)),750)
  assert.deepEqual(natalIntervals([a],'xp',start,end-3600),[])
+})
+
+test('multiplicadores pessoais: maior bônus, sem consumir orçamento global desnecessariamente',async()=>{
+ const previous={ALPHA_NATAL_2026:process.env.ALPHA_NATAL_2026,ALPHA_REBOOT_MODE:process.env.ALPHA_REBOOT_MODE}
+ Object.assign(process.env,{ALPHA_NATAL_2026:'enabled',ALPHA_REBOOT_MODE:'classes_only'})
+ let active=[{id:'supreme',startsAt:now-1000,endsAt:now+3600000},{id:'silver_dinheiro',startsAt:now-1000,endsAt:now+3600000}]
+ let global=[],debits=[]
+ const c={query:async(sql,args)=>{
+  if(sql.includes('SELECT activations FROM natal_alpha_accounts'))return {rows:[{activations:active}]}
+  if(sql.includes('FROM unnest'))return {rows:global}
+  if(sql.startsWith('UPDATE trevo_settings')){debits.push(args);return {rows:[]}}
+  if(sql.includes('WITH eligible AS'))return {rows:[]}
+  throw Error('SQL inesperado: '+sql)
+ }}
+ const jid='10000000001@s.whatsapp.net',opts={now,enabled:true}
+ try{
+  assert.equal(await applyV2OwnerEvent(c,jid,['xp','raid'],1000,opts),2000)
+  assert.equal(await applyV2OwnerEvent(c,jid,['pet','raid'],100,{...opts,pet:true,limit:30}),130)
+  assert.equal(await applyV2PetXpEvent(c,jid,80,9800,opts),100)
+  assert.equal(await applyV2OwnerEvent(c,jid,['dinheiro'],200,opts),400)
+  assert.equal(1000+await applyV2OwnerEvent(c,jid,['dinheiro'],200,opts),1400)
+  assert.equal(await applyV2OwnerEvent(c,jid,['sorte'],1,{...opts,roll:true}),2)
+  assert.equal(await applyV2OwnerEvent(c,jid,['drop'],1,{...opts,roll:true}),1)
+  assert.equal(await applyV2OwnerEvent(c,jid,['fragmentos'],100,opts),100)
+  assert.equal(await applyV2OwnerEvent(c,jid,['xp'],1000,{...opts,natalEligible:false}),1000)
+  global=[{key:'global',remaining:10000,multiplier:2}]
+  assert.equal(await applyV2OwnerEvent(c,jid,['xp'],1000,opts),2000)
+  assert.equal(debits.length,0)
+  global=[{key:'global',remaining:10000,multiplier:3}]
+  assert.equal(await applyV2OwnerEvent(c,jid,['xp'],1000,opts),3000)
+  assert.deepEqual(debits,[['global',8000]])
+  global=[];active=[]
+  assert.equal(await applyV2OwnerEvent(c,jid,['xp'],1000,opts),1000)
+ }finally{for(const [k,v] of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v}}
+})
+test('Raidlote: ampulheta XP aplicada sobre recompensa já reduzida, fator relativo uma única vez',()=>{
+ const base=raidLoteReward(1000,'playerXp')
+ assert.equal(base,600)
+ assert.deepEqual(raidLoteRelativeXp(base,base,4000),{base:240,bonus:240,total:480})
+ assert.deepEqual(raidLoteRelativeXp(base,0,4000),{base:240,bonus:0,total:240})
+ assert.equal(raidLoteReward(1000,'petXp'),600)
 })

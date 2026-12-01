@@ -34,7 +34,7 @@ export function formatNatalHourglasses(s,now=Date.now()){
  const active=s.activations.filter(a=>a.startsAt<=now&&now<a.endsAt&&NATAL_PRODUCTS[a.id]?.effects)
  if(!active.length)lines.push('Nenhum.')
  for(const a of active)lines.push(NATAL_PRODUCTS[a.id].name+' — '+Math.ceil((a.endsAt-now)/60000)+' min restantes • até '+stamp(a.endsAt))
- lines.push('','Ativar: *!ampulhetas usar NÚMERO*','Ampulhetas pessoais, não transferíveis. Bônus do mesmo tipo não se acumulam.')
+ lines.push('','Ativar: *!ampulhetas usar NÚMERO*','Ampulhetas pessoais, não transferíveis. Bônus do mesmo tipo não se acumulam.','XP: Dungeon, Raids/Boss, Raidlote (XP reduzido) e coleta proporcional.','Pet: treino/aventura e Raids/Boss manuais. Sorte: raridade nas caixas, não drops diretos de Raid.','Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional; não duplica chave ou saldo.')
  return lines.join('\n')
 }
 export async function handleNatalCommand({db,jid,cmd,args=[],requestKey,reply,action=natalAction,enabled=natalRuntimeEnabled()}){

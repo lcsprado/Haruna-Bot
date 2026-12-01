@@ -109,7 +109,7 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
  await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned})
  return earned
 }
-export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
+export async function buyNatalProduct(c,jid,id,key,{now=null,enabled=false}={}){
  if(!enabled)throw Error('Natal Alpha ainda não está ativo.')
  assertKey(key)
  if(!canonicalJid(jid))throw Error('Conta inválida.')
@@ -126,7 +126,7 @@ export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false
  const a=await account(c,jid)
  const previous=await prior(c,jid,'buy',key)
  if(previous){if(previous.id!==id)throw Error('Identificador já utilizado.');return previous}
- if(natalPhase(now)!=='first')throw Error('A primeira loja está fechada. Suas estrelas continuam guardadas.')
+ if(natalPhase(now??Date.now())!=='first')throw Error('A primeira loja está fechada. Suas estrelas continuam guardadas.')
  const plan=natalPurchasePlan(id,{balance:Number(a.stars),purchases:a.purchases,available})
  const purchases={...a.purchases,[id]:Number(a.purchases[id]||0)+1}
  const holdings={...a.holdings}
@@ -135,16 +135,18 @@ export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false
  await c.query("UPDATE natal_alpha_accounts SET stars=$2,purchases=$3::jsonb,holdings=$4::jsonb WHERE jid=$1",[jid,plan.balanceAfter,JSON.stringify(purchases),JSON.stringify(holdings)])
  return receipt(c,jid,'buy',key,{id,name:plan.name,spent:plan.price,balance:plan.balanceAfter})
 }
-export async function activateNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
+export async function activateNatalProduct(c,jid,id,key,{now=null,enabled=false}={}){
  if(!enabled)throw Error('Ampulhetas sazonais ainda não disponíveis.')
  assertKey(key)
- if(!await eligible(c,jid))throw Error('Escolha uma classe e vincule sua conta antes de ativar.')
+ if(!canonicalJid(jid))throw Error('Conta inválida.')
  // Mesma ordem do sistema de XP legado (users antes do boost/conta).
  await c.query("SELECT jid FROM users WHERE jid=$1 FOR UPDATE",[jid])
+ if(!await eligible(c,jid))throw Error('Escolha uma classe e vincule sua conta antes de ativar.')
  const a=await account(c,jid)
  const previous=await prior(c,jid,'activate',key)
  if(previous){if(previous.id!==id)throw Error('Identificador já utilizado.');return previous}
  if(Number(a.holdings[id]||0)<1)throw Error('Você não possui esta ampulheta.')
+ now=now??Date.now()
  const legacy=Boolean((await c.query("SELECT 1 FROM alpha_xp_boosts WHERE jid=$1 AND expires_at>$2 AND bonus_remaining>0",[jid,Math.floor(now/1000)])).rowCount)
  const activation=natalActivationPlan(id,a.activations,now,legacy)
  const holdings={...a.holdings,[id]:Number(a.holdings[id])-1}
