@@ -125,9 +125,10 @@ test('unrelated progression and daily data remain frozen while approved hero mec
   // SHA confirmado na regressão d83e0f4, com teste real de PostgreSQL aprovado.
   // Revisão autorizada de 26/11: orçamento fixo V2 de 20 mil, somente quadros a partir de 27/11.
   // Revisão 27/11: commit 3997dbd40831c2ce64ac56a7b7bce253baebb092 aplica orçamento por nível congelado a partir de 28/11, mantém quadros anteriores e alinha resgate e exibição.
+  // Natal 01/12: crédito sazonal opt-in após conclusão resgatada; mantém orçamento e rotação. 
   // A proteção continua estrita: qualquer alteração futura exige revisão do teste.
   const expected={
-    'daily-v2.js':'8f59129ad182e290f9e430fecb0df545609ad66ff192389dc120b93a12b79f94'
+    'daily-v2.js':'302188621cbce73001b95c24223162cb741f24933e756a0654bff7687561a9be'
   }
   // A mudança em progression.js é autorizada SOMENTE no caminho opt-in da V2.
   const progression=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8')
