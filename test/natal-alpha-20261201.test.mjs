@@ -6,7 +6,7 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -14,6 +14,8 @@ test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalDay(NATAL_END-1),'2026-12-24')
  assert.equal(natalPhase(NATAL_END),'reserved')
  assert.equal((NATAL_END-NATAL_START)/86400000*20,480)
+ assert.equal(NATAL_MISSIONS.filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
+ assert.equal(NATAL_MISSIONS.find(m=>m.bonus).stars,10)
  assert.deepEqual(NATAL_GROUP_LIMITS,{silver:4,gold:2,supreme:1,stone:4,box:5,potion:3})
  assert.equal(natalRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only'}),false)
  assert.equal(natalRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only',ALPHA_NATAL_2026:'enabled'}),true)
@@ -23,10 +25,10 @@ test('metas acumulativas: limiares, faixas, mineração e exclusão de lote',()=
  let state={}
  for(let i=0;i<15;i++){
   const next=natalMissionAdvance(state,raid(30))
-  assert.equal(next.base,i===14?5:0);state=next.progress
+  assert.equal(next.base,i===14?1:0);state=next.progress
  }
  assert.equal(natalMissionAdvance(state,raid(40)).base,0)
- for(const [level,target,stars] of [[50,10,8],[55,10,8],[60,5,8],[65,5,8]]){
+ for(const [level,target,stars] of [[50,10,2],[55,10,2],[60,5,3],[65,5,3]]){
   let progress={}
   for(let i=0;i<target;i++){const next=natalMissionAdvance(progress,raid(level));assert.equal(next.base,i===target-1?stars:0);progress=next.progress}
  }
@@ -36,10 +38,10 @@ test('metas acumulativas: limiares, faixas, mineração e exclusão de lote',()=
  const mine=seconds=>natalMissionEvent('mining',{completed:true,seconds})
  const first=natalMissionAdvance({},mine(7200));assert.equal(first.base,0)
  const three=natalMissionAdvance(first.progress,mine(3600));assert.equal(three.base,3)
- const six=natalMissionAdvance(three.progress,mine(10800));assert.equal(six.base,5)
- assert.equal(natalMissionAdvance({},mine(21600)).base,8)
+ const six=natalMissionAdvance(three.progress,mine(10800));assert.equal(six.base,7)
+ assert.equal(natalMissionAdvance({},mine(21600)).base,10)
  assert.equal(natalMissionAdvance(six.progress,mine(3600)).base,0)
- assert.equal(natalMissionAdvance({},natalMissionEvent('daily',{completed:true})).base,3)
+ assert.equal(natalMissionAdvance({},natalMissionEvent('daily',{completed:true})).base,4)
  assert.equal(natalMissionAdvance({},natalMissionEvent('weeklyBoss',{completed:true,won:true})).base,10)
  assert.equal(natalMissionEvent('weeklyBoss',{completed:true,won:false}),null)
  assert.equal(natalMissionStatus(six.progress).find(m=>m.id==='mining6').completed,true)
@@ -77,52 +79,68 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    CREATE TABLE items(id text PRIMARY KEY);
    CREATE TABLE inventories(jid text REFERENCES users(jid),item_id text REFERENCES items(id),quantity integer CHECK(quantity>=0),PRIMARY KEY(jid,item_id));
    CREATE TABLE alpha_xp_boosts(jid text PRIMARY KEY,expires_at bigint,bonus_remaining integer);
+   CREATE TABLE mining_expeditions(id text PRIMARY KEY,jid text,started_at bigint,ends_at bigint,claimed_at bigint,status text);
   `)
   await db.query("INSERT INTO users(jid) VALUES($1),($2)",[jid,other])
   await db.query("INSERT INTO stats VALUES($1,true),($2,true)",[jid,other])
   await db.query("INSERT INTO items VALUES('caixa_epica'),('pocao_pet_full'),('pedra_forca_epica_alpha')")
-  // Reproduz o schema e os recibos V1 sem tocar no banco real.
+  // Simulate the two old rules, preserve all evidence and reconstruct progress.
   await initNatalStore(db)
   const legacy='10000000003@s.whatsapp.net'
   await db.query("INSERT INTO users(jid) VALUES($1)",[legacy])
   await db.query("INSERT INTO stats VALUES($1,true)",[legacy])
-  await db.query("ALTER TABLE natal_alpha_days DROP COLUMN progress")
-  await db.query("INSERT INTO natal_alpha_accounts(jid,stars) VALUES($1,12)",[legacy])
-  await db.query("INSERT INTO natal_alpha_days(jid,day_key,earned) VALUES($1,$2,12)",[legacy,natalDay(now)])
-  await db.query("INSERT INTO natal_alpha_receipts VALUES($1,'earn','old-raid',$2::jsonb)",[legacy,JSON.stringify({kind:'raid',day:natalDay(now),earned:4,balance:12})])
-  await initNatalStore(db)
-  await initNatalStore(db)
-  assert.equal((await readNatalStatus(db,legacy,{now})).stars,12)
-  assert.equal((await readNatalStatus(db,legacy,{now})).earnedToday,12)
+  await db.query("INSERT INTO natal_alpha_accounts(jid,stars) VALUES($1,8)",[legacy])
+  await db.query("INSERT INTO natal_alpha_days(jid,day_key,earned,progress) VALUES($1,$2,8,$3::jsonb)",[legacy,natalDay(now),JSON.stringify({raid60:1})])
+  for(let i=0;i<2;i++)await db.query("INSERT INTO natal_alpha_receipts VALUES($1,'earn',$2,$3::jsonb)",[legacy,'raid:chat:old'+i+':60',JSON.stringify({kind:'raid',day:natalDay(now),earned:4,balance:4*(i+1)})])
+  await db.query("INSERT INTO natal_alpha_receipts VALUES($1,'earn','raid:chat:new:60',$2::jsonb)",[legacy,JSON.stringify({kind:'raid',day:natalDay(now),earned:0,balance:8,missionVersion:2,completed:[]})])
+  const mineEnd=Date.parse('2026-12-01T12:00:00-03:00')/1000
+  await db.query("INSERT INTO mining_expeditions VALUES('short', $1,$2,$3,$3,'claimed')",[legacy,mineEnd-1800,mineEnd])
+  await db.query("INSERT INTO mining_expeditions VALUES('old', $1,$2,$3,$3,'claimed')",[legacy,mineEnd-7200,mineEnd-3600])
+  assert.equal((await reconcileNatalBalances(db)).applied,true)
+  assert.equal((await reconcileNatalBalances(db)).applied,false)
+  const migrated=await readNatalStatus(db,legacy,{now})
+  assert.equal(migrated.stars,0)
+  assert.equal(migrated.earnedToday,0)
+  assert.equal(migrated.missions.find(m=>m.id==='raid60').value,3)
+  assert.equal(migrated.missions.find(m=>m.id==='mining3').value,1800)
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM natal_alpha_receipts WHERE jid=$1 AND operation='rebalance'",[legacy])).rows[0].n,1)
   const earn=(who,key,kind,details,date=now)=>tx(c=>awardNatalStars(c,who,key,kind,{completed:true,...details},{enabled:true,now:date}))
-  assert.equal(await earn(legacy,'old-raid','raid',{manual:true,won:true,level:50}),0)
-  assert.equal((await readNatalStatus(db,legacy,{now})).missions.find(m=>m.id==='raid50').value,0)
-  assert.equal(await earn(legacy,'new-mine','mining',{seconds:21600}),8)
-  assert.equal((await readNatalStatus(db,legacy,{now})).stars,20)
+  assert.equal(await earn(legacy,'raid:chat:old0:60','raid',{manual:true,won:true,level:60}),0)
+  assert.equal(await earn(legacy,'raid:chat:next:60','raid',{manual:true,won:true,level:60}),0)
+  assert.equal(await earn(legacy,'raid:chat:last:60','raid',{manual:true,won:true,level:60}),3)
+  assert.equal(await earn(legacy,'weekly:one','weeklyBoss',{won:true}),10)
+  assert.equal(await earn(legacy,'weekly:one','weeklyBoss',{won:true},now+86400000),0)
+  assert.equal((await readNatalStatus(db,legacy,{now})).earnedToday,3)
+  assert.equal((await readNatalStatus(db,legacy,{now})).bonusToday,10)
+  assert.equal((await readNatalStatus(db,legacy,{now})).stars,13)
   const win={manual:true,won:true,level:30}
   const credits=await Promise.all(Array.from({length:15},(_,i)=>earn(jid,'raid:'+i,'raid',win)))
-  assert.equal(credits.reduce((a,b)=>a+b,0),5)
+  assert.equal(credits.reduce((a,b)=>a+b,0),1)
   assert.equal(await earn(jid,'raid:1','raid',win,now+86400000),0)
   assert.equal(await earn(jid,'raid:extra','raid',win),0)
-  assert.equal(await earn(jid,'mine:initial','mining',{seconds:21600}),8)
-  assert.equal(await earn(jid,'daily:0','daily',{}),3)
-  assert.equal(await earn(jid,'boss:0','weeklyBoss',{won:true}),4)
-  assert.equal(await earn(jid,'boss:duplicate','weeklyBoss',{won:true}),0)
-  assert.equal((await readNatalStatus(db,jid,{now})).earnedToday,20)
-  assert.equal((await readNatalStatus(db,jid,{now})).missions.find(m=>m.id==='raid30').value,15)
-  assert.equal((await readNatalStatus(db,jid,{now:now+86400000})).missions.find(m=>m.id==='raid30').value,0)
-  const fill=async(who,i)=>{
+  const fill=async(who,i,skip30=false)=>{
    const date=now+i*86400000
    await earn(who,'daily:'+i,'daily',{},date)
    await earn(who,'mine:'+i,'mining',{seconds:21600},date)
+   if(!skip30)for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',win,date)
    for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{manual:true,won:true,level:50},date)
-   assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,19)
+   assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,17)
    for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
   }
+  await fill(jid,0,true)
+  assert.equal(await earn(jid,'weekly:one','weeklyBoss',{won:true}),10)
+  assert.equal(await earn(jid,'weekly:duplicate','weeklyBoss',{won:true}),0)
+  const day0=await readNatalStatus(db,jid,{now})
+  assert.equal(day0.earnedToday,20)
+  assert.equal(day0.bonusToday,10)
+  assert.equal(day0.stars,30)
+  assert.equal(day0.missions.length,6)
+  assert.equal(day0.missions.find(m=>m.id==='raid30').value,15)
+  assert.equal((await readNatalStatus(db,jid,{now:now+86400000})).missions.find(m=>m.id==='raid30').value,0)
   for(let i=1;i<24;i++)await fill(jid,i)
   const last=now+23*86400000
-  assert.equal((await readNatalStatus(db,jid,{now:last})).stars,480)
+  assert.equal((await readNatalStatus(db,jid,{now:last})).stars,490)
   const buy=(id,key,date=last)=>tx(c=>buyNatalProduct(c,jid,id,key,{enabled:true,now:date}))
   const receipts=await Promise.all([buy('silver_xp','buy:1'),buy('silver_xp','buy:1')])
   assert.deepEqual(receipts[0],receipts[1])
@@ -136,7 +154,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   await assert.rejects(buy('stone_potencia','buy:9'),/indisponível/)
   assert.equal((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='pocao_pet_full'",[jid])).rows[0].quantity,10)
   const status=await readNatalStatus(db,jid,{now:last})
-  assert.equal(status.stars,185)
+  assert.equal(status.stars,195)
   assert.equal(status.holdings.silver_xp,1)
   assert.ok(!status.products.some(x=>x.id==='stone_potencia'))
   assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
@@ -156,7 +174,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+100}),2)
   assert.equal(await natalMultiplier(db,jid,'dinheiro',{enabled:true,now:NATAL_END+100}),2)
   assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+3600000}),1)
-  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,185)
+  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,195)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'reserved')
   const start=NATAL_END/1000-1800,end=NATAL_END/1000+5400
   await db.query("INSERT INTO alpha_xp_boosts VALUES($1,$2,1000)",[jid,NATAL_END/1000+7200])

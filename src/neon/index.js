@@ -2436,6 +2436,13 @@ await initProgression()
 await initLoans()
 startLoanCollector()
 await acquireRuntimeLock(sessionId)
+{
+ const {natalRuntimeEnabled,reconcileNatalBalances}=await import('./natal-alpha.js')
+ if(natalRuntimeEnabled()){
+  const result=await reconcileNatalBalances(db)
+  console.log('[Natal] revisão diária v3',result)
+ }
+}
 if(process.env.ALPHA_RESTORE_20261019==='yes') {
 const {restoreTemporaryPlayers20261019}=await import('./temporary-recovery-20261019.js')
 await restoreTemporaryPlayers20261019()
