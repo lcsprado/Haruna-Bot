@@ -1,3 +1,4 @@
+import {natalMultiplier,natalRuntimeEnabled} from './natal-alpha.js'
 // V2-only event. Fixed allowances avoid a global hot row in combat transactions.
 // Eligible roster and total extra XP are frozen at scheduling; no legacy keys.
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
@@ -33,7 +34,7 @@ export async function provisionV2OwnerEventBudgets(c,type,eventId){
   if(policy.petBudget)await provision(allowanceKey(type,'',true),policy.petBudget)
   return Number(r.rowCount||0)
 }
-export async function applyV2OwnerEvent(c,jid,types,base,{pet=false,limit=2147483647,now=Date.now(),enabled=classesOnlyRebootEnabled(),roll=false,incomeFloor=base}={}){
+export async function applyV2OwnerEvent(c,jid,types,base,{pet=false,limit=2147483647,now=Date.now(),enabled=classesOnlyRebootEnabled(),roll=false,incomeFloor=base,natalEligible=true,personalMultiplier=null}={}){
   if(!enabled||!Number.isSafeInteger(base)||base<=0||limit<=0)return roll?1:base
   // In income activities, use the larger of the level reward and the budgeted event reward.
   const floor=roll?base:Math.max(base,Number.isSafeInteger(incomeFloor)?incomeFloor:base)
@@ -54,6 +55,11 @@ export async function applyV2OwnerEvent(c,jid,types,base,{pet=false,limit=214748
   const options=candidates.rows.map(r=>({...r,multiplier:Number(r.multiplier),extra:roll?1:Math.max(0,Math.min(limit,Number(r.remaining),Math.floor(base*(Number(r.multiplier)-1)))-levelExtra)})).filter(r=>r.extra>0)
   options.sort((a,b)=>roll?b.multiplier-a.multiplier:b.extra-a.extra||b.multiplier-a.multiplier)
   const best=options[0]
+  const effect=pet?'pet':entries.includes('sorte')?'sorte':entries.includes('dinheiro')?'dinheiro':entries.includes('xp')?'xp':entries.includes('pet')?'pet':null
+  const personal=effect&&natalEligible&&natalRuntimeEnabled()?(personalMultiplier??await natalMultiplier(c,jid,effect,{now,enabled:true})):1
+  const personalResult=roll?personal:floor+Math.max(0,Math.min(limit,Math.floor(floor*(personal-1))))
+  const globalResult=best?(roll?best.multiplier:floor+best.extra):(roll?1:floor)
+  if(personalResult>=globalResult)return personalResult
   if(!best)return roll?1:floor
   await c.query("UPDATE trevo_settings SET value=jsonb_set(value,'{remaining}',to_jsonb($2::int)),updated_at=EXTRACT(EPOCH FROM NOW())::bigint WHERE key=$1",[best.key,Number(best.remaining)-best.extra])
   return roll?best.multiplier:floor+best.extra
@@ -65,10 +71,13 @@ export async function provisionV2PetEventBudgets(c,eventId){
 // An allowance is shared by all pets of a player. No new polling, no Raidlote.
 // Reading the event does not lock the global row. The per-player allowance is
 // locked and decremented atomically, so concurrent claims cannot exceed it.
-export async function applyV2PetXpEvent(c,jid,base,currentXp,{now=Date.now(),enabled=classesOnlyRebootEnabled()}={}){
+export async function applyV2PetXpEvent(c,jid,base,currentXp,{now=Date.now(),enabled=classesOnlyRebootEnabled(),natalEligible=true}={}){
   if(!enabled||!Number.isSafeInteger(base)||base<=0||!Number.isFinite(Number(currentXp)))return base
   const room=Math.max(0,9900-Math.max(0,Number(currentXp))-base)
   if(room<=0)return base
+  // O bônus global de pet nunca supera 2x; não debitar o orçamento global
+  // quando a ampulheta pessoal já oferece a mesma recompensa integral.
+  if(natalEligible&&natalRuntimeEnabled()&&await natalMultiplier(c,jid,'pet',{now,enabled:true})===2)return base+Math.min(room,base)
   const r=await c.query(`
     WITH eligible AS (
       SELECT b.key,b.value,(b.value->>'remaining')::int AS remaining,
