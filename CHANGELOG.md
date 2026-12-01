@@ -9,6 +9,10 @@ Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integra
 
 
 
+
+## 01/12 — WhatsApp restabelecido: hotfix #489 em produção
+- Deploy Render `dep-dc78v5e8bjmc73ff33mg`, merge `21a5676c617d786786a168e1368d51d6afa88503`, live 06:13:30 BRT. Sessão existente preservada, lock exclusivo adquirido, versão Web 2.3000.1056665813 obtida da fonte WhatsApp às 06:13:57; lote offline de 39 notificações sincronizado e log ALPHA BOT CONECTADO E AUTENTICADO às 06:13:58. CI 56 aprovados, 1 ignorado, 0 falhas. Banco às 06:14:14 confirmou mineração Obsidiana preservada com mesmos timestamps e Raidlote 10 running (860 tentativas, 859 vitórias). Nenhuma escrita manual no banco, troca de sessão, alteração de regras ou deploy Web. Recuperação da conexão confirmada; teste interativo pelo jogador ainda pendente. Não repetir pareamento ou reinício sem necessidade. Versão Web dinâmica com fallback Baileys substitui consulta antiga; erro 405 associado à versão anterior, sem diagnóstico independente do servidor WhatsApp.
+
 ## 30/11 — PR #488 publicado no Render: menu interativo de mineração
 - Deploy `dep-dc70s4jl550s73aan0f0`, merge `bc359a2907e3e9e2e6c6521439f4be9134fc6d3f`, live às 21:01:16 BRT. CI 57 workflows aprovados, 1 ignorado; mineração 50/50 testes. `!minerar` lista picaretas próprias, resistência, chance de pedra e seleção de duração com valores base reais; 99 volta, 0 cancela, escolha inicia sem confirmação extra. Recibo ampliado, comandos diretos mantidos. Sem alteração do motor econômico, drops, custos, tabelas ou Web. Às 21:01:45, mineração Obsidiana de 10h preservada com mesmos timestamps, Raidlote 10 running avançou de 79 a 82 vitórias. Banco conectado, Garagem pronta e lock exclusivo adquirido às 21:01:42. WhatsApp carregou autenticação, primeira tentativa fechou 405 às 21:01:46 e iniciou reconexão; confirmação de conexão e teste real do menu ainda pendentes nesta leitura. Não executar nova expedição em conta real apenas para testar.
 
