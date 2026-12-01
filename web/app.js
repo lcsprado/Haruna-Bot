@@ -889,6 +889,7 @@ async function openWebCode(code){
 
 async function finishWebLogin(session){
   if(!session?.token)throw new Error('O servidor não confirmou a sessão.');
+  natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;
   ui.token=session.token;
   localStorage.setItem(TOKEN_KEY,ui.token);
   pendingWebCode='';
@@ -1055,15 +1056,17 @@ async function syncExtras(force){
 async function loadEventCenter(force=false){
   if(!ui.token || ui.eventCenterLoading)return ui.eventCenter;
   if(!force && ui.eventCenter && Date.now()-ui.eventCenterFetchedAt<30000)return ui.eventCenter;
+  const token=ui.token;
   ui.eventCenterLoading=true;
   try{
     const response=await api('/api/v1/me/event-center');
+    if(ui.token!==token)return null;
     ui.eventCenter=response.data||null;
     ui.eventCenterFetchedAt=Date.now();
     ui.eventCenterError='';
   }catch(err){
-    ui.eventCenterError=String(err?.message||'Não foi possível carregar os eventos.');
-  }finally{ui.eventCenterLoading=false;}
+    if(ui.token===token)ui.eventCenterError=String(err?.message||'Não foi possível carregar os eventos.');
+  }finally{if(ui.token===token)ui.eventCenterLoading=false;}
   return ui.eventCenter;
 }
 async function openWebPage(page){
@@ -1219,7 +1222,7 @@ async function logout(remote){
   }
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
-  natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterFetchedAt=0;
+  natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
