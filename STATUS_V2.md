@@ -8,6 +8,10 @@ Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não au
 
 
 
+
+## 30/11 — PR #488 publicado no Render: menu interativo de mineração
+- Deploy `dep-dc70s4jl550s73aan0f0`, merge `bc359a2907e3e9e2e6c6521439f4be9134fc6d3f`, live às 21:01:16 BRT. CI 57 workflows aprovados, 1 ignorado; mineração 50/50 testes. `!minerar` lista picaretas próprias, resistência, chance de pedra e seleção de duração com valores base reais; 99 volta, 0 cancela, escolha inicia sem confirmação extra. Recibo ampliado, comandos diretos mantidos. Sem alteração do motor econômico, drops, custos, tabelas ou Web. Às 21:01:45, mineração Obsidiana de 10h preservada com mesmos timestamps, Raidlote 10 running avançou de 79 a 82 vitórias. Banco conectado, Garagem pronta e lock exclusivo adquirido às 21:01:42. WhatsApp carregou autenticação, primeira tentativa fechou 405 às 21:01:46 e iniciou reconexão; confirmação de conexão e teste real do menu ainda pendentes nesta leitura. Não executar nova expedição em conta real apenas para testar.
+
 ## 30/11 — Eclipse: terceiro crédito administrativo autorizado
 - 20:40 BRT: pedido explícito de remover mais 7.000 HP, rateados pelo número de ataques registrados, sem aviso nos grupos. Banco oficial confirmou 74.146 → 67.146 HP, 598 ataques reais preservados e crédito adicional exato de 7.000 por maiores restos. Total dos três créditos administrativos: 86.710, incluídos na base de premiação, sem representar golpes reais. Identificação separada em adminAdjustment3_20261130 e adminDamage3_20261130. Operação atômica com proteção contra repetição, HP máximo, ranking e prazo mantidos. Sem deploy ou anúncio. Não repetir sem novo pedido.
 
