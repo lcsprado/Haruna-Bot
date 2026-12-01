@@ -1,4 +1,4 @@
-import {natalAction,natalRuntimeEnabled} from './natal-alpha.js'
+import {natalAction,natalRuntimeEnabled,readNatalStatus,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
 import {listAppliedStoneUpgrades,upgradeAppliedStone} from './enchantments-alpha.js'
@@ -1582,12 +1582,14 @@ export async function handleWebApi(req,res){
       if(!natalRuntimeEnabled()){json(res,404,{ok:false,error:'Natal Alpha ainda não está disponível.'});return true}
       await enforceWebActionPolicy(session,'natal.purchase')
       const body=await readJson(req)
-      if(!['buy','activate'].includes(body.action)||typeof body.id!=='string'||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
+      if(!body||!['buy','activate'].includes(body.action)||typeof body.id!=='string'||!Object.hasOwn(NATAL_PRODUCTS,body.id)||(body.action==='activate'&&!NATAL_PRODUCTS[body.id].effects)||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
         json(res,400,{ok:false,error:'Operação de Natal inválida.'});return true
       }
       // A sessão autenticada é a única fonte de identidade. Sem relay de grupo.
-      const result=await natalAction(db,session.jid,body.action,body.id,'web:'+body.requestKey)
-      json(res,200,{ok:true,result})
+      const result=await natalAction(db,session.jid,body.action,body.id,'web:'+body.requestKey.toLowerCase())
+      // Leitura pós-commit autoritativa; retry com a mesma chave recupera o recibo se a leitura falhar.
+      const natal=await readNatalStatus(db,session.jid)
+      json(res,200,{ok:true,result,natal})
       return true
     }
 

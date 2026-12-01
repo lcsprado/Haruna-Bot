@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import {applyV2OwnerEvent,applyV2PetXpEvent} from '../src/neon/reboot-pet-xp-event.js'
 import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js'
 import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
@@ -195,4 +197,71 @@ test('Raidlote: ampulheta XP aplicada sobre recompensa já reduzida, fator relat
  assert.deepEqual(raidLoteRelativeXp(base,base,4000),{base:240,bonus:240,total:480})
  assert.deepEqual(raidLoteRelativeXp(base,0,4000),{base:240,bonus:0,total:240})
  assert.equal(raidLoteReward(1000,'petXp'),600)
+})
+
+test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e virada de loja',()=>{
+ const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ const code=source.slice(source.indexOf('const natalPending=new Map();'),source.indexOf('function renderEvents(){'))
+ const ui={token:'test',eventCenterLoading:false}
+ const context={ui,esc:s=>String(s),num:String,pct:Number,Date:{now:()=>now},crypto:{randomUUID:()=> 'key'}}
+ const render=runInNewContext(code+'\\nrenderNatalCard',context)
+ const s={phase:'first',stars:100,earnedToday:20,dailyLimit:20,products:Object.values(NATAL_PRODUCTS),limits:NATAL_GROUP_LIMITS,purchases:{silver_pet:3,silver_xp:1},holdings:{silver_xp:1},activations:[]}
+ const html=render(s)
+ assert.match(html,/Estrelas hoje: 20\\/20/)
+ assert.match(html,/data-natal-buy="silver_xp" disabled/)
+ assert.match(html,/data-natal-buy="gold_xp" >/)
+ assert.match(html,/data-natal-activate="silver_xp" >/)
+ assert.match(render({...s,activations:[{id:'supreme',startsAt:now-1,endsAt:now+60000}]}),/data-natal-activate="silver_xp" disabled/)
+ const reserved=render({...s,phase:'reserved'})
+ assert.doesNotMatch(reserved,/data-natal-buy=/)
+ assert.match(reserved,/data-natal-activate="silver_xp"/)
+ assert.equal(render(null),'')
+})
+test('Web Natal: uma operação por vez, retry conserva chave e usa estado autoritativo',async()=>{
+ const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ const code=source.slice(source.indexOf('const natalPending=new Map();'),source.indexOf('function renderEvents(){'))
+ const s={phase:'first',stars:100,products:[NATAL_PRODUCTS.silver_xp],holdings:{},purchases:{}}
+ const ui={token:'test',eventCenter:{natal:s},eventCenterLoading:false}
+ const requests=[],messages=[]
+ let n=0,fail=true,release
+ const context={ui,Date:{now:()=>now},crypto:{randomUUID:()=>String(++n)},confirm:()=>true,render:()=>{},sync:async()=>{},toast:m=>messages.push(m),api:async(path,options)=>{
+  requests.push(JSON.parse(options.body))
+  if(fail){await new Promise(r=>release=r);throw Error('rede')}
+  return {result:{balance:65},natal:{...s,stars:65,holdings:{silver_xp:1},purchases:{silver_xp:1}}}
+ }}
+ const action=runInNewContext(code+'\\nnatalWebAction',context)
+ const first=action('buy','silver_xp')
+ await action('buy','silver_xp')
+ assert.equal(requests.length,1)
+ release();await first
+ assert.equal(ui.eventCenter.natal.stars,100)
+ fail=false;await action('buy','silver_xp')
+ assert.equal(requests.length,2)
+ assert.equal(requests[0].requestKey,requests[1].requestKey)
+ assert.equal(ui.eventCenter.natal.stars,65)
+ assert.equal(ui.eventCenter.natal.holdings.silver_xp,1)
+ await action('buy','silver_xp')
+ assert.notEqual(requests[1].requestKey,requests[2].requestKey)
+ assert.ok(messages.some(m=>m.includes('saldo ⭐ 65')))
+})
+test('API Natal: sessão obrigatória, flag, UUID e produto validados; sem identidade do corpo',async()=>{
+ const source=readFileSync(new URL('../src/neon/web-api.js',import.meta.url),'utf8')
+ const start=source.indexOf("if(req.method==='POST' && url.pathname==='/api/v1/me/natal')")
+ const end=source.indexOf("if(req.method==='GET' && url.pathname==='/api/v1/me/avatar')",start)
+ assert.ok(source.indexOf('const session=await authSession(req)')<start)
+ assert.ok(source.indexOf('if(!session){')<start)
+ const db={},session={jid:'authenticated'},calls=[],responses=[],headers=[]
+ let enabled=true,body={action:'buy',id:'silver_xp',requestKey:'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA',jid:'attacker'}
+ const context={db,session,NATAL_PRODUCTS,req:{method:'POST'},url:{pathname:'/api/v1/me/natal'},res:{setHeader:(...a)=>headers.push(a)},natalRuntimeEnabled:()=>enabled,enforceWebActionPolicy:async(s,name)=>calls.push(['policy',s.jid,name]),readJson:async()=>body,natalAction:async(...args)=>{calls.push(args);return {balance:65}},readNatalStatus:async(...args)=>{calls.push(args);return {stars:65}},json:(res,status,data)=>responses.push({status,data})}
+ const run=runInNewContext('(async()=>{'+source.slice(start,end)+'})',context)
+ enabled=false;await run();assert.equal(responses.at(-1).status,404);assert.equal(calls.length,0)
+ enabled=true
+ for(const invalid of [null,{...body,requestKey:'bad'},{...body,id:'constructor'},{...body,action:'activate',id:'box'}]){
+  const saved=body;body=invalid;await run();assert.equal(responses.at(-1).status,400);body=saved
+ }
+ await run();assert.equal(responses.at(-1).status,200)
+ assert.deepEqual(calls.at(-2),[db,'authenticated','buy','silver_xp','web:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'])
+ assert.deepEqual(calls.at(-1),[db,'authenticated'])
+ assert.equal(responses.at(-1).data.natal.stars,65)
+ assert.ok(headers.some(h=>h[0]==='cache-control'&&h[1]==='no-store'))
 })

@@ -1056,12 +1056,15 @@ async function syncExtras(force){
 async function loadEventCenter(force=false){
   if(!ui.token || ui.eventCenterLoading)return ui.eventCenter;
   if(!force && ui.eventCenter && Date.now()-ui.eventCenterFetchedAt<30000)return ui.eventCenter;
-  const token=ui.token;
+  const token=ui.token,revision=natalStatusRevision;
   ui.eventCenterLoading=true;
   try{
     const response=await api('/api/v1/me/event-center');
     if(ui.token!==token)return null;
-    ui.eventCenter=response.data||null;
+    const incoming=response.data||null;
+    // Uma leitura anterior à compra não pode sobrescrever o saldo pós-commit.
+    if(incoming&&revision!==natalStatusRevision)incoming.natal=ui.eventCenter?.natal||null;
+    ui.eventCenter=incoming;
     ui.eventCenterFetchedAt=Date.now();
     ui.eventCenterError='';
   }catch(err){
@@ -2981,6 +2984,7 @@ function renderBingoV2Card(){
 }
 
 const natalPending=new Map();
+let natalStatusRevision=0;
 let natalBusy=false;
 const natalLabels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Dinheiro'};
 function renderNatalCard(s){
@@ -2992,16 +2996,16 @@ function renderNatalCard(s){
     const left=Math.max(0,Math.min(Number(s.limits?.[p.group]||0)-used,p.family?2-Number(purchases[p.id]||0):Infinity));
     const owned=Number(holdings[p.id]||0);
     const active=(s.activations||[]).some(a=>Number(a.endsAt)>Date.now()&&(catalog.find(q=>q.id===a.id)?.effects||[]).some(e=>(p.effects||[]).includes(e)));
-    const disabled=natalBusy||(kind==='buy'?(left<1||Number(s.stars)<p.price):owned<1||active);
+    const disabled=natalBusy||ui.eventCenterLoading||(kind==='buy'?(left<1||Number(s.stars)<p.price):owned<1||active);
     return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.effects?effects(p)+' • '+p.minutes+' min':('Quantidade: '+p.quantity))+' • '+(kind==='buy'?'Restam '+num(left)+' compras':'Estoque ×'+num(owned))+'</small></div><button class="btn primary" data-natal-'+kind+'="'+esc(p.id)+'" '+(disabled?'disabled':'')+'>'+(kind==='buy'?'⭐ '+num(p.price):'Ativar')+'</button></div>';
   };
   const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
   return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div>'+
     '<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+catalog.map(p=>row(p,'buy')).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>')+
-    '<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p></section>';
+    '<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p></section>';
 }
 async function natalWebAction(action,id){
-  if(natalBusy||!ui.token)return;
+  if(natalBusy||ui.eventCenterLoading||!ui.token)return;
   const p=ui.eventCenter?.natal?.products?.find(p=>p.id===id);
   if(!p)return;
   if(!confirm(action==='buy'?'Comprar '+p.name+' por '+p.price+' estrelas?':'Ativar '+p.name+' por '+p.minutes+' minutos?'))return;
@@ -3012,9 +3016,11 @@ async function natalWebAction(action,id){
   try{
     const response=await api('/api/v1/me/natal',{method:'POST',body:JSON.stringify({action,id,requestKey})});
     if(ui.token!==token)return;
+    if(!response.natal)throw Error('Não foi possível confirmar o saldo. Repita a mesma operação.');
+    natalStatusRevision++;
+    ui.eventCenter={...ui.eventCenter,natal:response.natal};
     natalPending.delete(key);
-    toast(action==='buy'?'Compra concluída • saldo ⭐ '+response.result.balance:'Ampulheta ativada!');
-    await loadEventCenter(true);
+    toast(action==='buy'?'Compra concluída • saldo ⭐ '+response.natal.stars:'Ampulheta ativada!');
     if(action==='buy')await sync(true,true).catch(()=>null);
   }catch(err){if(ui.token===token)toast(err.message);}
   finally{if(ui.token===token){natalBusy=false;render();}}
