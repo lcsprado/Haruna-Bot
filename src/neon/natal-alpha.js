@@ -1,5 +1,11 @@
 // Natal Alpha 2026: núcleo transacional separado do motor de recompensas.
 // Não instalar/ativar em produção antes da homologação integral.
+export const natalRuntimeEnabled=(env=process.env)=>env.ALPHA_NATAL_2026==='enabled'&&env.ALPHA_REBOOT_MODE==='classes_only'
+const canonicalJid=jid=>typeof jid==='string'&&/^[0-9]+@s\.whatsapp\.net$/.test(jid)
+async function eligible(c,jid){
+ if(!canonicalJid(jid))return false
+ return Boolean((await c.query("SELECT 1 FROM users u JOIN stats s USING(jid) WHERE u.jid=$1 AND s.class_applied=TRUE AND NOT u.banned",[jid])).rowCount)
+}
 export const NATAL_START=Date.parse('2026-12-01T00:00:00-03:00')
 export const NATAL_END=Date.parse('2026-12-25T00:00:00-03:00')
 export const NATAL_DAILY_LIMIT=20
@@ -85,9 +91,9 @@ function assertKey(key){
 }
 // Chamar apenas após conclusão real, dentro da transação da recompensa original.
 export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),enabled=false}={}){
- if(!enabled||natalPhase(now)!=='first')return 0
+ if(!enabled||natalPhase(now)!=='first'||!canonicalJid(jid))return 0
  const base=natalStars(kind,details)
- if(!base)return 0
+ if(!base||!await eligible(c,jid))return 0
  assertKey(key)
  const a=await account(c,jid)
  const previous=await prior(c,jid,'earn',key)
@@ -106,12 +112,19 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
 export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
  if(!enabled)throw Error('Natal Alpha ainda não está ativo.')
  assertKey(key)
+ if(!await eligible(c,jid))throw Error('Escolha uma classe e vincule sua conta antes de comprar.')
+ const p=NATAL_PRODUCTS[id]
+ if(!p)throw Error('Item indisponível.')
+ const available=Boolean(!p.itemId||(await c.query('SELECT 1 FROM items WHERE id=$1',[p.itemId])).rowCount)
+ // Bloqueia o inventário antes da conta sazonal, na mesma ordem da liquidação de recompensas.
+ if(p.itemId&&available){
+  await c.query("INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,0) ON CONFLICT DO NOTHING",[jid,p.itemId])
+  await c.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE",[jid,p.itemId])
+ }
  const a=await account(c,jid)
  const previous=await prior(c,jid,'buy',key)
  if(previous){if(previous.id!==id)throw Error('Identificador já utilizado.');return previous}
  if(natalPhase(now)!=='first')throw Error('A primeira loja está fechada. Suas estrelas continuam guardadas.')
- const p=NATAL_PRODUCTS[id]
- const available=Boolean(p&&(!p.itemId||(await c.query('SELECT 1 FROM items WHERE id=$1',[p.itemId])).rowCount))
  const plan=natalPurchasePlan(id,{balance:Number(a.stars),purchases:a.purchases,available})
  const purchases={...a.purchases,[id]:Number(a.purchases[id]||0)+1}
  const holdings={...a.holdings}
@@ -123,6 +136,7 @@ export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false
 export async function activateNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
  if(!enabled)throw Error('Ampulhetas sazonais ainda não disponíveis.')
  assertKey(key)
+ if(!await eligible(c,jid))throw Error('Escolha uma classe e vincule sua conta antes de ativar.')
  // Mesma ordem do sistema de XP legado (users antes do boost/conta).
  await c.query("SELECT jid FROM users WHERE jid=$1 FOR UPDATE",[jid])
  const a=await account(c,jid)
@@ -143,7 +157,23 @@ export async function readNatalStatus(c,jid,{now=Date.now()}={}){
  return {phase:natalPhase(now),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
 }
 export async function natalMultiplier(c,jid,effect,{now=Date.now(),enabled=false}={}){
- if(!enabled)return 1
+ if(!enabled||!canonicalJid(jid))return 1
  const r=(await c.query('SELECT activations FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]
  return natalActiveEffects(r?.activations,now).has(effect)?2:1
+}
+
+export async function natalTransaction(db,fn){
+ const c=await db.connect()
+ try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}
+ catch(err){await c.query('ROLLBACK').catch(()=>{});throw err}
+ finally{c.release()}
+}
+// O tempo de início da operação deve vir do servidor, nunca do corpo do cliente.
+export async function natalAction(db,jid,action,id,key){
+ if(!natalRuntimeEnabled())throw Error('Natal Alpha temporariamente indisponível.')
+ if(!await eligible(db,jid))throw Error('Escolha uma classe e vincule sua conta.')
+ if(action==='status')return readNatalStatus(db,jid)
+ if(action==='buy')return natalTransaction(db,c=>buyNatalProduct(c,jid,id,key,{enabled:true}))
+ if(action==='activate')return natalTransaction(db,c=>activateNatalProduct(c,jid,id,key,{enabled:true}))
+ throw Error('Ação de Natal inválida.')
 }
