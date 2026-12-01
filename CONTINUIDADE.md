@@ -17,6 +17,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 01/12 — Compensação da indisponibilidade creditada
+- Autorização explícita final substitui propostas anteriores: 135.000 EXP de jogador, 2.500 EXP de pet e R$ 100.000 por cada um dos dois destinatários. Operação SQL atômica retornou exatamente dois créditos; marcador único admin_outage_compensation_20261201 e transações admin_outage_compensation/outage_20261130_20261201 impedem duplicidade. Progressão geral e de classe recalculadas conforme código publicado, atributos incrementados proporcionalmente; HP atual do jogador preservado. Como todos os pets equipados estavam Lv.100, escolhidos os pets não equipados mais evoluídos com capacidade para receber o total, sem expedição ativa; progressão, poder e HP máximo recalculados. Sem multiplicadores de XP, consumo de boost, caixas, fragmentos, deploy ou aviso em grupo. Totais creditados: 270.000 EXP, 5.000 EXP pet, R$ 200.000. Recibos privados PENDENTES: relay atual aceita apenas grupos e não foi utilizado; não alegar envio, não reaplicar crédito. PR #490 permanece separado. Decisão de escolha de pets alternativos comunicada ao dono.
+
 ## 01/12 — Revisão da proposta de compensação privada
 - Dono observou que farm noturno deve refletir balanceamento. Consulta somente leitura a sessões concluídas Raid 10 sob v2-relative-b1: referência de 8h (558 vitórias, R$ 160.704 após chaves/taxas, 80.352 EXP, 1.412 materiais, 13.950 XP pet) e 12h (657 vitórias, R$ 189.216 após chaves/taxas, 94.608 EXP, 1.627 materiais, 10.400 XP pet), sem descontar poções; referência histórica, não perda comprovada nem regra horária específica. Proposta revisada de cortesia igual equivalente aproximado a 6h de farm: R$ 100.000, 50.000 EXP, 5.000 XP pet, 800 fragmentos Raid 10, 1 Caixa Épica e 5 Poções Supremas de Pet por destinatário. Substitui proposta anterior de R$ 50 mil, pendente de aprovação dos valores e pet destinatário. Entrega privada, sem anúncio; nenhum crédito, envio, código ou deploy realizado.
 
