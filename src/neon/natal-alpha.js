@@ -1,0 +1,149 @@
+// Natal Alpha 2026: núcleo transacional separado do motor de recompensas.
+// Não instalar/ativar em produção antes da homologação integral.
+export const NATAL_START=Date.parse('2026-12-01T00:00:00-03:00')
+export const NATAL_END=Date.parse('2026-12-25T00:00:00-03:00')
+export const NATAL_DAILY_LIMIT=20
+export const NATAL_GROUP_LIMITS=Object.freeze({silver:4,gold:2,supreme:1,stone:4,box:5,potion:3})
+const categories={xp:'XP',pet:'Pet',sorte:'Sorte',dinheiro:'Fortuna'}
+const products=[]
+for(const [tier,minutes,prices] of [['silver',60,[35,30,40,35]],['gold',120,[60,50,70,60]]]){
+ for(const [i,effect] of Object.keys(categories).entries()){
+  products.push({id:tier+'_'+effect,name:'Ampulheta '+(tier==='silver'?'Prateada':'Dourada')+' de '+categories[effect],group:tier,price:prices[i],minutes,effects:[effect]})
+ }
+}
+products.push({id:'supreme',name:'Ampulheta Suprema de Natal',group:'supreme',price:100,minutes:60,effects:['xp','pet','sorte']})
+for(const [family,name,price] of [['forca','Força',30],['fortaleza','Fortaleza',30],['agilidade','Agilidade',30],['precisao','Precisão',40],['furia','Fúria',40],['potencia','Potência',40],['protecao','Proteção',40]]){
+ products.push({id:'stone_'+family,name:'Pedra da '+name+' Épica',group:'stone',price,itemId:'pedra_'+family+'_epica_alpha',quantity:1,family})
+}
+products.push({id:'box',name:'Caixa Épica',group:'box',price:15,itemId:'caixa_epica',quantity:1},{id:'potion',name:'10 Poções Full de Pet',group:'potion',price:25,itemId:'pocao_pet_full',quantity:10})
+export const NATAL_PRODUCTS=Object.freeze(Object.fromEntries(products.map(p=>[p.id,Object.freeze({...p,...(p.effects?{effects:Object.freeze(p.effects)}:{})})])))
+export function natalDay(now=Date.now()){
+ return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now))
+}
+export function natalPhase(now=Date.now()){
+ return now<NATAL_START?'before':now<NATAL_END?'first':'reserved'
+}
+export function natalStars(kind,{level=0,seconds=0,manual=false,won=false,completed=false}={}){
+ if(!completed)return 0
+ if(kind==='daily')return 5
+ if(kind==='raid'&&manual&&won&&level>=30)return level>=50?4:2
+ if(kind==='mining'&&seconds>=3600)return 2
+ if(kind==='weeklyBoss'&&won)return 10
+ return 0
+}
+export function natalPurchasePlan(id,{balance=0,purchases={},available=true}={}){
+ const p=NATAL_PRODUCTS[id]
+ if(!p||!available)throw Error('Item indisponível.')
+ const bought=Object.entries(purchases).reduce((sum,[key,n])=>sum+(NATAL_PRODUCTS[key]?.group===p.group?Number(n):0),0)
+ if(bought>=NATAL_GROUP_LIMITS[p.group]||(p.family&&Number(purchases[id]||0)>=2))throw Error('Limite de compra atingido.')
+ if(balance<p.price)throw Error('Estrelas insuficientes.')
+ return {...p,balanceAfter:balance-p.price}
+}
+export function natalActiveEffects(activations,now=Date.now()){
+ return new Set((activations||[]).filter(a=>Number(a.startsAt)<=now&&now<Number(a.endsAt)).flatMap(a=>NATAL_PRODUCTS[a.id]?.effects||[]))
+}
+export function natalActivationPlan(id,activations,now=Date.now(),legacyXpActive=false){
+ const p=NATAL_PRODUCTS[id]
+ if(!p?.effects)throw Error('Ampulheta inválida.')
+ const active=natalActiveEffects(activations,now)
+ if(legacyXpActive)active.add('xp')
+ if(p.effects.some(e=>active.has(e)))throw Error('Já existe um bônus desse tipo ativo.')
+ return {id,startsAt:now,endsAt:now+p.minutes*60000}
+}
+// A loja mantém ampulhetas vinculadas em carteira própria, fora de inventários/mercado.
+// Compras e ativações usam o mesmo lock de conta, com recibos idempotentes.
+export async function initNatalStore(db){
+ await db.query(`
+ CREATE TABLE IF NOT EXISTS natal_alpha_accounts (
+   jid TEXT PRIMARY KEY, stars INTEGER NOT NULL DEFAULT 0 CHECK(stars>=0),
+   purchases JSONB NOT NULL DEFAULT '{}'::jsonb, holdings JSONB NOT NULL DEFAULT '{}'::jsonb,
+   activations JSONB NOT NULL DEFAULT '[]'::jsonb
+ );
+ CREATE TABLE IF NOT EXISTS natal_alpha_days (
+   jid TEXT NOT NULL, day_key TEXT NOT NULL, earned INTEGER NOT NULL DEFAULT 0 CHECK(earned BETWEEN 0 AND 20),
+   PRIMARY KEY(jid,day_key)
+ );
+ CREATE TABLE IF NOT EXISTS natal_alpha_receipts (
+   jid TEXT NOT NULL, operation TEXT NOT NULL, request_key TEXT NOT NULL,
+   result JSONB NOT NULL, PRIMARY KEY(jid,operation,request_key)
+ );
+ `)
+}
+async function account(c,jid){
+ await c.query("INSERT INTO natal_alpha_accounts(jid) VALUES($1) ON CONFLICT DO NOTHING",[jid])
+ return (await c.query("SELECT * FROM natal_alpha_accounts WHERE jid=$1 FOR UPDATE",[jid])).rows[0]
+}
+async function prior(c,jid,operation,key){
+ return (await c.query("SELECT result FROM natal_alpha_receipts WHERE jid=$1 AND operation=$2 AND request_key=$3",[jid,operation,key])).rows[0]?.result
+}
+async function receipt(c,jid,operation,key,result){
+ await c.query("INSERT INTO natal_alpha_receipts(jid,operation,request_key,result) VALUES($1,$2,$3,$4::jsonb)",[jid,operation,key,JSON.stringify(result)])
+ return result
+}
+function assertKey(key){
+ if(typeof key!=='string'||!key.trim()||key.length>512)throw Error('Identificador da operação inválido.')
+}
+// Chamar apenas após conclusão real, dentro da transação da recompensa original.
+export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),enabled=false}={}){
+ if(!enabled||natalPhase(now)!=='first')return 0
+ const base=natalStars(kind,details)
+ if(!base)return 0
+ assertKey(key)
+ const a=await account(c,jid)
+ const previous=await prior(c,jid,'earn',key)
+ if(previous)return 0
+ const day=natalDay(now)
+ await c.query("INSERT INTO natal_alpha_days(jid,day_key) VALUES($1,$2) ON CONFLICT DO NOTHING",[jid,day])
+ const row=(await c.query("SELECT earned FROM natal_alpha_days WHERE jid=$1 AND day_key=$2 FOR UPDATE",[jid,day])).rows[0]
+ const earned=Math.max(0,Math.min(base,NATAL_DAILY_LIMIT-Number(row.earned)))
+ if(earned){
+  await c.query("UPDATE natal_alpha_days SET earned=earned+$3 WHERE jid=$1 AND day_key=$2",[jid,day,earned])
+  await c.query("UPDATE natal_alpha_accounts SET stars=stars+$2 WHERE jid=$1",[jid,earned])
+ }
+ await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned})
+ return earned
+}
+export async function buyNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
+ if(!enabled)throw Error('Natal Alpha ainda não está ativo.')
+ assertKey(key)
+ const a=await account(c,jid)
+ const previous=await prior(c,jid,'buy',key)
+ if(previous){if(previous.id!==id)throw Error('Identificador já utilizado.');return previous}
+ if(natalPhase(now)!=='first')throw Error('A primeira loja está fechada. Suas estrelas continuam guardadas.')
+ const p=NATAL_PRODUCTS[id]
+ const available=Boolean(p&&(!p.itemId||(await c.query('SELECT 1 FROM items WHERE id=$1',[p.itemId])).rowCount))
+ const plan=natalPurchasePlan(id,{balance:Number(a.stars),purchases:a.purchases,available})
+ const purchases={...a.purchases,[id]:Number(a.purchases[id]||0)+1}
+ const holdings={...a.holdings}
+ if(plan.effects)holdings[id]=Number(holdings[id]||0)+1
+ else await c.query("INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,$3) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity",[jid,plan.itemId,plan.quantity])
+ await c.query("UPDATE natal_alpha_accounts SET stars=$2,purchases=$3::jsonb,holdings=$4::jsonb WHERE jid=$1",[jid,plan.balanceAfter,JSON.stringify(purchases),JSON.stringify(holdings)])
+ return receipt(c,jid,'buy',key,{id,name:plan.name,spent:plan.price,balance:plan.balanceAfter})
+}
+export async function activateNatalProduct(c,jid,id,key,{now=Date.now(),enabled=false}={}){
+ if(!enabled)throw Error('Ampulhetas sazonais ainda não disponíveis.')
+ assertKey(key)
+ // Mesma ordem do sistema de XP legado (users antes do boost/conta).
+ await c.query("SELECT jid FROM users WHERE jid=$1 FOR UPDATE",[jid])
+ const a=await account(c,jid)
+ const previous=await prior(c,jid,'activate',key)
+ if(previous){if(previous.id!==id)throw Error('Identificador já utilizado.');return previous}
+ if(Number(a.holdings[id]||0)<1)throw Error('Você não possui esta ampulheta.')
+ const legacy=Boolean((await c.query("SELECT 1 FROM alpha_xp_boosts WHERE jid=$1 AND expires_at>$2 AND bonus_remaining>0",[jid,Math.floor(now/1000)])).rowCount)
+ const activation=natalActivationPlan(id,a.activations,now,legacy)
+ const holdings={...a.holdings,[id]:Number(a.holdings[id])-1}
+ const activations=[...a.activations.filter(x=>Number(x.endsAt)>now),activation]
+ await c.query("UPDATE natal_alpha_accounts SET holdings=$2::jsonb,activations=$3::jsonb WHERE jid=$1",[jid,JSON.stringify(holdings),JSON.stringify(activations)])
+ return receipt(c,jid,'activate',key,activation)
+}
+export async function readNatalStatus(c,jid,{now=Date.now()}={}){
+ const a=(await c.query('SELECT * FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]||{stars:0,purchases:{},holdings:{},activations:[]}
+ const d=(await c.query('SELECT earned FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
+ const registered=new Set((await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[products.filter(p=>p.itemId).map(p=>p.itemId)])).rows.map(r=>r.id))
+ return {phase:natalPhase(now),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
+}
+export async function natalMultiplier(c,jid,effect,{now=Date.now(),enabled=false}={}){
+ if(!enabled)return 1
+ const r=(await c.query('SELECT activations FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]
+ return natalActiveEffects(r?.activations,now).has(effect)?2:1
+}
