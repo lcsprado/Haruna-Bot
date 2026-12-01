@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261130-bingo-flash';
+const WEB_ASSET_ID='alpha-web-reboot-20261201-natal';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -1219,6 +1219,7 @@ async function logout(remote){
   }
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
+  natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterFetchedAt=0;
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2976,6 +2977,46 @@ function renderBingoV2Card(){
   '<button class="btn" data-bingo-v2-refresh>Atualizar</button></div></div></section>';
 }
 
+const natalPending=new Map();
+let natalBusy=false;
+const natalLabels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Dinheiro'};
+function renderNatalCard(s){
+  if(!s)return '';
+  const catalog=s.products||[],holdings=s.holdings||{},purchases=s.purchases||{};
+  const effects=p=>(p.effects||[]).map(e=>'2× '+(natalLabels[e]||e)).join(' + ');
+  const row=(p,kind)=>{
+    const used=catalog.filter(q=>q.group===p.group).reduce((n,q)=>n+Number(purchases[q.id]||0),0);
+    const left=Math.max(0,Math.min(Number(s.limits?.[p.group]||0)-used,p.family?2-Number(purchases[p.id]||0):Infinity));
+    const owned=Number(holdings[p.id]||0);
+    const active=(s.activations||[]).some(a=>Number(a.endsAt)>Date.now()&&(catalog.find(q=>q.id===a.id)?.effects||[]).some(e=>(p.effects||[]).includes(e)));
+    const disabled=natalBusy||(kind==='buy'?(left<1||Number(s.stars)<p.price):owned<1||active);
+    return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.effects?effects(p)+' • '+p.minutes+' min':('Quantidade: '+p.quantity))+' • '+(kind==='buy'?'Restam '+num(left)+' compras':'Estoque ×'+num(owned))+'</small></div><button class="btn primary" data-natal-'+kind+'="'+esc(p.id)+'" '+(disabled?'disabled':'')+'>'+(kind==='buy'?'⭐ '+num(p.price):'Ativar')+'</button></div>';
+  };
+  const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
+  return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div>'+
+    '<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+catalog.map(p=>row(p,'buy')).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>')+
+    '<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p></section>';
+}
+async function natalWebAction(action,id){
+  if(natalBusy||!ui.token)return;
+  const p=ui.eventCenter?.natal?.products?.find(p=>p.id===id);
+  if(!p)return;
+  if(!confirm(action==='buy'?'Comprar '+p.name+' por '+p.price+' estrelas?':'Ativar '+p.name+' por '+p.minutes+' minutos?'))return;
+  const token=ui.token,key=action+':'+id;
+  const requestKey=natalPending.get(key)||crypto.randomUUID();
+  natalPending.set(key,requestKey);
+  natalBusy=true;render();
+  try{
+    const response=await api('/api/v1/me/natal',{method:'POST',body:JSON.stringify({action,id,requestKey})});
+    if(ui.token!==token)return;
+    natalPending.delete(key);
+    toast(action==='buy'?'Compra concluída • saldo ⭐ '+response.result.balance:'Ampulheta ativada!');
+    await loadEventCenter(true);
+    if(action==='buy')await sync(true,true).catch(()=>null);
+  }catch(err){if(ui.token===token)toast(err.message);}
+  finally{if(ui.token===token){natalBusy=false;render();}}
+}
+
 function renderEvents(){
   const now=Date.now();
   const data=ui.eventCenter||{},group=currentGroup(),extras=ui.extras||{};
@@ -3094,6 +3135,7 @@ function renderEvents(){
     (!group?'<div class="notice warn">Use !web dentro de um grupo ativo para acompanhar os eventos coletivos.</div>':'')+
     (ui.eventCenterError?'<div class="notice warn">⚠️ '+esc(ui.eventCenterError)+' — tente atualizar a Central.</div>':'')+
     (!ui.eventCenter?'<div class="notice">'+(ui.eventCenterLoading?'Carregando eventos…':'Abra a Central novamente para carregar os eventos.')+'</div>':'')+
+    renderNatalCard(data.natal)+
     renderBingoV2Card()+
     (data.rebootV2&&data.weeklyBoss?'<div class="card"><h3>Superboss 2.0</h3><p>'+esc(data.weeklyBoss.schedule)+'</p><p>❤️ '+num(data.weeklyBoss.hp)+' HP • ⚔️ '+num(data.weeklyBoss.atk)+' ATK • Fundo '+money(data.weeklyBoss.cashPool)+'</p><button class="btn" data-go-page="boss">Abrir Boss</button></div>':'')+
     '<div class="event-center-summary"><div><strong>'+active.length+'</strong><span>Em andamento</span></div><div><strong>'+upcoming.length+'</strong><span>Próximos</span></div><div><strong>'+finished.length+'</strong><span>Encerrados</span></div></div>'+
@@ -3453,6 +3495,8 @@ function render(){
 }
 
 function bind(){
+  document.querySelectorAll('[data-natal-buy]').forEach(x=>x.onclick=()=>natalWebAction('buy',x.dataset.natalBuy));
+  document.querySelectorAll('[data-natal-activate]').forEach(x=>x.onclick=()=>natalWebAction('activate',x.dataset.natalActivate));
   if(ui.page==='racing')bindRacing(ui,{action:racingAction,refresh:loadRacing,render});
   if(ui.page==='clan')bindClanSiegePreview(ui,{render,submit:submitSiege,refresh:loadSiege});
   document.querySelectorAll('[data-bingo-v2-refresh]').forEach(x=>x.onclick=()=>loadBingoV2());
