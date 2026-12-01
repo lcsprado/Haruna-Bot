@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'src/neon/natal-alpha.js'
+      - 'src/neon/natal-alpha-menu.js'
+      - 'src/neon/index.js'
+      - 'src/neon/db.js'
+      - 'src/neon/games.js'
+      - 'src/neon/daily-v2.js'
+      - 'src/neon/torre-mineracao-store.js'
+      - 'src/neon/reboot-pet-xp-event.js'
       - 'test/natal-alpha-20261201.test.mjs'
       - '.github/workflows/natal-alpha-20261201.yml'
   workflow_dispatch:
@@ -32,4 +39,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts
+      - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js
       - run: node --test test/natal-alpha-20261201.test.mjs
