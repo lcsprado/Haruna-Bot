@@ -10,6 +10,10 @@ Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integra
 
 
 
+
+## 01/12 — Autocura econômica V2 publicada (PR #491)
+- Autorização explícita do dono; CI final 18 aprovados, 1 ignorado, 0 falhas; suíte economia/autocura 37 testes. Merge d1f2f4910ae8f12e26a108545510ff1c00ef9a26, Render dep-dc7b49gm7kps73dr07cg live 08:41:12 BRT, PostgreSQL conectado, lock exclusivo e sessão preservados, versão Web obtida da fonte oficial, WhatsApp CONECTADO E AUTENTICADO às 08:41:45 com sincronização concluída. As duas minerações mantiveram timestamps; Raidlote 40 passou de 2 tentativas/1 vitória para 3/2; Raid manual 50 manteve início, avançou rodada 19→27 e runner recuperado. Apenas lógica de escolha V2 por custo/HP útil e testes foram publicados. Sem mudanças em preços, cura, coleiras, Full emergencial, inventário, Web ou outros projetos; pedras percentuais e Natal não incluídos. A/B isolado 120→48 poções, R$132.000→115.200, mesmo HP recuperado e final. Efeito em consumo real pós-deploy ainda precisa ser observado; não garantir percentuais em produção. Rollback executável #489 21a5676c617d786786a168e1368d51d6afa88503.
+
 ## 01/12 — WhatsApp restabelecido: hotfix #489 em produção
 - Deploy Render `dep-dc78v5e8bjmc73ff33mg`, merge `21a5676c617d786786a168e1368d51d6afa88503`, live 06:13:30 BRT. Sessão existente preservada, lock exclusivo adquirido, versão Web 2.3000.1056665813 obtida da fonte WhatsApp às 06:13:57; lote offline de 39 notificações sincronizado e log ALPHA BOT CONECTADO E AUTENTICADO às 06:13:58. CI 56 aprovados, 1 ignorado, 0 falhas. Banco às 06:14:14 confirmou mineração Obsidiana preservada com mesmos timestamps e Raidlote 10 running (860 tentativas, 859 vitórias). Nenhuma escrita manual no banco, troca de sessão, alteração de regras ou deploy Web. Recuperação da conexão confirmada; teste interativo pelo jogador ainda pendente. Não repetir pareamento ou reinício sem necessidade. Versão Web dinâmica com fallback Baileys substitui consulta antiga; erro 405 associado à versão anterior, sem diagnóstico independente do servidor WhatsApp.
 
