@@ -5,6 +5,11 @@ on:
       - 'src/neon/natal-alpha.js'
       - 'src/neon/natal-alpha-menu.js'
       - 'src/neon/index.js'
+      - 'src/neon/web-api.js'
+      - 'web/app.js'
+      - 'web/sw.js'
+      - 'web/version.json'
+      - 'web/index.html'
       - 'src/neon/db.js'
       - 'src/neon/games.js'
       - 'src/neon/daily-v2.js'
@@ -39,5 +44,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --legacy-peer-deps
-      - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js
+      - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js && node --check src/neon/web-api.js && node --check web/app.js && node --check web/sw.js
       - run: node --test test/natal-alpha-20261201.test.mjs
