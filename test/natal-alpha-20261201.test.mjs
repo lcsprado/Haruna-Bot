@@ -6,7 +6,7 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -122,8 +122,10 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    const date=now+i*86400000
    await earn(who,'daily:'+i,'daily',{},date)
    await earn(who,'mine:'+i,'mining',{seconds:21600},date)
-   if(!skip30)for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',win,date)
-   for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{manual:true,won:true,level:50},date)
+   const day=natalDay(date)
+   const mode=counter=>natalRaidMode(counter,day)==='lote'?{manual:false,automatic:true}:{manual:true,automatic:false}
+   if(!skip30)for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',{...win,...mode('raid30')},date)
+   for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{...mode('raid50'),won:true,level:50},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,17)
    for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
@@ -138,7 +140,16 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal(day0.missions.length,6)
   assert.equal(day0.missions.find(m=>m.id==='raid30').value,15)
   assert.equal((await readNatalStatus(db,jid,{now:now+86400000})).missions.find(m=>m.id==='raid30').value,0)
+  const tomorrow=now+86400000
+  const day2Before=await readNatalStatus(db,jid,{now:tomorrow})
+  assert.match(day2Before.missions.find(m=>m.id==='raid30').title,/automáticas/)
+  assert.equal(await earn(jid,'wrong-mode-day2','raid',{manual:true,won:true,level:30},tomorrow),0)
+  assert.equal(await earn(jid,'wrong-high-lote','raid',{automatic:true,won:true,level:60},tomorrow),0)
+  assert.equal((await readNatalStatus(db,jid,{now:tomorrow})).missions.find(m=>m.id==='raid30').value,0)
+  assert.equal((await readNatalStatus(db,jid,{now})).earnedToday,20)
   for(let i=1;i<24;i++)await fill(jid,i)
+  assert.equal(await earn(jid,'r30:1:0','raid',{automatic:true,won:true,level:30},tomorrow),0)
+  assert.equal((await readNatalStatus(db,jid,{now:tomorrow})).earnedToday,20)
   const last=now+23*86400000
   assert.equal((await readNatalStatus(db,jid,{now:last})).stars,490)
   const buy=(id,key,date=last)=>tx(c=>buyNatalProduct(c,jid,id,key,{enabled:true,now:date}))
@@ -379,4 +390,26 @@ test('Central V2 consulta apenas chaves de bônus autorizadas, não expõe regis
  assert.equal(data.weeklyBoss.startsAt,Date.parse('2026-12-04T00:01:00-03:00'))
  assert.equal(data.weeklyBoss.endsAt,Date.parse('2026-12-05T23:59:59.999-03:00'))
  assert.equal(data.mimic,null)
+})
+
+
+test('Natal: rotação de modalidades começa 02/12 BRT, preserva metas e veda modo errado',()=>{
+ const event=(day,level,mode,extra={})=>natalMissionEvent('raid',{completed:true,won:true,level,manual:mode==='manual',automatic:mode==='lote',...extra},day)
+ const d1='2026-12-01',d2='2026-12-02',d3='2026-12-03'
+ assert.equal(natalDay(Date.parse('2026-12-02T02:59:59Z')),d1)
+ assert.equal(natalDay(Date.parse('2026-12-02T03:00:00Z')),d2)
+ for(const [d,low,mid] of [[d1,'manual','manual'],[d2,'lote','manual'],[d3,'manual','lote'],['2026-12-24','lote','manual']]){
+  for(const [level,counter,mode] of [[30,'raid30',low],[40,'raid30',low],[50,'raid50',mid],[55,'raid50',mid],[60,'raid60','manual'],[65,'raid60','manual']]){
+   assert.deepEqual(event(d,level,mode),{counter,amount:1})
+   assert.equal(event(d,level,mode==='manual'?'lote':'manual'),null)
+   assert.equal(event(d,level,mode,{won:false}),null)
+   assert.equal(event(d,level,mode,{completed:false}),null)
+   assert.equal(event(d,level,mode,{manual:true,automatic:true}),null)
+  }
+  assert.equal(natalMissionStatus({},d).filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
+  assert.match(natalMissionStatus({},d).find(m=>m.id==='raid30').title,low==='lote'?/automáticas/:/manuais/)
+  assert.match(natalMissionStatus({},d).find(m=>m.id==='raid50').title,mid==='lote'?/automáticas/:/manuais/)
+ }
+ assert.equal(event(d2,25,'lote'),null)
+ assert.equal(event(d2,45,'lote'),null)
 })

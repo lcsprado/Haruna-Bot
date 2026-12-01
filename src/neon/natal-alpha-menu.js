@@ -25,7 +25,7 @@ export function formatNatalMenu(s,now=Date.now()){
    const left=Math.max(0,Math.min(s.limits[p.group]-used,p.family?2-Number(s.purchases[p.id]||0):Infinity))
    lines.push('*'+code(p)+'.* '+p.name+' — ⭐ '+p.price+' (restam '+left+')'+(p.effects?' • '+p.minutes+' min • '+effects(p):''))
   }
-  lines.push('','Para comprar: *!natal comprar NÚMERO*','Os limites são compartilhados por categoria.','Cada meta diária conta uma vez por dia; bônus do Boss uma vez por edição semanal.','Raidlote não gera estrelas.','Nova loja a partir de 25/12; reserve estrelas.')
+  lines.push('','Para comprar: *!natal comprar NÚMERO*','Os limites são compartilhados por categoria.','Cada meta diária conta uma vez por dia; bônus do Boss uma vez por edição semanal.','Raidlote conta apenas nas metas de Raid automática. A modalidade indicada no quadro vale no dia da vitória.','Nova loja a partir de 25/12; reserve estrelas.')
  }
  lines.push('','⏳ *!ampulhetas* — consultar e ativar bônus pessoais.')
  return lines.join('\n')

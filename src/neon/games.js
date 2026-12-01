@@ -1721,7 +1721,8 @@ async function finishRaidRewards(c,s,cfg,chat){
         }
       }
     }
-    const natalStars=!lote&&Number(s.startedAt)>0?await awardNatalStars(c,p.jid,'raid:'+chat+':'+s.startedAt+':'+cfg.level,'raid',{completed:true,manual:true,won:true,level:cfg.level},{enabled:natalRuntimeEnabled()}):0
+    const natalKey=lote?(s.loteAttemptId?'raidlote:'+s.loteAttemptId+':'+cfg.level:null):Number(s.startedAt)>0?'raid:'+chat+':'+s.startedAt+':'+cfg.level:null
+    const natalStars=natalKey?await awardNatalStars(c,p.jid,natalKey,'raid',{completed:true,manual:!lote,automatic:lote,won:true,level:cfg.level},{enabled:natalRuntimeEnabled(),now}):0
     rewards.push({...(natalStars?{natalStars}:{}),jid:p.jid,name:p.name,damage:Number(p.damage||0),petBonusDamage:Number(p.petBonusDamage||0),petSkillHealing:Number(p.petSkillHealing||0),classHealing:Number(p.classHealing||0),
       ...(rebootEconomyEnabled()?raidRoleReport(p):{}),
       classHealingActivations:Number(p.classHealingActivations||0),
