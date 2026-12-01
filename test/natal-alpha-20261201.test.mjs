@@ -6,7 +6,7 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalStars,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,natalDay,natalPhase,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -18,17 +18,31 @@ test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only'}),false)
  assert.equal(natalRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only',ALPHA_NATAL_2026:'enabled'}),true)
 })
-test('fontes de estrelas: só conclusões elegíveis, sem lote',()=>{
- assert.equal(natalStars('daily',{completed:true}),5)
- assert.equal(natalStars('raid',{completed:true,level:30,won:true,manual:true}),2)
- assert.equal(natalStars('raid',{completed:true,level:50,won:true,manual:true}),4)
- for(const d of [{level:60,won:true,manual:false},{level:60,won:false,manual:true},{level:25,won:true,manual:true}]){
-  assert.equal(natalStars('raid',{...d,completed:true}),0)
+test('metas acumulativas: limiares, faixas, mineração e exclusão de lote',()=>{
+ const raid=level=>natalMissionEvent('raid',{completed:true,level,won:true,manual:true})
+ let state={}
+ for(let i=0;i<15;i++){
+  const next=natalMissionAdvance(state,raid(30))
+  assert.equal(next.base,i===14?5:0);state=next.progress
  }
- assert.equal(natalStars('mining',{completed:true,seconds:3599}),0)
- assert.equal(natalStars('mining',{completed:true,seconds:3600}),2)
- assert.equal(natalStars('weeklyBoss',{completed:true,won:true}),10)
- assert.equal(natalStars('weeklyBoss',{completed:true,won:false}),0)
+ assert.equal(natalMissionAdvance(state,raid(40)).base,0)
+ for(const [level,target,stars] of [[50,10,8],[55,10,8],[60,5,8],[65,5,8]]){
+  let progress={}
+  for(let i=0;i<target;i++){const next=natalMissionAdvance(progress,raid(level));assert.equal(next.base,i===target-1?stars:0);progress=next.progress}
+ }
+ for(const d of [{level:60,won:true,manual:false},{level:60,won:false,manual:true},{level:25,won:true,manual:true},{level:45,won:true,manual:true}]){
+  assert.equal(natalMissionEvent('raid',{...d,completed:true}),null)
+ }
+ const mine=seconds=>natalMissionEvent('mining',{completed:true,seconds})
+ const first=natalMissionAdvance({},mine(7200));assert.equal(first.base,0)
+ const three=natalMissionAdvance(first.progress,mine(3600));assert.equal(three.base,3)
+ const six=natalMissionAdvance(three.progress,mine(10800));assert.equal(six.base,5)
+ assert.equal(natalMissionAdvance({},mine(21600)).base,8)
+ assert.equal(natalMissionAdvance(six.progress,mine(3600)).base,0)
+ assert.equal(natalMissionAdvance({},natalMissionEvent('daily',{completed:true})).base,3)
+ assert.equal(natalMissionAdvance({},natalMissionEvent('weeklyBoss',{completed:true,won:true})).base,10)
+ assert.equal(natalMissionEvent('weeklyBoss',{completed:true,won:false}),null)
+ assert.equal(natalMissionStatus(six.progress).find(m=>m.id==='mining6').completed,true)
 })
 test('limites compartilhados, famílias de pedra, saldo, catálogo e duração',()=>{
  assert.equal(natalPurchasePlan('silver_xp',{balance:35}).balanceAfter,0)
@@ -68,14 +82,28 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   await db.query("INSERT INTO stats VALUES($1,true),($2,true)",[jid,other])
   await db.query("INSERT INTO items VALUES('caixa_epica'),('pocao_pet_full'),('pedra_forca_epica_alpha')")
   await initNatalStore(db)
-  const earn=(key,date=now)=>tx(c=>awardNatalStars(c,jid,key,'weeklyBoss',{completed:true,won:true},{enabled:true,now:date}))
-  const credits=await Promise.all(Array.from({length:10},(_,i)=>earn('boss:'+i)))
-  assert.equal(credits.reduce((a,b)=>a+b,0),20)
-  assert.equal(await earn('boss:1',now+86400000),0)
-  for(let i=1;i<24;i++){
-   await earn('day:'+i+':1',now+i*86400000)
-   await earn('day:'+i+':2',now+i*86400000)
+  const earn=(who,key,kind,details,date=now)=>tx(c=>awardNatalStars(c,who,key,kind,{completed:true,...details},{enabled:true,now:date}))
+  const win={manual:true,won:true,level:30}
+  const credits=await Promise.all(Array.from({length:15},(_,i)=>earn(jid,'raid:'+i,'raid',win)))
+  assert.equal(credits.reduce((a,b)=>a+b,0),5)
+  assert.equal(await earn(jid,'raid:1','raid',win,now+86400000),0)
+  assert.equal(await earn(jid,'raid:extra','raid',win),0)
+  assert.equal(await earn(jid,'mine:1','mining',{seconds:21600}),8)
+  assert.equal(await earn(jid,'daily:0','daily',{}),3)
+  assert.equal(await earn(jid,'boss:0','weeklyBoss',{won:true}),4)
+  assert.equal(await earn(jid,'boss:duplicate','weeklyBoss',{won:true}),0)
+  assert.equal((await readNatalStatus(db,jid,{now})).earnedToday,20)
+  assert.equal((await readNatalStatus(db,jid,{now})).missions.find(m=>m.id==='raid30').value,15)
+  assert.equal((await readNatalStatus(db,jid,{now:now+86400000})).missions.find(m=>m.id==='raid30').value,0)
+  const fill=async(who,i)=>{
+   const date=now+i*86400000
+   await earn(who,'daily:'+i,'daily',{},date)
+   await earn(who,'mine:'+i,'mining',{seconds:21600},date)
+   for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{manual:true,won:true,level:50},date)
+   for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
+   assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
   }
+  for(let i=1;i<24;i++)await fill(jid,i)
   const last=now+23*86400000
   assert.equal((await readNatalStatus(db,jid,{now:last})).stars,480)
   const buy=(id,key,date=last)=>tx(c=>buyNatalProduct(c,jid,id,key,{enabled:true,now:date}))
@@ -97,7 +125,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
   // As pedras percentuais só aparecem após cadastro efetivo do catálogo.
   await db.query("INSERT INTO items VALUES('pedra_potencia_epica_alpha'),('pedra_protecao_epica_alpha')")
-  for(let i=0;i<4;i++)for(let k=0;k<2;k++)await tx(c=>awardNatalStars(c,other,'stones:'+i+':'+k,'weeklyBoss',{completed:true,won:true},{enabled:true,now:now+i*86400000}))
+  for(let i=0;i<4;i++)await fill(other,i)
   assert.ok((await readNatalStatus(db,other,{now:last})).products.some(p=>p.id==='stone_potencia'))
   for(const id of ['stone_potencia','stone_protecao'])await tx(c=>buyNatalProduct(c,other,id,'stone:'+id,{enabled:true,now:last}))
   assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
@@ -128,8 +156,9 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
 
 test('WhatsApp: código permanece estável se pedra não estiver cadastrada e catálogo for serializado',()=>{
  const products=JSON.parse(JSON.stringify(Object.values(NATAL_PRODUCTS))).filter(p=>p.id!=='stone_potencia')
- const s={phase:'first',stars:100,earnedToday:5,dailyLimit:20,products,purchases:{},limits:NATAL_GROUP_LIMITS,holdings:{},activations:[]}
+ const s={phase:'first',stars:100,earnedToday:5,dailyLimit:20,missions:natalMissionStatus({raid30:7}),products,purchases:{},limits:NATAL_GROUP_LIMITS,holdings:{},activations:[]}
  const menu=formatNatalMenu(s,now)
+ assert.match(menu,/7\/15/)
  const boxCode=Object.keys(NATAL_PRODUCTS).indexOf('box')+1
  assert.ok(menu.includes('*'+boxCode+'.* Caixa Épica'))
  assert.equal(natalProductFromCode(String(boxCode)).id,'box')
@@ -213,7 +242,7 @@ test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e vira
  const ui={token:'test',eventCenterLoading:false}
  const context={ui,esc:s=>String(s),num:String,pct:Number,Date:{now:()=>now},crypto:{randomUUID:()=> 'key'}}
  const render=runInNewContext(code+'\nrenderNatalCard',context)
- const s={phase:'first',stars:100,earnedToday:20,dailyLimit:20,products:Object.values(NATAL_PRODUCTS),limits:NATAL_GROUP_LIMITS,purchases:{silver_pet:3,silver_xp:1},holdings:{silver_xp:1},activations:[]}
+ const s={phase:'first',stars:100,earnedToday:20,dailyLimit:20,missions:natalMissionStatus({raid50:6,mining:10800}),products:Object.values(NATAL_PRODUCTS),limits:NATAL_GROUP_LIMITS,purchases:{silver_pet:3,silver_xp:1},holdings:{silver_xp:1},activations:[]}
  const html=render(s)
  assert.match(html,/Estrelas hoje: 20\/20/)
  assert.match(html,/data-natal-buy="silver_xp" disabled/)
@@ -226,7 +255,7 @@ test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e vira
  assert.doesNotMatch(reserved,/data-natal-buy=/)
  assert.match(reserved,/data-natal-activate="silver_xp"/)
  ui.natalTab='shop';assert.doesNotMatch(render({...s,phase:'reserved'}),/data-natal-buy=/)
- ui.natalTab='rules';assert.match(render(s),/Como ganhar estrelas/)
+ ui.natalTab='rules';assert.match(render(s),/Como ganhar estrelas/);assert.match(render(s),/6\/10/);assert.match(render(s),/180\/360 min/)
  assert.equal(render(null),'')
 })
 test('Web Natal: uma operação por vez, retry conserva chave e usa estado autoritativo',async()=>{
