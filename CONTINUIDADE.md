@@ -18,6 +18,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 01/12 — Proposta Natal Alpha e retorno das ampulhetas
+- Dono manifestou interesse em retornar ampulhetas V1 e fazer evento natalino. Verificação no SHA live #489: XP_ITEM_EFFECTS mantém Ampulheta Prateada (2x/1h) e Dourada (2x/2h), teto legado 100.000.000 XP extra, uso via !buffxp/!usarxp e !usar, transação com lock e não acúmulo; catálogo contém ambas, estoque agregado zero. Raidlote aplica regra relativa sobre base e bônus; verificar paridade e teto antes de lançamento. Proposta, não aprovada: temporada 01–25/12, missões diárias e moeda sazonal, loja limitada, Boss coletivo final, nova Ampulheta do Natal 2x/4h exclusivamente sazonal; preservar balanceamento noturno e do lote, bônus somente de XP do jogador, sem dinheiro/pet/drops, não acumular com outro consumível; rever limite legado de XP extra e quantidades para não inflacionar progressão. Nenhum item, evento, alteração de código ou deploy realizado; PR #490 e recibos privados pendentes permanecem separados.
+
 ## 01/12 — Compensação da indisponibilidade creditada
 - Autorização explícita final substitui propostas anteriores: 135.000 EXP de jogador, 2.500 EXP de pet e R$ 100.000 por cada um dos dois destinatários. Operação SQL atômica retornou exatamente dois créditos; marcador único admin_outage_compensation_20261201 e transações admin_outage_compensation/outage_20261130_20261201 impedem duplicidade. Progressão geral e de classe recalculadas conforme código publicado, atributos incrementados proporcionalmente; HP atual do jogador preservado. Como todos os pets equipados estavam Lv.100, escolhidos os pets não equipados mais evoluídos com capacidade para receber o total, sem expedição ativa; progressão, poder e HP máximo recalculados. Sem multiplicadores de XP, consumo de boost, caixas, fragmentos, deploy ou aviso em grupo. Totais creditados: 270.000 EXP, 5.000 EXP pet, R$ 200.000. Recibos privados PENDENTES: relay atual aceita apenas grupos e não foi utilizado; não alegar envio, não reaplicar crédito. PR #490 permanece separado. Decisão de escolha de pets alternativos comunicada ao dono.
 
