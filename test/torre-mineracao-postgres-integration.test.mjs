@@ -250,3 +250,31 @@ test('comando direto continua aceitando duração; picareta sem resistência nã
  assert.match(exhausted.messages.at(-1),/Sem resistência/)
  assert.equal(exhausted.starts.length,0)
 })
+
+
+import {calculateCombatEquipment} from '../src/neon/db.js'
+import {sumEnchants,getEquippedEnchants,previewEquipmentEnchantment} from '../src/neon/enchantments-alpha.js'
+import {gearStatsWithEnchants} from '../src/neon/equipment-enchant-view.js'
+test('percentuais entram no cálculo real do perfil, acumulador de combate e prévia',async()=>{
+ const p={atk:1000,def:800,hp:100,max_hp:100,spd:10,class_applied:false,class_id:'warrior'}
+ const base=calculateCombatEquipment(p)
+ const rows=[{stone_id:'pedra_potencia_lendaria_alpha',quantity:2,upgrade_levels:[10,10]},{stone_id:'pedra_protecao_lendaria_alpha',quantity:2,upgrade_levels:[10,10]},{stone_id:'selo_poder_5pct_alpha_20261019',quantity:1}]
+ const withStones=calculateCombatEquipment(p,{}, {},rows)
+ assert.equal(withStones.effective_atk,Math.round(base.effective_atk*1.19))
+ assert.equal(withStones.effective_def,Math.round(base.effective_def*1.14))
+ assert.equal(withStones.attack_pct_bonus,.05)
+ assert.equal(withStones.stone_atk_pct,.14)
+ assert.equal(withStones.stone_def_pct,.14)
+ const totals=await getEquippedEnchants({query:async()=>({rows})},'test-player',[])
+ assert.equal(totals.atkPct,.14)
+ assert.equal(totals.defPct,.14)
+ assert.equal(totals.attackPct,.05)
+ const decorated=gearStatsWithEnchants({atk:200},[rows[0]],STONES)
+ assert.equal(decorated.atk,200)
+ assert.ok(Math.abs(decorated.atkPct-.14)<1e-9)
+ const preview=previewEquipmentEnchantment('espada_eclipse',1,[],'pedra_potencia_rara_alpha')
+ assert.ok(preview)
+ assert.equal(preview.before.atkPct,0)
+ assert.equal(preview.after.atkPct,.02)
+ assert.equal(sumEnchants(rows).defPct,.14)
+})
