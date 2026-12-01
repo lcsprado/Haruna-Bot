@@ -21,6 +21,7 @@ Browsers,
 DisconnectReason,
 downloadMediaMessage,
 fetchLatestBaileysVersion,
+fetchLatestWaWebVersion,
 getContentType,
 makeCacheableSignalKeyStore
 } from 'baileys'
@@ -2573,7 +2574,14 @@ const { state, saveCreds }=await useNeonAuthState(sessionId)
 // /ready exige ainda o socket confirmado pelo servidor.
 const hasPairedAuth=()=>Boolean(state.creds.account&&state.creds.me?.id)
 trevoHealth.authRegistered=hasPairedAuth()
-const { version }=await fetchLatestBaileysVersion()
+// Consultar a versão publicada pelo próprio WhatsApp, preservando a versão
+// de fallback do Baileys se a consulta oficial estiver indisponível.
+const liveWaVersion=await fetchLatestWaWebVersion({timeout:8000})
+const validWaVersion=v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isSafeInteger(n)&&n>0)
+const waVersionResult=liveWaVersion.isLatest&&validWaVersion(liveWaVersion.version)
+ ? liveWaVersion : await fetchLatestBaileysVersion({timeout:8000})
+const {version}=waVersionResult
+console.log('[WhatsApp] versão Web',version.join('.'),'fonte',waVersionResult===liveWaVersion?'whatsapp-web':'baileys-fallback')
 const groupMetadataCache=createTtlCache({ttlMs:5*60*1000,maxEntries:128})
 const whatsappMediaCache=new NodeCache({stdTTL:3600,checkperiod:600,useClones:false,maxKeys:2048})
 const outboundRetryStore=createOutboundRetryStore()
