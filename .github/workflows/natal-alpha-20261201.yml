@@ -1,0 +1,64 @@
+name: Natal Alpha - PostgreSQL isolado
+on:
+  pull_request:
+    paths:
+      - 'src/neon/natal-alpha.js'
+      - 'src/neon/natal-alpha-menu.js'
+      - 'src/neon/index.js'
+      - 'src/neon/web-api.js'
+      - 'src/neon/web-event-center.js'
+      - 'web/styles.css'
+      - 'web/app.js'
+      - 'web/sw.js'
+      - 'web/version.json'
+      - 'web/index.html'
+      - 'src/neon/db.js'
+      - 'src/neon/games.js'
+      - 'src/neon/daily-v2.js'
+      - 'src/neon/torre-mineracao-store.js'
+      - 'src/neon/reboot-pet-xp-event.js'
+      - 'test/natal-alpha-20261201.test.mjs'
+      - 'scripts/test-natal-browser.py'
+      - '.github/workflows/natal-alpha-20261201.yml'
+  workflow_dispatch:
+jobs:
+  natal:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: natal
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: alpha_natal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U natal -d alpha_natal_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://natal:test@127.0.0.1:5432/alpha_natal_test
+      ALPHA_NATAL_TEST_PG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js && node --check src/neon/web-api.js && node --check web/app.js && node --check web/sw.js
+      - run: node --test test/natal-alpha-20261201.test.mjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/test-natal-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natal-browser-screenshots
+          path: artifacts/natal-browser/
+          if-no-files-found: ignore

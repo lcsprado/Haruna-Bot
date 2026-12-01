@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261130-bingo-flash';
+const WEB_ASSET_ID='alpha-web-reboot-20261201-natal-events';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -18,6 +18,8 @@ const ui = {
   eventCenterFetchedAt: 0,
   eventCenterLoading: false,
   eventCenterError: '',
+  eventTab: 'active',
+  natalTab: 'shop',
   lastResult: null,
   lootReveal: null,
   page: 'home',
@@ -889,6 +891,7 @@ async function openWebCode(code){
 
 async function finishWebLogin(session){
   if(!session?.token)throw new Error('O servidor não confirmou a sessão.');
+  natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.eventTab='active';ui.natalTab='shop';ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;
   ui.token=session.token;
   localStorage.setItem(TOKEN_KEY,ui.token);
   pendingWebCode='';
@@ -973,29 +976,31 @@ async function syncBossLive(){
 
 async function loadBingoV2(){
   if(!ui.token||ui.bingoV2Loading)return;
+  const token=ui.token;
   ui.bingoV2Loading=true;
   try{
     const response=await api('/api/v1/me/bingo-v2');
+    if(ui.token!==token)return;
     ui.bingoV2=response.data||null;
   }catch(err){
-    ui.bingoV2={enabled:false,requiresApproval:true,error:String(err.message||'Consulta indisponível')};
+    if(ui.token===token)ui.bingoV2=null;
   }finally{
-    ui.bingoV2Loading=false;
-    if(ui.page==='events'&&ui.data&&ui.catalog)render();
+    if(ui.token===token){ui.bingoV2Loading=false;if(ui.page==='events'&&ui.data&&ui.catalog)render();}
   }
 }
 async function buyBingoV2Web(){
-  if(ui.bingoV2Busy)return;
-  const b=ui.bingoV2;
+  if(ui.bingoV2Busy||!ui.token)return;
+  const token=ui.token,b=ui.bingoV2;
   if(!b?.enabled||!b.available||b.phase!=='registration'||!b.startAt||Date.now()>=b.startAt)
     return toast('Não existem inscrições abertas no Bingo V2.');
   ui.bingoV2Busy=true;
   try{
     const response=await api('/api/v1/action/bingoV2.buy',{method:'POST',body:'{}'});
-    toast(response.result?.alreadyOwned?'Sua cartela já estava registrada.':'Cartela V2 comprada por R$ 500.');
+    if(ui.token!==token)return;
+    toast(response.result?.alreadyOwned?'Sua cartela já estava registrada.':'Cartela V2 comprada por '+money(response.result?.price??b.price)+'.');
     await Promise.all([loadBingoV2(),sync(true,true)]);
-  }catch(err){toast(String(err.message||'Falha ao adquirir a cartela.'));}
-  finally{ui.bingoV2Busy=false;if(ui.page==='events')render();}
+  }catch(err){if(ui.token===token)toast(String(err.message||'Falha ao adquirir a cartela.'));}
+  finally{if(ui.token===token){ui.bingoV2Busy=false;if(ui.page==='events')render();}}
 }
 async function loadAuction(){
   if(!ui.token || ui.auctionLoading) return;
@@ -1055,15 +1060,20 @@ async function syncExtras(force){
 async function loadEventCenter(force=false){
   if(!ui.token || ui.eventCenterLoading)return ui.eventCenter;
   if(!force && ui.eventCenter && Date.now()-ui.eventCenterFetchedAt<30000)return ui.eventCenter;
+  const token=ui.token,revision=natalStatusRevision;
   ui.eventCenterLoading=true;
   try{
     const response=await api('/api/v1/me/event-center');
-    ui.eventCenter=response.data||null;
+    if(ui.token!==token)return null;
+    const incoming=response.data||null;
+    // Uma leitura anterior à compra não pode sobrescrever o saldo pós-commit.
+    if(incoming&&revision!==natalStatusRevision)incoming.natal=ui.eventCenter?.natal||null;
+    ui.eventCenter=incoming;
     ui.eventCenterFetchedAt=Date.now();
     ui.eventCenterError='';
   }catch(err){
-    ui.eventCenterError=String(err?.message||'Não foi possível carregar os eventos.');
-  }finally{ui.eventCenterLoading=false;}
+    if(ui.token===token)ui.eventCenterError=String(err?.message||'Não foi possível carregar os eventos.');
+  }finally{if(ui.token===token)ui.eventCenterLoading=false;}
   return ui.eventCenter;
 }
 async function openWebPage(page){
@@ -1219,6 +1229,7 @@ async function logout(remote){
   }
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
+  natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;ui.eventTab='active';ui.natalTab='shop';
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2892,7 +2903,7 @@ function eventCenterCard(info){
         (phase==='finished'?'Encerrado':(phase==='upcoming'?'Começa em ':'Termina em ')+eventCenterRemaining(phase==='upcoming'?start:end))+
       '</span>':'';
   const when=start&&end
-    ? '<div class="event-center-schedule">📅 '+eventCenterTime(start,true)+' • '+eventCenterTime(start)+'–'+eventCenterTime(end)+' (Brasília)</div>'
+    ? '<div class="event-center-schedule">📅 '+eventCenterTime(start,true)+' — '+eventCenterTime(end,true)+' (Brasília)</div>'
     : '';
   return '<article class="card event-center-card event-center-'+phase+'" id="event-'+esc(info.id)+'">'+
     '<div class="event-center-card-top"><span class="event-center-art">'+esc(info.icon||'🎉')+'</span>'+
@@ -2953,27 +2964,69 @@ function eventCenterMimicCard(mimic){
 }
 function renderBingoV2Card(){
  const b=ui.bingoV2;
- if(!b?.enabled&&!b?.requiresApproval)return '';
- if(!b.enabled||!b.available)return '<section class="event-center-section"><div class="card">'+
-  '<h3>🎰 Bingo 2.0</h3><p class="muted">'+
-  (b.error?esc(b.error):b.requiresApproval?'Em homologação. Sem sorteio ou cobrança ativa.':'Nenhuma edição agendada.')+
-  '</p><button class="btn" data-bingo-v2-refresh>Atualizar</button></div></section>';
+ if(!b?.enabled||!b.available)return '';
  const marked=new Set(b.drawn||[]);
  const card=b.card?'<div class="event-center-player"><strong>Sua cartela</strong><div class="event-center-pieces">'+
    b.card.map(n=>'<span>'+(n==null?'⭐ LIV':(marked.has(n)?'✅ ':'○ ')+num(n))+'</span>').join('')+
    '</div></div>':'<p class="muted">Você ainda não comprou sua cartela.</p>';
- const register=b.phase==='registration'&&Date.now()<Number(b.startAt||0)&&!b.card;
+ const register=b.phase==='registration'&&Date.now()<Number(b.startAt||0)&&Date.now()<Number(b.endAt||0)&&!b.card;
+ const closed=['completed','cancelled'].includes(b.phase)||Number(b.endAt)<=Date.now();
  const prizes=Object.entries(b.prizes||{}).map(([name,x])=>'<span>'+esc(name)+' • '+money(x.amount||0)+'</span>').join('');
  return '<section class="event-center-section"><div class="card"><div class="section-title"><h3>🎰 Bingo Alpha 2.0</h3>'+
-  '<small>'+esc(b.phase||'')+'</small></div>'+
+  '<small>'+esc(({registration:'Inscrições abertas',running:'Em andamento',completed:'Encerrado',cancelled:'Cancelado'})[b.phase]||'Edição anterior')+'</small></div>'+
   '<p>Uma cartela por jogador • '+money(b.price||500)+' • até '+money(b.maxEmission||9000)+' de premiação global.'+(b.flash?' Cartela cheia: 3 épicas, 2 raras e 1 rara para os três primeiros.':'')+'</p>'+
-  '<p class="muted">Início: '+new Date(Number(b.startAt)).toLocaleString('pt-BR')+
+  '<p class="muted">Início: '+new Date(Number(b.startAt)).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+
   ' • '+num((b.drawn||[]).length)+'/'+num(b.numberCount||40)+' números sorteados</p>'+card+
   (prizes?'<div class="event-center-pieces">'+prizes+'</div>':'')+
-  '<div class="hero-actions"><button class="btn primary" data-bingo-v2-buy'+
+  (closed?'':'<div class="hero-actions"><button class="btn primary" data-bingo-v2-buy'+
     (register&&!ui.bingoV2Busy?'':' disabled')+'>'+
     (b.card?'Cartela adquirida':register?'Comprar cartela por '+money(b.price||500):'Inscrições fechadas')+'</button>'+
-  '<button class="btn" data-bingo-v2-refresh>Atualizar</button></div></div></section>';
+  '<button class="btn" data-bingo-v2-refresh>Atualizar</button></div>')+'</div></section>';
+}
+
+const natalPending=new Map();
+let natalStatusRevision=0;
+let natalBusy=false;
+const natalLabels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Dinheiro'};
+function renderNatalCard(s){
+  if(!s)return '';
+  const catalog=s.products||[],holdings=s.holdings||{},purchases=s.purchases||{};
+  const tab=ui.natalTab||'shop';
+  const effects=p=>(p.effects||[]).map(e=>'2× '+(natalLabels[e]||e)).join(' + ');
+  const row=(p,kind)=>{
+    const used=catalog.filter(q=>q.group===p.group).reduce((n,q)=>n+Number(purchases[q.id]||0),0);
+    const left=Math.max(0,Math.min(Number(s.limits?.[p.group]||0)-used,p.family?2-Number(purchases[p.id]||0):Infinity));
+    const owned=Number(holdings[p.id]||0);
+    const active=(s.activations||[]).some(a=>Number(a.endsAt)>Date.now()&&(catalog.find(q=>q.id===a.id)?.effects||[]).some(e=>(p.effects||[]).includes(e)));
+    const disabled=natalBusy||ui.eventCenterLoading||(kind==='buy'?(left<1||Number(s.stars)<p.price):owned<1||active);
+    return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.effects?effects(p)+' • '+p.minutes+' min':('Quantidade: '+p.quantity))+' • '+(kind==='buy'?'Restam '+num(left)+' compras':'Estoque ×'+num(owned))+'</small></div><button class="btn primary" data-natal-'+kind+'="'+esc(p.id)+'" '+(disabled?'disabled':'')+'>'+(kind==='buy'?'⭐ '+num(p.price):'Ativar')+'</button></div>';
+  };
+  const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
+  const shop='<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>');
+  const bag='<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p>';
+  const rules='<h4>Como ganhar estrelas</h4><div class="list"><div class="list-row"><span>Quadro diário completo e resgatado</span><strong>+5 ⭐</strong></div><div class="list-row"><span>Raid manual vencida Lv.30–49</span><strong>+2 ⭐</strong></div><div class="list-row"><span>Raid manual vencida Lv.50+</span><strong>+4 ⭐</strong></div><div class="list-row"><span>Mineração concluída de 1h ou mais</span><strong>+2 ⭐</strong></div><div class="list-row"><span>Boss semanal vencido (10 mil de dano)</span><strong>+10 ⭐</strong></div></div><p>Até 20 estrelas por dia, sem Raidlote.</p><h4>Como funcionam os bônus</h4><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p>';
+  return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div><div class="event-tabs">'+[['shop','🎁 Loja'],['bag','⏳ Ampulhetas'],['rules','Como ganhar']].map(([id,label])=>'<button class="btn '+(tab===id?'primary':'')+'" data-natal-tab="'+id+'" aria-pressed="'+(tab===id)+'">'+label+'</button>').join('')+'</div>'+(tab==='bag'?bag:tab==='rules'?rules:shop)+'</section>';
+}
+async function natalWebAction(action,id){
+  if(natalBusy||ui.eventCenterLoading||!ui.token)return;
+  const p=ui.eventCenter?.natal?.products?.find(p=>p.id===id);
+  if(!p)return;
+  if(!confirm(action==='buy'?'Comprar '+p.name+' por '+p.price+' estrelas?':'Ativar '+p.name+' por '+p.minutes+' minutos?'))return;
+  const token=ui.token,key=action+':'+id;
+  const requestKey=natalPending.get(key)||crypto.randomUUID();
+  natalPending.set(key,requestKey);
+  natalBusy=true;render();
+  try{
+    const response=await api('/api/v1/me/natal',{method:'POST',body:JSON.stringify({action,id,requestKey})});
+    if(ui.token!==token)return;
+    if(!response.natal)throw Error('Não foi possível confirmar o saldo. Repita a mesma operação.');
+    natalStatusRevision++;
+    ui.eventCenter={...ui.eventCenter,natal:response.natal};
+    natalPending.delete(key);
+    toast(action==='buy'?'Compra concluída • saldo ⭐ '+response.natal.stars:'Ampulheta ativada!');
+    if(action==='buy')await sync(true,true).catch(()=>null);
+  }catch(err){if(ui.token===token)toast(err.message);}
+  finally{if(ui.token===token){natalBusy=false;render();}}
 }
 
 function renderEvents(){
@@ -3024,7 +3077,7 @@ function renderEvents(){
       actions:'<button class="btn primary" data-go-page="raids">⚔️ Abrir Raids</button>'
     })});
   }
-  const double=ui.data?.events?.doubleReward;
+  const double=data.rebootV2?null:ui.data?.events?.doubleReward;
   if(double&&Number(double.endsAt||0)>now&&Number(double.startsAt||0)>0){
     const phase=eventCenterPhase(double.startsAt,double.endsAt,now);
     items.push({id:'double',phase,from:double.startsAt,to:double.endsAt,html:eventCenterCard({
@@ -3035,7 +3088,7 @@ function renderEvents(){
       actions:'<button class="btn" data-go-page="activities">Ver atividades</button>'
     })});
   }
-  const lucky=ui.data?.events?.luckyBox;
+  const lucky=data.rebootV2?null:ui.data?.events?.luckyBox;
   if(lucky&&Number(lucky.endsAt||0)>now&&Number(lucky.startsAt||0)>0){
     const phase=eventCenterPhase(lucky.startsAt,lucky.endsAt,now);
     items.push({id:'lucky',phase,from:lucky.startsAt,to:lucky.endsAt,html:eventCenterCard({
@@ -3070,37 +3123,37 @@ function renderEvents(){
       actions:'<button class="btn good" data-group-event-claim>Resgatar prêmio</button>'
     })});
   }
-  const mission=extras.groupMissionLeaderboard?.mission||extras.groupMission;
-  if(group&&mission){
-    const target=Math.max(1,Number(mission.target||1)),completed=Boolean(mission.completed);
-    items.push({id:'mission',phase:completed?'finished':'active',from:0,to:0,html:eventCenterCard({
-      id:'mission',icon:'🎯',category:'Missão coletiva do grupo',
-      title:mission.title||'Desafio coletivo',
-      phase:completed?'finished':'active',startsAt:0,endsAt:0,
-      description:'Progresso conjunto: '+num(mission.progress||0)+'/'+num(target)+'.',
-      reward:'Prêmio coletivo de '+money(mission.reward_cash||0)+' conforme a contribuição.',
-      extra:'<div class="progress"><span style="width:'+pct(Number(mission.progress||0)/target*100)+'%"></span></div>',
-      actions:'<button class="btn" data-go-page="activities">Ver missão e resgates</button>'
-    })});
+  // Missões coletivas continuam em Atividades.
+  if(data.rebootV2&&data.weeklyBoss){
+    const b=data.weeklyBoss,phase=eventCenterPhase(b.startsAt,b.endsAt,now);
+    const status=phase==='active'&&group?.boss?.mode==='completed'?'finished':phase;
+    items.push({id:'weekly',phase:status,from:b.startsAt,to:b.endsAt,html:eventCenterCard({id:'weekly',icon:'👹',category:'Boss semanal',title:'Superboss 2.0',phase:status,startsAt:b.startsAt,endsAt:b.endsAt,description:'Sexta a sábado, combate compartilhado com o WhatsApp.',reward:'❤️ '+num(b.hp)+' HP • ⚔️ '+num(b.atk)+' ATK • Fundo '+money(b.cashPool),actions:'<button class="btn" data-go-page="boss">Ver Boss</button>'})});
+  }
+  const eventNames={xp:'XP do jogador',pet:'XP dos pets',dinheiro:'Bônus de dinheiro',corre:'Hora do Corre',sorte:'Sorte nas caixas',raid:'XP de Raid',drop:'Drops de Raid',fragmentos:'Fragmentos de Raid'};
+  for(const e of data.ownerEvents||[]){
+    const phase=eventCenterPhase(e.startsAt,e.endsAt,now);
+    if(phase==='finished'||!Object.hasOwn(eventNames,e.type))continue;
+    items.push({id:'owner-'+e.type,phase,from:e.startsAt,to:e.endsAt,html:eventCenterCard({id:'owner-'+e.type,icon:'⚡',category:'Bônus temporário',title:eventNames[e.type],phase,startsAt:e.startsAt,endsAt:e.endsAt,description:e.scope,reward:'Até '+num(e.multiplier)+'× • limites por jogador aplicados pelo servidor'})});
+  }
+  const bingo=ui.bingoV2;
+  if(bingo?.enabled&&bingo.available){
+    const phase=['completed','cancelled'].includes(bingo.phase)||Number(bingo.endAt)<=now?'finished':bingo.phase==='registration'||bingo.phase==='running'?'active':'finished';
+    items.push({id:'bingo',phase,from:Number(bingo.startAt)||0,to:Number(bingo.endAt)||0,html:renderBingoV2Card()});
   }
   const order={active:0,upcoming:1,finished:2};
   items.sort((a,b)=>order[a.phase]-order[b.phase]||
     (a.phase==='upcoming'?a.from-b.from:a.phase==='active'?Number(a.to||Infinity)-Number(b.to||Infinity):Number(b.to||0)-Number(a.to||0)));
   const active=items.filter(e=>e.phase==='active'),upcoming=items.filter(e=>e.phase==='upcoming'),finished=items.filter(e=>e.phase==='finished');
-  const groupCards=(title,rows,empty)=>'<section class="event-center-section"><div class="section-title"><h3>'+title+'</h3><small>'+rows.length+' evento(s)</small></div>'+
-    (rows.length?'<div class="event-center-grid">'+rows.map(e=>e.html).join('')+'</div>':'<div class="empty">'+empty+'</div>')+'</section>';
-  return '<div class="page-head event-center-heading"><div><p class="eyebrow">AO VIVO • ALPHA RPG</p><h2>🎉 Central de Eventos</h2><p>Eventos compartilhados com o WhatsApp, com horários de Brasília e recompensas reais.</p></div>'+
-    '<button class="btn primary" data-event-center-refresh '+(ui.eventCenterLoading?'disabled':'')+'>↻ Atualizar eventos</button></div>'+
-    (!group?'<div class="notice warn">Use !web dentro de um grupo ativo para acompanhar os eventos coletivos.</div>':'')+
-    (ui.eventCenterError?'<div class="notice warn">⚠️ '+esc(ui.eventCenterError)+' — tente atualizar a Central.</div>':'')+
-    (!ui.eventCenter?'<div class="notice">'+(ui.eventCenterLoading?'Carregando eventos…':'Abra a Central novamente para carregar os eventos.')+'</div>':'')+
-    renderBingoV2Card()+
-    (data.rebootV2&&data.weeklyBoss?'<div class="card"><h3>Superboss 2.0</h3><p>'+esc(data.weeklyBoss.schedule)+'</p><p>❤️ '+num(data.weeklyBoss.hp)+' HP • ⚔️ '+num(data.weeklyBoss.atk)+' ATK • Fundo '+money(data.weeklyBoss.cashPool)+'</p><button class="btn" data-go-page="boss">Abrir Boss</button></div>':'')+
-    '<div class="event-center-summary"><div><strong>'+active.length+'</strong><span>Em andamento</span></div><div><strong>'+upcoming.length+'</strong><span>Próximos</span></div><div><strong>'+finished.length+'</strong><span>Encerrados</span></div></div>'+
-    groupCards('🔴 Acontecendo agora',active,'Nenhum evento em andamento neste momento.')+
-    groupCards('🕒 Próximos eventos',upcoming,'Nenhum próximo evento confirmado.')+
-    groupCards('🏁 Eventos encerrados',finished,'Nenhum encerramento recente registrado nesta Central.')+
-    '<div class="event-center-footnote">Os botões do site só executam as ações já existentes no RPG. Eventos exclusivos do WhatsApp mostram o comando para copiar. Sem consultas automáticas constantes ao banco.</div>';
+  const tabs=[['active','Agora',active.length],...(data.natal?[['natal','🎄 Natal',null]]:[]),['upcoming','Agenda',upcoming.length],['finished','Histórico',null]];
+  const tab=tabs.some(t=>t[0]===ui.eventTab)?ui.eventTab:'active';
+  const rows=tab==='upcoming'?upcoming:tab==='finished'?finished:active;
+  const empty=tab==='upcoming'?'Nenhum próximo evento confirmado.':tab==='finished'?'Nenhum evento encerrado disponível.':'Nenhum evento em andamento agora.';
+  return '<div class="page-head event-center-heading"><div><p class="eyebrow">ALPHA RPG • EVENTOS</p><h2>Central de Eventos</h2><p>Eventos reais, agenda e recompensas. Horário de Brasília.</p></div><button class="btn" data-event-center-refresh '+(ui.eventCenterLoading?'disabled':'')+'>Atualizar</button></div>'+
+    (ui.eventCenterError?'<div class="notice warn">'+esc(ui.eventCenterError)+' — tente atualizar.</div>':'')+
+    (!ui.eventCenter?'<div class="notice">'+(ui.eventCenterLoading?'Carregando eventos…':'Atualize para consultar eventos.')+'</div>':'')+
+    (data.natal&&tab!=='natal'?'<div class="natal-feature"><div><strong>🎄 Natal Alpha</strong><small>⭐ '+num(data.natal.stars)+' estrelas • '+num(data.natal.earnedToday)+'/'+num(data.natal.dailyLimit)+' hoje</small></div><button class="btn primary" data-event-tab="natal">Abrir Natal</button></div>':'')+
+    '<div class="event-tabs" aria-label="Filtros de eventos">'+tabs.map(([id,label,count])=>'<button class="btn '+(tab===id?'primary':'')+'" aria-pressed="'+(tab===id)+'" data-event-tab="'+id+'">'+label+(count!==null?' · '+num(count):'')+'</button>').join('')+'</div>'+
+    (tab==='natal'?renderNatalCard(data.natal):rows.length?'<div class="event-center-grid event-clean-grid">'+rows.map(e=>e.html).join('')+'</div>':'<div class="empty">'+empty+'</div>');
 }
 
 function renderActivities(){
@@ -3453,6 +3506,10 @@ function render(){
 }
 
 function bind(){
+  document.querySelectorAll('[data-natal-tab]').forEach(x=>x.onclick=()=>{ui.natalTab=x.dataset.natalTab;render();});
+  document.querySelectorAll('[data-event-tab]').forEach(x=>x.onclick=()=>{ui.eventTab=x.dataset.eventTab;render();});
+  document.querySelectorAll('[data-natal-buy]').forEach(x=>x.onclick=()=>natalWebAction('buy',x.dataset.natalBuy));
+  document.querySelectorAll('[data-natal-activate]').forEach(x=>x.onclick=()=>natalWebAction('activate',x.dataset.natalActivate));
   if(ui.page==='racing')bindRacing(ui,{action:racingAction,refresh:loadRacing,render});
   if(ui.page==='clan')bindClanSiegePreview(ui,{render,submit:submitSiege,refresh:loadSiege});
   document.querySelectorAll('[data-bingo-v2-refresh]').forEach(x=>x.onclick=()=>loadBingoV2());
@@ -3949,12 +4006,11 @@ function bind(){
     if(ui.eventCenterLoading)return;
     button.disabled=true;
     button.textContent='Atualizando…';
-    await loadEventCenter(true);
-    await syncExtras(true).catch(()=>null);
+    await Promise.all([loadEventCenter(true),loadBingoV2(),syncExtras(true).catch(()=>null)]);
     if(Date.now()-ui.lastFullSyncAt>45000)await sync(true,true);
     if(ui.page==='events')render();
     if(ui.eventCenterError)toast(ui.eventCenterError);
-    else toast('🎉 Eventos e ranking atualizados.');
+    else toast('🎉 Eventos atualizados.');
   });
   document.querySelectorAll('[data-event-copy]').forEach(button=>button.onclick=async()=>{
     const command=String(button.dataset.eventCopy||'').trim();

@@ -1,0 +1,59 @@
+import {NATAL_PRODUCTS,natalAction,natalRuntimeEnabled} from './natal-alpha.js'
+const catalog=Object.values(NATAL_PRODUCTS)
+const fmt=n=>Number(n).toLocaleString('pt-BR')
+const labels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Dinheiro'}
+const code=p=>String(catalog.findIndex(item=>item.id===p.id)+1)
+const effects=p=>p.effects.map(e=>'2× '+labels[e]).join(' + ')
+const stamp=ms=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(ms))
+export function natalProductFromCode(value){
+ const raw=String(value??'').trim()
+ return /^[1-9][0-9]*$/.test(raw)?catalog[Number(raw)-1]:undefined
+}
+export function formatNatalMenu(s,now=Date.now()){
+ const lines=['🎄 *NATAL ALPHA 2026*','', '⭐ Estrelas: *'+fmt(s.stars)+'*','📅 Hoje: *'+s.earnedToday+'/'+s.dailyLimit+'* estrelas','']
+ if(s.phase!=='first'){
+  lines.push(s.phase==='before'?'A primeira loja ainda não abriu.':'A primeira loja encerrou. Suas estrelas estão guardadas para a próxima loja.')
+ }else{
+  lines.push('🎁 *LOJA — 01 A 24/12*')
+  for(const p of s.products){
+   const used=Object.entries(s.purchases).reduce((n,[id,q])=>n+(NATAL_PRODUCTS[id]?.group===p.group?Number(q):0),0)
+   const left=Math.max(0,Math.min(s.limits[p.group]-used,p.family?2-Number(s.purchases[p.id]||0):Infinity))
+   lines.push('*'+code(p)+'.* '+p.name+' — ⭐ '+p.price+' (restam '+left+')'+(p.effects?' • '+p.minutes+' min • '+effects(p):''))
+  }
+  lines.push('','Para comprar: *!natal comprar NÚMERO*','Os limites são compartilhados por categoria.','⭐ Missões diárias completas: 5 | Raid manual 30–49: 2 | 50+: 4 | Mineração concluída ≥1h: 2 | Boss semanal vencido (10 mil de dano): 10.','Raidlote não gera estrelas.','Nova loja a partir de 25/12; reserve estrelas.')
+ }
+ lines.push('','⏳ *!ampulhetas* — consultar e ativar bônus pessoais.')
+ return lines.join('\n')
+}
+export function formatNatalHourglasses(s,now=Date.now()){
+ const lines=['⏳ *AMPULHETAS DE NATAL*','','🎒 *Suas ampulhetas*']
+ const owned=catalog.filter(p=>p.effects&&Number(s.holdings[p.id]||0)>0)
+ if(!owned.length)lines.push('Nenhuma disponível.')
+ for(const p of owned)lines.push('*'+code(p)+'.* '+p.name+' ×'+s.holdings[p.id]+' • '+p.minutes+' min • '+effects(p))
+ lines.push('','✨ *Bônus ativos*')
+ const active=s.activations.filter(a=>a.startsAt<=now&&now<a.endsAt&&NATAL_PRODUCTS[a.id]?.effects)
+ if(!active.length)lines.push('Nenhum.')
+ for(const a of active)lines.push(NATAL_PRODUCTS[a.id].name+' — '+Math.ceil((a.endsAt-now)/60000)+' min restantes • até '+stamp(a.endsAt))
+ lines.push('','Ativar: *!ampulhetas usar NÚMERO*','Ampulhetas pessoais, não transferíveis. Bônus do mesmo tipo não se acumulam.','XP: Dungeon, Raids/Boss, Raidlote (XP reduzido) e coleta proporcional.','Pet: treino/aventura e Raids/Boss manuais. Sorte: raridade nas caixas, não drops diretos de Raid.','Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional; não duplica chave ou saldo.')
+ return lines.join('\n')
+}
+export async function handleNatalCommand({db,jid,cmd,args=[],requestKey,reply,action=natalAction,enabled=natalRuntimeEnabled()}){
+ if(!['natal','ampulhetas'].includes(cmd))return false
+ if(!enabled){await reply('🎄 Natal Alpha ainda não está disponível.');return true}
+ if(!args.length){
+  const s=await action(db,jid,'status')
+  await reply(cmd==='natal'?formatNatalMenu(s):formatNatalHourglasses(s))
+  return true
+ }
+ const p=natalProductFromCode(args[1])
+ const buy=cmd==='natal'&&args[0]==='comprar'
+ const activate=cmd==='ampulhetas'&&args[0]==='usar'&&p?.effects
+ if(args.length!==2||!p||(!buy&&!activate)){
+  await reply(cmd==='natal'?'Use !natal ou !natal comprar NÚMERO.':'Use !ampulhetas ou !ampulhetas usar NÚMERO.')
+  return true
+ }
+ if(!requestKey)throw Error('Não foi possível identificar a mensagem. Envie o comando novamente.')
+ const r=await action(db,jid,buy?'buy':'activate',p.id,requestKey)
+ await reply(buy?'✅ *Compra concluída!*\n'+r.name+'\n⭐ Gastas: '+r.spent+' | Saldo: '+r.balance:'✅ *Ampulheta ativada!*\n'+p.name+'\n'+effects(p)+'\n⏳ Até '+stamp(r.endsAt))
+ return true
+}

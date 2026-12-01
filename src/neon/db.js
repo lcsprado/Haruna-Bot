@@ -1,3 +1,4 @@
+import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
@@ -685,6 +686,7 @@ if(classesOnlyRebootEnabled()){
  WHERE equipment_upgrades.level<>EXCLUDED.level`)
 }
 // As tabelas de pets são criadas por initCommunityPack; reparar só depois.
+if(natalRuntimeEnabled())await initNatalStore(db)
 }
 const recentEnsureUsers=createRecentEnsureCache()
 export async function ensureUser(jid, pushName='') {
@@ -2374,7 +2376,9 @@ const eventMultiplier=ascensionAward.multiplier
 let eventGain=ascensionAward.amount
 let bonusXp=0
 let boostPercent=0
-if(eventGain>0 && !options.ignoreXpBoost && startingLevel<MAX_LEVEL){
+const natalXp=classesOnlyRebootEnabled()&&natalRuntimeEnabled()&&!options.ignoreXpBoost&&startingLevel<MAX_LEVEL&&eventGain>0&&await natalMultiplier(client,jid,'xp',{enabled:true})===2
+if(natalXp&&options.natalRaidLoteXp){bonusXp=eventGain;boostPercent=100}
+if(!natalXp&&eventGain>0 && !options.ignoreXpBoost && startingLevel<MAX_LEVEL){
 const boost=(await client.query(`
 SELECT bonus_percent,bonus_remaining FROM alpha_xp_boosts
 WHERE jid=$1 AND expires_at>EXTRACT(EPOCH FROM NOW())::BIGINT AND bonus_remaining>0
@@ -2387,7 +2391,7 @@ if(bonusXp>0) boostPercent=Number(boost.bonus_percent)
 }
 // A regra relativa incide uma vez sobre a EXP total após os bônus existentes.
 // O orçamento do boost é consumido como na regra antiga; não prolonga o consumível.
-const consumedBoostXp=bonusXp
+const consumedBoostXp=natalXp?0:bonusXp
 if(classesOnlyRebootEnabled()&&options.raidLoteXpBasisPoints!==undefined){
  const adjusted=raidLoteRelativeXp(eventGain,bonusXp,options.raidLoteXpBasisPoints)
  eventGain=adjusted.base;bonusXp=adjusted.bonus
@@ -2399,7 +2403,7 @@ if(classesOnlyRebootEnabled()&&startingLevel<MAX_LEVEL&&eventGain+bonusXp>0){
  bonusXp=dailyXp.bonus
  if(!bonusXp)boostPercent=0
 }
-const boostDebit=options.raidLoteXpBasisPoints!==undefined&&classesOnlyRebootEnabled()?consumedBoostXp:bonusXp
+const boostDebit=natalXp?0:options.raidLoteXpBasisPoints!==undefined&&classesOnlyRebootEnabled()?consumedBoostXp:bonusXp
 if(boostDebit>0) await client.query('UPDATE alpha_xp_boosts SET bonus_remaining=bonus_remaining-$1 WHERE jid=$2',[boostDebit,jid])
 let level=startingLevel
 let exp=Math.max(0,Number(r.rows[0].exp)||0)+eventGain+bonusXp
@@ -4117,6 +4121,7 @@ if(!row) throw new Error('Você não possui '+effect.name+'.')
 const now=Math.floor(Date.now()/1000)
 let result
 if(effect.type==='boost'){
+if(natalRuntimeEnabled()&&await natalMultiplier(client,jid,'xp',{enabled:true,now:now*1000})===2)throw new Error('Já existe uma ampulheta de XP ativa.')
 const already=(await client.query('SELECT expires_at,bonus_remaining FROM alpha_xp_boosts WHERE jid=$1 FOR UPDATE',[jid])).rows[0]
 if(already&&Number(already.expires_at)>now&&Number(already.bonus_remaining)>0)
 throw new Error('Já existe um bônus de XP ativo. Aguarde acabar antes de usar outro.')
@@ -4420,6 +4425,7 @@ let exp=0
 const rewards=new Map()
 const rarityCounts={common:0,uncommon:0,rare:0,epic:0,legendary:0}
 const luckyMultiplier=await getLuckyBoxMultiplier(client)
+const natalLuck=natalRuntimeEnabled()?await natalMultiplier(client,jid,'sorte',{enabled:true}):1
 for(let i=0;i<qty;i++){
 const utilityRoll=Math.random()
 if(utilityRoll<config.cashChance){
@@ -4433,7 +4439,7 @@ exp+=min+Math.floor(Math.random()*(max-min+1))
 continue
 }
 const roll=Math.random()
-const rollMultiplier=classesOnlyRebootEnabled()?await applyV2OwnerEvent(client,jid,['sorte'],1,{roll:true}):luckyMultiplier
+const rollMultiplier=classesOnlyRebootEnabled()?await applyV2OwnerEvent(client,jid,['sorte'],1,{roll:true,personalMultiplier:natalLuck}):luckyMultiplier
 const legendaryChance=Math.min(1,config.legendary*rollMultiplier)
 const epicChance=Math.min(1,config.epic*rollMultiplier)
 const rareChance=Math.min(1,config.rare*rollMultiplier)
@@ -5433,9 +5439,11 @@ return Object.values(CARPINAR_PLANS).map(x=>({...x}))
 async function settleCompletedCarpinar(client,jid,row,upgradedXp,upgradedCash){
 const overlap=await readGatheringOverlap(client,row.started_at,row.ends_at)
 const duration=Number(row.ends_at)-Number(row.started_at)
-const xp=upgradedXp+gatheringBonus(upgradedXp,duration,overlap)
-const cash=upgradedCash+gatheringBonus(upgradedCash,duration,overlap)
-const level=await applyExp(client,jid,xp)
+const xpWindows=await readNatalIntervals(client,jid,'xp',Number(row.started_at),Number(row.ends_at),{globalOverlap:overlap})
+const cashWindows=await readNatalIntervals(client,jid,'dinheiro',Number(row.started_at),Number(row.ends_at),{globalOverlap:overlap})
+const xp=upgradedXp+(xpWindows.length?natalLinearBonus(upgradedXp,duration,xpWindows):gatheringBonus(upgradedXp,duration,overlap))
+const cash=upgradedCash+(cashWindows.length?natalLinearBonus(upgradedCash,duration,cashWindows):gatheringBonus(upgradedCash,duration,overlap))
+const level=await applyExp(client,jid,xp,{ignoreXpBoost:xpWindows.length>0})
 if(cash>0){
 await client.query('UPDATE wallets SET cash=cash+$1,updated_at='+nowSql+' WHERE jid=$2',[cash,jid])
 await client.query(
@@ -5590,9 +5598,11 @@ const partialPlan=CARPINAR_PLANS[Number(row.hours)]
 const baseXp=classesOnlyRebootEnabled()?Math.max(0,Math.min(Number(row.xp_reward||0),Number(partialPlan?.xp||0))):Number(row.xp_reward||0)
 const baseCash=classesOnlyRebootEnabled()?Math.max(0,Math.min(Number(row.cash_reward||0),Number(partialPlan?.cash||0))):Number(row.cash_reward||0)
 const overlap=await readGatheringOverlap(client,row.started_at,Math.min(now,Number(row.ends_at)))
-const xp=Math.floor(baseXp*progress)+gatheringBonus(baseXp,total,overlap)
-const cashReward=Math.floor(baseCash*progress)+gatheringBonus(baseCash,total,overlap)
-const level=xp>0?await applyExp(client,jid,xp):null
+const xpWindows=await readNatalIntervals(client,jid,'xp',Number(row.started_at),Math.min(now,Number(row.ends_at)),{globalOverlap:overlap})
+const cashWindows=await readNatalIntervals(client,jid,'dinheiro',Number(row.started_at),Math.min(now,Number(row.ends_at)),{globalOverlap:overlap})
+const xp=Math.floor(baseXp*progress)+(xpWindows.length?natalLinearBonus(baseXp,total,xpWindows):gatheringBonus(baseXp,total,overlap))
+const cashReward=Math.floor(baseCash*progress)+(cashWindows.length?natalLinearBonus(baseCash,total,cashWindows):gatheringBonus(baseCash,total,overlap))
+const level=xp>0?await applyExp(client,jid,xp,{ignoreXpBoost:xpWindows.length>0}):null
 if(cashReward>0){
 await client.query('UPDATE wallets SET cash=cash+$1,updated_at='+nowSql+' WHERE jid=$2',[cashReward,jid])
 await client.query(
@@ -6485,7 +6495,7 @@ for(const row of rows){
 const trait=petExpeditionTrait(row.species)
 const oldLevel=Math.min(100,Math.max(1,Number(row.level||1)))
 const petXpEventMultiplier=await getPetXpEventMultiplier(client)
-const awardedPetXp=classesOnlyRebootEnabled()?await applyV2PetXpEvent(client,jid,Number(row.pet_xp||0),row.xp):Math.round(Number(row.pet_xp||0)*petXpEventMultiplier*(1+await getRelicPetXpBonus(client,jid)))
+const awardedPetXp=classesOnlyRebootEnabled()?await applyV2PetXpEvent(client,jid,Number(row.pet_xp||0),row.xp,{natalEligible:false}):Math.round(Number(row.pet_xp||0)*petXpEventMultiplier*(1+await getRelicPetXpBonus(client,jid)))
 const rawXp=Number(row.xp||0)+awardedPetXp
 const level=Math.min(100,1+Math.floor(rawXp/100))
 const xp=level>=100?9900:rawXp
