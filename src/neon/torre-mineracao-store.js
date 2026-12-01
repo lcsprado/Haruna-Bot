@@ -1,4 +1,4 @@
-import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
+import {awardNatalStars,natalRuntimeEnabled,readNatalIntervals,natalLinearBonus} from './natal-alpha.js'
 // Mineração da Torre — integração transacional, habilitação explícita por ambiente.
 // Não executa migração ou comando na importação. Produção exige três flags e banco Aiven verificado.
 import {randomUUID,randomInt} from 'node:crypto'
@@ -282,19 +282,22 @@ export async function claimMiningExpedition(db,jid,{early=false}={}){
     const duration=Number(row.ends_at)-Number(row.started_at)
     const creditedSeconds=modern?outcome.ticks*MINING_TICK_SECONDS:duration
     const overlap=await readGatheringOverlap(c,row.started_at,Number(row.started_at)+creditedSeconds)
-    if(overlap){
-      if(modern){
-        const policy=Number(row.policy_version)||2,id=row.pickaxe_id
-        outcome.cash+=miningSessionCash(id,overlap.to,policy)-miningSessionCash(id,overlap.from,policy)
-        outcome.xp+=Math.floor(MINING_HOURLY[id].xp*overlap.to/3600)-Math.floor(MINING_HOURLY[id].xp*overlap.from/3600)
-      }else{
-        outcome.cash+=gatheringBonus(outcome.cash,duration,overlap)
-        outcome.xp+=gatheringBonus(outcome.xp,duration,overlap)
-      }
+    const start=Number(row.started_at),end=start+creditedSeconds
+    const xpWindows=await readNatalIntervals(c,jid,'xp',start,end,{globalOverlap:overlap})
+    const cashWindows=await readNatalIntervals(c,jid,'dinheiro',start,end,{globalOverlap:overlap})
+    const xpIntervals=xpWindows.length?xpWindows:overlap?[overlap]:[]
+    const cashIntervals=cashWindows.length?cashWindows:overlap?[overlap]:[]
+    if(modern){
+      const policy=Number(row.policy_version)||2,id=row.pickaxe_id
+      outcome.cash+=cashIntervals.reduce((n,i)=>n+miningSessionCash(id,i.to,policy)-miningSessionCash(id,i.from,policy),0)
+      outcome.xp+=xpIntervals.reduce((n,i)=>n+Math.floor(MINING_HOURLY[id].xp*i.to/3600)-Math.floor(MINING_HOURLY[id].xp*i.from/3600),0)
+    }else{
+      outcome.cash+=cashWindows.length?natalLinearBonus(outcome.cash,duration,cashWindows):gatheringBonus(outcome.cash,duration,overlap)
+      outcome.xp+=xpWindows.length?natalLinearBonus(outcome.xp,duration,xpWindows):gatheringBonus(outcome.xp,duration,overlap)
     }
     const wallet=await c.query('UPDATE wallets SET cash=cash+$1,updated_at=EXTRACT(EPOCH FROM NOW())::BIGINT WHERE jid=$2 RETURNING jid',[outcome.cash,jid])
     if(wallet.rowCount!==1)throw Error('Carteira não encontrada.')
-    const exp=await grantExpInTransaction(c,jid,outcome.xp)
+    const exp=await grantExpInTransaction(c,jid,outcome.xp,{ignoreXpBoost:xpWindows.length>0})
     for(const [stoneId,qty] of Object.entries(outcome.stones)){
       await c.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,$3) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity',[jid,stoneId,qty])
     }
