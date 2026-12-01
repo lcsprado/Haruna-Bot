@@ -94,6 +94,13 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal(status.holdings.silver_xp,1)
   assert.ok(!status.products.some(x=>x.id==='stone_potencia'))
   assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
+  // As pedras percentuais só aparecem após cadastro efetivo do catálogo.
+  await db.query("INSERT INTO items VALUES('pedra_potencia_epica_alpha'),('pedra_protecao_epica_alpha')")
+  for(let i=0;i<4;i++)for(let k=0;k<2;k++)await tx(c=>awardNatalStars(c,other,'stones:'+i+':'+k,'weeklyBoss',{completed:true,won:true},{enabled:true,now:now+i*86400000}))
+  assert.ok((await readNatalStatus(db,other,{now:last})).products.some(p=>p.id==='stone_potencia'))
+  for(const id of ['stone_potencia','stone_protecao'])await tx(c=>buyNatalProduct(c,other,id,'stone:'+id,{enabled:true,now:last}))
+  assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
+  assert.equal((await db.query("SELECT SUM(quantity)::int AS qty FROM inventories WHERE jid=$1 AND item_id IN ('pedra_potencia_epica_alpha','pedra_protecao_epica_alpha')",[other])).rows[0].qty,2)
   await assert.rejects(buy('box','buy:10',NATAL_END),/fechada/)
   const activate=(id,key,date=NATAL_END)=>tx(c=>activateNatalProduct(c,jid,id,key,{enabled:true,now:date}))
   const act=await Promise.all([activate('supreme','act:1'),activate('supreme','act:1')])
@@ -204,10 +211,10 @@ test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e vira
  const code=source.slice(source.indexOf('const natalPending=new Map();'),source.indexOf('function renderEvents(){'))
  const ui={token:'test',eventCenterLoading:false}
  const context={ui,esc:s=>String(s),num:String,pct:Number,Date:{now:()=>now},crypto:{randomUUID:()=> 'key'}}
- const render=runInNewContext(code+'\\nrenderNatalCard',context)
+ const render=runInNewContext(code+'\nrenderNatalCard',context)
  const s={phase:'first',stars:100,earnedToday:20,dailyLimit:20,products:Object.values(NATAL_PRODUCTS),limits:NATAL_GROUP_LIMITS,purchases:{silver_pet:3,silver_xp:1},holdings:{silver_xp:1},activations:[]}
  const html=render(s)
- assert.match(html,/Estrelas hoje: 20\\/20/)
+ assert.match(html,/Estrelas hoje: 20\/20/)
  assert.match(html,/data-natal-buy="silver_xp" disabled/)
  assert.match(html,/data-natal-buy="gold_xp" >/)
  assert.match(html,/data-natal-activate="silver_xp" >/)
@@ -229,7 +236,7 @@ test('Web Natal: uma operação por vez, retry conserva chave e usa estado autor
   if(fail){await new Promise(r=>release=r);throw Error('rede')}
   return {result:{balance:65},natal:{...s,stars:65,holdings:{silver_xp:1},purchases:{silver_xp:1}}}
  }}
- const action=runInNewContext(code+'\\nnatalWebAction',context)
+ const action=runInNewContext(code+'\nnatalWebAction',context)
  const first=action('buy','silver_xp')
  await action('buy','silver_xp')
  assert.equal(requests.length,1)
