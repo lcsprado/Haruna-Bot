@@ -205,7 +205,9 @@ export function natalIntervals(activations,effect,start,end,globalOverlap=null){
 export async function readNatalIntervals(c,jid,effect,start,end,{enabled=natalRuntimeEnabled(),globalOverlap=null}={}){
  if(!enabled||!canonicalJid(jid)||end<=start||end*1000<=NATAL_START)return []
  const rows=(await c.query("SELECT result FROM natal_alpha_receipts WHERE jid=$1 AND operation='activate' AND (result->>'startsAt')::bigint<$3 AND (result->>'endsAt')::bigint>$2",[jid,start*1000,end*1000])).rows
- return natalIntervals(rows.map(r=>r.result),effect,start,end,globalOverlap)
+ const activations=rows.map(r=>r.result)
+ if(!natalIntervals(activations,effect,start,end).length)return []
+ return natalIntervals(activations,effect,start,end,globalOverlap)
 }
 export function natalLinearBonus(base,duration,intervals){
  if(!Number.isSafeInteger(base)||base<0||!Number.isSafeInteger(duration)||duration<=0)return 0
