@@ -1,3 +1,4 @@
+import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 // Mineração da Torre — integração transacional, habilitação explícita por ambiente.
 // Não executa migração ou comando na importação. Produção exige três flags e banco Aiven verificado.
 import {randomUUID,randomInt} from 'node:crypto'
@@ -299,6 +300,7 @@ export async function claimMiningExpedition(db,jid,{early=false}={}){
     }
     await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'mining_reward',$3)",[jid,outcome.cash,'mining:'+row.id])
     await c.query("UPDATE mining_expeditions SET status='claimed',stone_id=$2,claimed_at=$3,stone_counts=$4::jsonb WHERE id=$1",[row.id,Object.keys(outcome.stones)[0]||null,now,JSON.stringify(outcome.stones)])
-    return {...outcome,status:'claimed',early:!finished,pickaxeId:row.pickaxe_id,awardedXp:Number(exp?.awardedGain??outcome.xp),id:row.id}
+    const natalStars=finished?await awardNatalStars(c,jid,'mining:'+row.id,'mining',{completed:true,seconds:duration},{enabled:natalRuntimeEnabled()}):0
+    return {...outcome,status:'claimed',early:!finished,pickaxeId:row.pickaxe_id,awardedXp:Number(exp?.awardedGain??outcome.xp),id:row.id,...(natalStars?{natalStars}:{})}
   })
 }
