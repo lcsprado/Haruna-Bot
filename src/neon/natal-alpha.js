@@ -29,13 +29,41 @@ export function natalDay(now=Date.now()){
 export function natalPhase(now=Date.now()){
  return now<NATAL_START?'before':now<NATAL_END?'first':'reserved'
 }
-export function natalStars(kind,{level=0,seconds=0,manual=false,won=false,completed=false}={}){
- if(!completed)return 0
- if(kind==='daily')return 5
- if(kind==='raid'&&manual&&won&&level>=30)return level>=50?4:2
- if(kind==='mining'&&seconds>=3600)return 2
- if(kind==='weeklyBoss'&&won)return 10
- return 0
+// Progress is per completion day in Brasília. Each threshold awards once, even at cap.
+export const NATAL_MISSIONS=Object.freeze([
+ {id:'daily',counter:'daily',title:'Quadro de missões diárias',target:1,stars:3,unit:'quadro'},
+ {id:'raid30',counter:'raid30',title:'Raids manuais Lv. 30–40',target:15,stars:5,unit:'vitórias'},
+ {id:'raid50',counter:'raid50',title:'Raids manuais Lv. 50–55',target:10,stars:8,unit:'vitórias'},
+ {id:'raid60',counter:'raid60',title:'Raids manuais Lv. 60+',target:5,stars:8,unit:'vitórias'},
+ {id:'mining3',counter:'mining',title:'Mineração concluída — 3h',target:10800,stars:3,unit:'segundos'},
+ {id:'mining6',counter:'mining',title:'Mineração concluída — 6h',target:21600,stars:5,unit:'segundos'},
+ {id:'weeklyBoss',counter:'weeklyBoss',title:'Boss semanal vencido (10 mil de dano)',target:1,stars:10,unit:'vitória'}
+].map(Object.freeze))
+export function natalMissionEvent(kind,{level=0,seconds=0,manual=false,won=false,completed=false}={}){
+ if(!completed)return null
+ if(kind==='daily')return {counter:'daily',amount:1}
+ if(kind==='raid'&&manual&&won&&Number.isSafeInteger(level)){
+  if(level>=30&&level<=40)return {counter:'raid30',amount:1}
+  if(level>=50&&level<=55)return {counter:'raid50',amount:1}
+  if(level>=60)return {counter:'raid60',amount:1}
+ }
+ if(kind==='mining'&&Number.isSafeInteger(seconds)&&seconds>0)return {counter:'mining',amount:seconds}
+ if(kind==='weeklyBoss'&&won)return {counter:'weeklyBoss',amount:1}
+ return null
+}
+export function natalMissionStatus(progress={}){
+ return NATAL_MISSIONS.map(m=>{
+  const value=Math.min(m.target,Math.max(0,Number(progress[m.counter])||0))
+  return {...m,value,completed:value>=m.target}
+ })
+}
+export function natalMissionAdvance(progress,event){
+ const goals=NATAL_MISSIONS.filter(m=>m.counter===event.counter)
+ if(!goals.length||!Number.isSafeInteger(event.amount)||event.amount<=0)return {progress,base:0,completed:[]}
+ const previous=Math.max(0,Number(progress[event.counter])||0)
+ const value=Math.min(Math.max(...goals.map(m=>m.target)),previous+event.amount)
+ const completed=goals.filter(m=>previous<m.target&&value>=m.target)
+ return {progress:{...progress,[event.counter]:value},base:completed.reduce((n,m)=>n+m.stars,0),completed:completed.map(m=>m.id)}
 }
 export function natalPurchasePlan(id,{balance=0,purchases={},available=true}={}){
  const p=Object.hasOwn(NATAL_PRODUCTS,id)?NATAL_PRODUCTS[id]:null
@@ -69,6 +97,7 @@ export async function initNatalStore(db){
    jid TEXT NOT NULL, day_key TEXT NOT NULL, earned INTEGER NOT NULL DEFAULT 0 CHECK(earned BETWEEN 0 AND 20),
    PRIMARY KEY(jid,day_key)
  );
+ ALTER TABLE natal_alpha_days ADD COLUMN IF NOT EXISTS progress JSONB NOT NULL DEFAULT '{}'::jsonb;
  CREATE TABLE IF NOT EXISTS natal_alpha_receipts (
    jid TEXT NOT NULL, operation TEXT NOT NULL, request_key TEXT NOT NULL,
    result JSONB NOT NULL, PRIMARY KEY(jid,operation,request_key)
@@ -92,21 +121,22 @@ function assertKey(key){
 // Chamar apenas após conclusão real, dentro da transação da recompensa original.
 export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),enabled=false}={}){
  if(!enabled||natalPhase(now)!=='first'||!canonicalJid(jid))return 0
- const base=natalStars(kind,details)
- if(!base||!await eligible(c,jid))return 0
+ const event=natalMissionEvent(kind,details)
+ if(!event||!await eligible(c,jid))return 0
  assertKey(key)
  const a=await account(c,jid)
  const previous=await prior(c,jid,'earn',key)
  if(previous)return 0
  const day=natalDay(now)
  await c.query("INSERT INTO natal_alpha_days(jid,day_key) VALUES($1,$2) ON CONFLICT DO NOTHING",[jid,day])
- const row=(await c.query("SELECT earned FROM natal_alpha_days WHERE jid=$1 AND day_key=$2 FOR UPDATE",[jid,day])).rows[0]
- const earned=Math.max(0,Math.min(base,NATAL_DAILY_LIMIT-Number(row.earned)))
+ const row=(await c.query("SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2 FOR UPDATE",[jid,day])).rows[0]
+ const plan=natalMissionAdvance(row.progress||{},event)
+ const earned=Math.max(0,Math.min(plan.base,NATAL_DAILY_LIMIT-Number(row.earned)))
+ await c.query('UPDATE natal_alpha_days SET earned=earned+$3,progress=$4::jsonb WHERE jid=$1 AND day_key=$2',[jid,day,earned,JSON.stringify(plan.progress)])
  if(earned){
-  await c.query("UPDATE natal_alpha_days SET earned=earned+$3 WHERE jid=$1 AND day_key=$2",[jid,day,earned])
   await c.query("UPDATE natal_alpha_accounts SET stars=stars+$2 WHERE jid=$1",[jid,earned])
  }
- await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned})
+ await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned,missionVersion:2,completed:plan.completed})
  return earned
 }
 export async function buyNatalProduct(c,jid,id,key,{now=null,enabled=false}={}){
@@ -156,9 +186,9 @@ export async function activateNatalProduct(c,jid,id,key,{now=null,enabled=false}
 }
 export async function readNatalStatus(c,jid,{now=Date.now()}={}){
  const a=(await c.query('SELECT * FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]||{stars:0,purchases:{},holdings:{},activations:[]}
- const d=(await c.query('SELECT earned FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
+ const d=(await c.query('SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
  const registered=new Set((await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[products.filter(p=>p.itemId).map(p=>p.itemId)])).rows.map(r=>r.id))
- return {phase:natalPhase(now),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
+ return {phase:natalPhase(now),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,missions:natalMissionStatus(d?.progress||{}),purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
 }
 export async function natalMultiplier(c,jid,effect,{now=Date.now(),enabled=false}={}){
  if(!enabled||!canonicalJid(jid))return 1
