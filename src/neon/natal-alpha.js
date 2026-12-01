@@ -177,3 +177,37 @@ export async function natalAction(db,jid,action,id,key){
  if(action==='activate')return natalTransaction(db,c=>activateNatalProduct(c,jid,id,key,{enabled:true}))
  throw Error('Ação de Natal inválida.')
 }
+
+// Historical activation receipts survive expiry and later activations.
+// Return only completed whole seconds, clipped to actual credited activity.
+export function natalIntervals(activations,effect,start,end,globalOverlap=null){
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start)return []
+ const intervals=[]
+ for(const a of activations||[]){
+  if(!NATAL_PRODUCTS[a.id]?.effects?.includes(effect))continue
+  const from=Math.max(start,Math.ceil(Number(a.startsAt)/1000))
+  const to=Math.min(end,Math.floor(Number(a.endsAt)/1000))
+  if(Number.isSafeInteger(from)&&Number.isSafeInteger(to)&&to>from)intervals.push({from:from-start,to:to-start})
+ }
+ if(globalOverlap){
+  const from=Math.max(0,Number(globalOverlap.from)),to=Math.min(end-start,Number(globalOverlap.to))
+  if(Number.isSafeInteger(from)&&Number.isSafeInteger(to)&&to>from)intervals.push({from,to})
+ }
+ intervals.sort((a,b)=>a.from-b.from)
+ const merged=[]
+ for(const i of intervals){
+  const last=merged.at(-1)
+  if(last&&i.from<=last.to)last.to=Math.max(last.to,i.to)
+  else merged.push({...i})
+ }
+ return merged.map(i=>({...i,seconds:i.to-i.from}))
+}
+export async function readNatalIntervals(c,jid,effect,start,end,{enabled=natalRuntimeEnabled(),globalOverlap=null}={}){
+ if(!enabled||!canonicalJid(jid)||end<=start||end*1000<=NATAL_START)return []
+ const rows=(await c.query("SELECT result FROM natal_alpha_receipts WHERE jid=$1 AND operation='activate' AND (result->>'startsAt')::bigint<$3 AND (result->>'endsAt')::bigint>$2",[jid,start*1000,end*1000])).rows
+ return natalIntervals(rows.map(r=>r.result),effect,start,end,globalOverlap)
+}
+export function natalLinearBonus(base,duration,intervals){
+ if(!Number.isSafeInteger(base)||base<0||!Number.isSafeInteger(duration)||duration<=0)return 0
+ return Math.floor(base*Math.min(duration,intervals.reduce((n,i)=>n+i.seconds,0))/duration)
+}
