@@ -38,6 +38,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js
       - run: node --test test/natal-alpha-20261201.test.mjs
