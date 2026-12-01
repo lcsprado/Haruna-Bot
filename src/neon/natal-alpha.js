@@ -154,7 +154,8 @@ export async function reconcileNatalBalances(db){
   }
   // Include full expeditions claimed since the actual launch, including 30 min
   // sessions that V1 did not record. V2 receipts are already in progress.
-  const mines=(await c.query("SELECT id,jid,started_at,ends_at,claimed_at FROM mining_expeditions WHERE status='claimed' AND claimed_at>=ends_at AND claimed_at >= $1 AND claimed_at < $2",[FIRST_LIVE_SECONDS,NATAL_END/1000])).rows
+  const hasMining=(await c.query("SELECT to_regclass('public.mining_expeditions') IS NOT NULL AS present")).rows[0].present
+  const mines=hasMining?(await c.query("SELECT id,jid,started_at,ends_at,claimed_at FROM mining_expeditions WHERE status='claimed' AND claimed_at>=ends_at AND claimed_at >= $1 AND claimed_at < $2",[FIRST_LIVE_SECONDS,NATAL_END/1000])).rows:[]
   const mineByKey=new Map(mines.map(m=>[m.jid+'|mining:'+m.id,m]))
   for(const r of legacy.filter(r=>r.result.kind==='mining')){
    if(!mineByKey.has(r.jid+'|'+r.request_key))throw Error('Duração de mineração legada não comprovada.')
