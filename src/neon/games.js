@@ -1,3 +1,4 @@
+import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {ECLIPSE,eclipseAvailable,eclipseStats,eclipseScheduled,eclipsePhase} from './eclipse-noturno-rules.js'
 import {ECLIPSE_RESULT_KEY,settleEclipseRewards} from './eclipse-noturno.js'
 import {progressGroupMission} from './progression.js'
@@ -1719,7 +1720,8 @@ async function finishRaidRewards(c,s,cfg,chat){
         }
       }
     }
-    rewards.push({jid:p.jid,name:p.name,damage:Number(p.damage||0),petBonusDamage:Number(p.petBonusDamage||0),petSkillHealing:Number(p.petSkillHealing||0),classHealing:Number(p.classHealing||0),
+    const natalStars=!lote&&Number(s.startedAt)>0?await awardNatalStars(c,p.jid,'raid:'+chat+':'+s.startedAt+':'+cfg.level,'raid',{completed:true,manual:true,won:true,level:cfg.level},{enabled:natalRuntimeEnabled()}):0
+    rewards.push({...(natalStars?{natalStars}:{}),jid:p.jid,name:p.name,damage:Number(p.damage||0),petBonusDamage:Number(p.petBonusDamage||0),petSkillHealing:Number(p.petSkillHealing||0),classHealing:Number(p.classHealing||0),
       ...(rebootEconomyEnabled()?raidRoleReport(p):{}),
       classHealingActivations:Number(p.classHealingActivations||0),
       classHealingOpportunities:Number(p.classHealingOpportunities||0),
@@ -4319,7 +4321,8 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
         // Boss comum e Boss de evento: 1%. Superboss semanal: 3%.
         const reclassDrop=s.eventId===NIGHT_EVENT_ID||(commonV2&&commonV2.xp===0)?null:await maybeGrantReclassScroll(c,p.jid,weekly?'weekly':(eventMode?'event':'common'))
         if(reclassDrop) drops.push(reclassDrop)
-        rewards.push({...p,position,cash,exp,petXp,petXpTeam,drops,share,pet:pp?{name:pp.name,species:pp.species,bonus:pb.label}:null})
+        const natalStars=weekly&&s.weekendKey&&Number(p.damage||0)>=10000?await awardNatalStars(c,p.jid,'weekly:'+s.weekendKey,'weeklyBoss',{completed:true,won:true},{enabled:natalRuntimeEnabled()}):0
+        rewards.push({...p,...(natalStars?{natalStars}:{}),position,cash,exp,petXp,petXpTeam,drops,share,pet:pp?{name:pp.name,species:pp.species,bonus:pb.label}:null})
       }
       if(s.mode==='event'){
         const schedule=bossEventFridayInfo()
