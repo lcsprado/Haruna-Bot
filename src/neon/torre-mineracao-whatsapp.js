@@ -20,24 +20,55 @@ function pickaxeId(raw){
   if(!Object.hasOwn(MINING_PICKAXES,id))throw new Error('Picareta inválida. Use !picaretas.')
   return id
 }
-async function startAndReply({db,sender,id,durationSeconds,requestKey,reply}){
- const r=await startMiningExpedition(db,{jid:sender,pickaxeId:id,durationSeconds,key:requestKey})
- await reply(`⛏️ *MINERAÇÃO INICIADA!*\n🛠️ ${miningQuote(id).name}\n⏳ Duração: ${time(durationSeconds)}\n💎 Chance de pedra: ${miningQuote(id).stoneChancePercent}% a cada 5min\n❤️ Usos reservados: ${Math.ceil(durationSeconds/3600)}\n❤️ Resistência restante: ${r.usesAfter ?? 'já debitada'}\n🔒 Raidlote, Carpinar e Dormir indisponíveis durante a expedição.\n✅ No fim, use *!minerar resgatar*. Para encerrar antes e receber ciclos completos: *!minerar cancelar* (resistência reservada não devolvida).`)
+async function startAndReply({db,sender,id,durationSeconds,requestKey,reply,start=startMiningExpedition}){
+ const r=await start(db,{jid:sender,pickaxeId:id,durationSeconds,key:requestKey})
+ const quote=miningQuote(id)
+ const cash=miningSessionCash(id,durationSeconds),xp=Math.floor(MINING_HOURLY[id].xp*durationSeconds/3600)
+ await reply(`⛏️ *${r.repeated?'MINERAÇÃO JÁ REGISTRADA':'MINERAÇÃO INICIADA'}!*\n🛠️ ${quote.name}\n⏳ Duração: ${time(durationSeconds)}\n💰 Previsão base: R$ ${money(cash)}\n✨ XP base: ${money(xp)}\n💎 ${durationSeconds/300} sorteios • ${quote.stoneChancePercent}% a cada 5min\n🛡️ Usos reservados: ${Math.ceil(durationSeconds/3600)}\n🛡️ Resistência restante: ${r.usesAfter==null?'já debitada':r.usesAfter+'/'+quote.maxUses}\n🔒 Raidlote, Carpinar e Dormir indisponíveis durante a expedição.\n📊 Acompanhe com *!minerar*.\n✅ No fim, use *!minerar resgatar*. Para encerrar antes e receber ciclos completos: *!minerar cancelar* (resistência reservada não devolvida).`)
 }
-export async function handleMiningDurationFlow({db,data,input,sender,reply,clearFlow}){
- if(!/^\d+$/.test(String(input))||!data?.durations?.[Number(input)-1]){
-  await reply('⛏️ Responda com um número da lista ou 0 para cancelar.');return true
- }
- const id=pickaxeId(data.pickaxeId),durationSeconds=data.durations[Number(input)-1]
- if(!/^[a-f0-9]{40}$/.test(data.requestKey||''))throw Error('Menu expirado. Abra novamente.')
- try{await startAndReply({db,sender,id,durationSeconds,requestKey:data.requestKey,reply})}
- catch(err){await reply('⛏️ '+String(err.message||err))}
- finally{clearFlow()}
+const MENU_TTL=5*60*1000
+const validMenuKey=key=>/^[a-f0-9]{40}$/.test(key||'')
+const miningMenuDeps={own:getMiningPickaxes,status:getMiningStatus,start:startMiningExpedition}
+async function openPickaxeMenu({db,sender,requestKey,reply,setFlow,clearFlow,deps=miningMenuDeps}){
+ const rows=await deps.own(db,sender)
+ if(!rows.length){clearFlow?.();await reply('⛏️ *MINERAÇÃO DA TORRE*\nVocê ainda não possui picaretas. Veja *!picaretas* para comprar uma.');return true}
+ const pickaxes=rows.map(p=>p.pickaxeId)
+ const options=rows.map((p,i)=>`${i+1}. *${label(p)}* — ${p.usesRemaining}/${p.maxUses} usos${p.usesRemaining===0?' (repare antes)':''}\n   💎 ${p.stoneChancePercent}% a cada 5min`)
+ setFlow('mining_pickaxe',{pickaxes,requestKey},MENU_TTL)
+ await reply('⛏️ *MINERAÇÃO DA TORRE*\n\n🛠️ Escolha sua picareta:\n\n'+options.join('\n\n')+'\n\n0 — Sair\n🛒 Loja e reparos: *!picaretas*')
  return true
 }
-export async function handleMiningCommand({db,cmd,args=[],sender,chat,messageId,reply,setFlow,clearFlow}){
+async function openDurationMenu({db,sender,id,requestKey,reply,setFlow,fromPicker=false,deps=miningMenuDeps}){
+ const p=(await deps.own(db,sender)).find(x=>x.pickaxeId===id)
+ if(!p){await reply('⛏️ Você não possui essa picareta.');return true}
+ const durations=miningDurationOptions(p.usesRemaining)
+ if(!durations.length){await reply('🛠️ Sem resistência. Repare com *!repararpicareta '+id+'*.');return true}
+ const options=durations.map((d,i)=>{const q=miningSessionQuote(id,p.usesRemaining,d);return (i+1)+'. *'+(d===1800?'30min':d/3600+'h')+'* — R$ '+money(q.cash)+' • '+money(q.xp)+' XP • '+q.usesCost+' uso(s)'})
+ setFlow('mining_duration',{pickaxeId:id,durations,requestKey,fromPicker},MENU_TTL)
+ await reply('⛏️ *MINERAÇÃO — '+label(p).toUpperCase()+'*\n🛡️ Resistência: '+p.usesRemaining+'/'+p.maxUses+'\n💎 Chance de pedra: '+p.stoneChancePercent+'% a cada 5min\n\n'+options.join('\n')+'\n\n👉 Escolha o número para iniciar. XP base.'+(fromPicker?'\n99 — Voltar':'')+'\n0 — Cancelar')
+ return true
+}
+export async function handleMiningDurationFlow({db,stage='mining_duration',data,input,sender,reply,setFlow,clearFlow,deps=miningMenuDeps}){
+ const value=String(input).trim().toLowerCase()
+ if(['0','sair','cancelar','cancel'].includes(value)){clearFlow();await reply('✅ Menu de mineração encerrado. Nenhuma expedição iniciada. Use *!minerar*.');return true}
+ if(!validMenuKey(data?.requestKey)){clearFlow();await reply('⌛ Menu expirado. Abra novamente com *!minerar*.');return true}
+ try{
+  if(stage==='mining_pickaxe'){
+   const id=/^[1-6]$/.test(value)?data.pickaxes?.[Number(value)-1]:null
+   if(!id){await reply('⛏️ Escolha uma picareta da lista ou 0 para sair.');return true}
+   return await openDurationMenu({db,sender,id:pickaxeId(id),requestKey:data.requestKey,reply,setFlow,fromPicker:true,deps})
+  }
+  if(value==='99'&&data.fromPicker){return await openPickaxeMenu({db,sender,requestKey:data.requestKey,reply,setFlow,clearFlow,deps})}
+  const durationSeconds=/^\d+$/.test(value)?data.durations?.[Number(value)-1]:null
+  if(!durationSeconds){await reply('⛏️ Responda com um número da lista ou 0 para cancelar.');return true}
+  try{await startAndReply({db,sender,id:pickaxeId(data.pickaxeId),durationSeconds,requestKey:data.requestKey,reply,start:deps.start})}
+  finally{clearFlow()}
+ }catch(err){await reply('⛏️ '+String(err.message||err))}
+ return true
+}
+export async function handleMiningCommand({db,cmd,args=[],sender,chat,messageId,reply,setFlow,clearFlow,deps=miningMenuDeps}){
   if(!commands.has(cmd))return false
-  const own=()=>getMiningPickaxes(db,sender)
+  const own=()=>deps.own(db,sender)
   if(cmd==='picaretas'){
     const rows=await own(),owned=new Map(rows.map(p=>[p.pickaxeId,p]))
     let output='⛏️ *PICARETAS DA TORRE*\n\n'
@@ -83,30 +114,27 @@ export async function handleMiningCommand({db,cmd,args=[],sender,chat,messageId,
   if(action==='iniciar'){
     const id=pickaxeId(args[1])
     if(!args[2]){
-      const p=(await own()).find(x=>x.pickaxeId===id)
-      if(!p)throw Error('Você não possui essa picareta.')
-      const durations=miningDurationOptions(p.usesRemaining)
-      if(!durations.length){await reply('🛠️ Sem resistência. Repare a picareta.');return true}
       if(!setFlow)throw Error('Menu indisponível. Informe a duração diretamente, ex.: !minerar iniciar '+id+' 30m.')
-      const requestKey=keyFor({sender,chat,messageId,cmd})
-      const options=durations.map((d,i)=>{const q=miningSessionQuote(id,p.usesRemaining,d);return (i+1)+'. *'+(d===1800?'30 minutos':d/3600+'h')+'* — '+q.usesCost+' uso(s) • R$ '+money(q.cash)+' • '+money(q.xp)+' XP'})
-      setFlow('mining_duration',{pickaxeId:id,durations,requestKey},5*60*1000)
-      await reply('⛏️ *ESCOLHA A DURAÇÃO*\n🛠️ '+p.name+' • '+p.usesRemaining+'/'+p.maxUses+' usos\n\n'+options.join('\n')+'\n\n👉 Responda somente com o número da opção.\n0 — Cancelar')
-      return true
+      clearFlow?.()
+      return await openDurationMenu({db,sender,id,requestKey:keyFor({sender,chat,messageId,cmd}),reply,setFlow,deps})
     }
     const durationSeconds=parseMiningDuration(args[2])
-    await startAndReply({db,sender,id,durationSeconds,requestKey:keyFor({sender,chat,messageId,cmd}),reply})
+    await startAndReply({db,sender,id,durationSeconds,requestKey:keyFor({sender,chat,messageId,cmd}),reply,start:deps.start})
     clearFlow?.()
     return true
   }
   if(action&&action!=='status'&&action!=='ajuda'){await reply('⛏️ Use !minerar iniciar [madeira|ferro|aco|ouro|diamante|obsidiana], !minerar resgatar ou !minerar cancelar.');return true}
-  const running=await getMiningStatus(db,sender)
+  const running=await deps.status(db,sender)
   if(running){
+    clearFlow?.()
     await reply(running.ready?`⛏️ *EXPEDIÇÃO PRONTA!*\n⛏️ ${miningQuote(running.pickaxe_id).name}\n🎁 Use *!minerar resgatar* para receber os prêmios.`
       :`⛏️ *MINERAÇÃO EM ANDAMENTO*\n⛏️ ${miningQuote(running.pickaxe_id).name}\n⏳ Falta: ${time(running.remainingSeconds)}${running.progress?'\n💎 Pedras encontradas:\n'+stonesText(running.progress.stones)+'\n💰 Acumulado: R$ '+money(running.progress.cash)+' • '+money(running.progress.xp)+' XP base':''}\n🚪 Use !minerar cancelar para encerrar. Sessões novas pagam os ciclos completos.`)
     return true
   }
-  const owned=await own()
-  await reply('⛏️ *MINERAÇÃO DA TORRE*\n⏱️ 30min ou 1h a 12h conforme resistência\n💰 R$ 1.500 a 5.000/h conforme picareta, mais XP base\n💎 Sorteio a cada 5min, sem limite de pedras por jornada\n🛠️ Suas picaretas: '+(owned.length?owned.map(p=>label(p)).join(', '):'nenhuma')+'\n\nVeja *!picaretas* e comece com *!minerar iniciar madeira*.')
-  return true
+  if(action==='status'||action==='ajuda'||!setFlow){
+    const owned=await own()
+    await reply('⛏️ *MINERAÇÃO DA TORRE*\n⏱️ 30min ou 1h a 12h conforme resistência\n💎 Sorteio a cada 5min\n🛠️ Suas picaretas: '+(owned.length?owned.map(p=>label(p)).join(', '):'nenhuma')+'\n\nUse *!minerar* para escolher ou *!picaretas* para ver a loja.')
+    return true
+  }
+  return await openPickaxeMenu({db,sender,requestKey:keyFor({sender,chat,messageId,cmd}),reply,setFlow,clearFlow,deps})
 }
