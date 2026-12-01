@@ -22,7 +22,7 @@ const products=[
 {id:'gold_xp',name:'Ampulheta Dourada de XP',group:'gold',price:60,minutes:120,effects:['xp']},
 {id:'stone_forca',name:'Pedra da Força Épica',group:'stone',family:'forca',price:30,quantity:1}
 ];
-const state={phase:'first',stars:100,earnedToday:15,dailyLimit:20,missions:[{id:'raid50',title:'Raids manuais Lv. 50–55',value:6,target:10,stars:8,unit:'vitórias',completed:false},{id:'mining3',title:'Mineração concluída — 3h',value:10800,target:10800,stars:3,unit:'segundos',completed:true}],products,limits:{silver:4,gold:2,stone:4},purchases:{},holdings:{},activations:[]};
+const state={phase:'first',stars:100,earnedToday:15,dailyLimit:20,missions:[{id:'raid50',title:'Raids manuais Lv. 50–55',value:6,target:10,stars:2,unit:'vitórias',completed:false},{id:'mining3',title:'Mineração concluída — 3h',value:10800,target:10800,stars:3,unit:'segundos',completed:true}],products,limits:{silver:4,gold:2,stone:4},purchases:{},holdings:{},activations:[]};
 const ui={token:'fixture-only',eventTab:'active',natalTab:'shop',eventCenterLoading:false,
 eventCenter:{rebootV2:true,natal:state,weeklyBoss:{startsAt:Date.parse('2026-12-04T00:01:00-03:00'),endsAt:Date.parse('2026-12-05T23:59:59.999-03:00'),hp:5000000,atk:180,cashPool:300000},ownerEvents:[{type:'xp',startsAt:clock-10000,endsAt:clock+120000,multiplier:2,scope:'Raids manuais'}]},
 data:{events:{}},extras:{},bingoV2:{enabled:true,available:true,phase:'completed',startAt:clock-100000,endAt:clock-10000,drawn:[],price:1000}};
