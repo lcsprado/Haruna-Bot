@@ -1,3 +1,4 @@
+import {natalAction,natalRuntimeEnabled} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
 import {listAppliedStoneUpgrades,upgradeAppliedStone} from './enchantments-alpha.js'
@@ -785,7 +786,7 @@ function webActionModule(name){
   if(action.startsWith('clan.')||action.startsWith('groupMission.')||action.startsWith('groupEvent.')||
      action.startsWith('house.')||action.startsWith('car.')||action.startsWith('racing.')||action.startsWith('motorcycle.')||
      action.startsWith('business.')||action.startsWith('cltUber.')||action.startsWith('sleep.')||
-     action.startsWith('carpinar.')||action.startsWith('missions.')||action.startsWith('level.')) return 'progression_enabled'
+     action.startsWith('carpinar.')||action.startsWith('missions.')||action.startsWith('level.')||action.startsWith('natal.')) return 'progression_enabled'
   if(action==='daily'||action==='work'||action==='all'||action==='deposit'||action==='withdraw'||
      action==='transfer'||action==='uber'||action==='ifood'||action.startsWith('market.')||
      action.startsWith('loan.')||action.startsWith('item.buy')||action.startsWith('item.sell')) return 'economy_enabled'
@@ -1566,8 +1567,27 @@ export async function handleWebApi(req,res){
 
     if(req.method==='GET' && url.pathname==='/api/v1/me/event-center'){
       const center=await getWebEventCenter(db,session.jid)
+      let natal=null
+      if(natalRuntimeEnabled()){
+        try{natal=await natalAction(db,session.jid,'status')}
+        catch(err){if(!/Escolha uma classe/.test(String(err?.message)))console.error('[Natal status]',err?.code||'unavailable')}
+      }
       res.setHeader('cache-control','no-store')
-      json(res,200,{ok:true,data:center})
+      json(res,200,{ok:true,data:{...center,natal}})
+      return true
+    }
+
+    if(req.method==='POST' && url.pathname==='/api/v1/me/natal'){
+      res.setHeader('cache-control','no-store')
+      if(!natalRuntimeEnabled()){json(res,404,{ok:false,error:'Natal Alpha ainda não está disponível.'});return true}
+      await enforceWebActionPolicy(session,'natal.purchase')
+      const body=await readJson(req)
+      if(!['buy','activate'].includes(body.action)||typeof body.id!=='string'||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
+        json(res,400,{ok:false,error:'Operação de Natal inválida.'});return true
+      }
+      // A sessão autenticada é a única fonte de identidade. Sem relay de grupo.
+      const result=await natalAction(db,session.jid,body.action,body.id,'web:'+body.requestKey)
+      json(res,200,{ok:true,result})
       return true
     }
 
