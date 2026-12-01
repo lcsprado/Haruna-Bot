@@ -1,6 +1,10 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 01/12 — Natal Alpha: PR #492 em rascunho, menus WhatsApp integrados
+- Retomada da branch `feat/natal-alpha-20261201`: núcleo de estrelas (20/dia, BRT), compras, catálogo, limites e ampulhetas vinculadas já existentes. Adicionados menus `!natal` e `!ampulhetas`, compra/ativação por comando explícito com número estável e chave chat+mensagem, consulta de saldo/estoque/duração, testes de roteamento e workflow com PostgreSQL descartável. Candidato `88cdc85e49fa17c9988cdc86c4d311087315b511`, [PR #492](https://github.com/lcsprado/Haruna-Bot/pull/492) draft, CI iniciado (sem resultado final). Comparação às 08:43: branch oficial `80741dd1433908d49df97cb6d09c4969ec7f3df7`, 15 commits próprios e 9 atrás; resolver divergência preservando #490/#491 e atualizações oficiais. Render oficial `dep-dc7b49gm7kps73dr07cg` live às 08:41:12 BRT, merge #491 `d1f2f4910ae8f12e26a108545510ff1c00ef9a26`; Vercel READY `e667f34c`. Natal não integrado, não publicado, nenhuma alteração de flags/banco em produção. Próximos passos: validar recompensas por janela real de trabalho/mineração sem duplicação com eventos globais, verificar XP/XP pet/sorte/dinheiro e redução do Raidlote, escopo de atividades e lock de conta, integrar API autenticada e Web, confirmar CI e catálogo das pedras percentuais, sincronizar base, homologar e publicar somente após autorização. Nova loja 25/12 permanece reservada, sem novo catálogo.
+
+
 
 
 
