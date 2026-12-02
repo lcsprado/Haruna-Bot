@@ -2437,10 +2437,12 @@ await initLoans()
 startLoanCollector()
 await acquireRuntimeLock(sessionId)
 {
- const {natalRuntimeEnabled,reconcileNatalBalances}=await import('./natal-alpha.js')
+ const {natalRuntimeEnabled,reconcileNatalBalances,reconcileNatalMiningDays}=await import('./natal-alpha.js')
  if(natalRuntimeEnabled()){
   const result=await reconcileNatalBalances(db)
   console.log('[Natal] revisão diária v3',result)
+   const mining=await reconcileNatalMiningDays(db)
+   console.log('[Natal] mineração por dia v4',mining)
  }
 }
 if(process.env.ALPHA_RESTORE_20261019==='yes') {
