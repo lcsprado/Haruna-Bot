@@ -1,6 +1,12 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 02/12 — PR #498 integrado; publicação conjunta iniciada
+- Autorização anterior explícita permanece válida. CI final f4b60135459511c1c79dca52734d8dd26cfbb0c7: 78 workflows aprovados, 1 ignorado, 0 falhas. Mineração PostgreSQL efêmero (46853728691) e Natal PostgreSQL/Chromium (46853729047) concluídos com sucesso, incluindo sintaxe, bootstrap e testes de navegador isolados. PR #498 saiu de draft e integrado via squash 249f7671bb947578741a862e8d99744505512f55. Comparação direta das árvores: somente os três Markdown diferem do candidato homologado.
+- Pré-deploy: 1 Raidlote Lv10 em execução (571 iniciadas/570 vitórias), 1 mineração v4, nenhum Boss automático running, Cerco concluído; 4 contas Natal, 30 estrelas agregadas, 56 recibos earn e 3 rebalance, zero recibos antigos de mineração sem expedição correspondente. Sem escrita manual no banco. Render oficial summoner 7, autoDeploy desligado, dep-dc7um659el5s7399urf0 iniciado 02/12 às 06:55:36 BRT, build_in_progress na consulta. Web ainda #494 90a399b READY; não publicar Web antes de validar backend.
+- Próximo: confirmar live, lock exclusivo, WhatsApp autenticado, reconciliação v4, quatro IDs Vitalidade e preservação das atividades; depois publicar Web no SHA integrado e confirmar READY/alias/cache. Rollback referência #490 6b1bc0c; avaliar compatibilidade das sessões v5 e dos recibos novos antes de reverter. Não disparar outro deploy nem conceder itens para testar. Nenhum teste autenticado real realizado.
+
+
 
 ## 02/12 — Release conjunta Natal e Vitalidade (PR #498, NÃO publicado)
 - Dono autorizou explicitamente publicar juntos #495, #496 e #497. Branch release/natal-vitalidade-20261202 criada a partir de HEAD oficial 436a38a; candidato f4b60135459511c1c79dca52734d8dd26cfbb0c7, PR https://github.com/lcsprado/Haruna-Bot/pull/498 draft, mergeable=true, 19 arquivos de código/testes, 0 commits atrás na consulta. Integra os patches compartilhados games.js, index.js, natal-alpha.js, menus e testes; cache Web alpha-web-reboot-20261202-natal-combined-v5. Mantém metas/limites, recibos, política de mineração v1–v4 e escopo da Vitalidade v5; demais PRs fora do escopo.
