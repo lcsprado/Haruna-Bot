@@ -1,6 +1,12 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 02/12 — Diagnóstico: mineração de Natal atravessando meia-noite
+- Relato do dono às 06:20 BRT: mineração de 12h iniciada ontem não contabilizou meta de 3h no dia anterior. Quatro documentos oficiais consultados, Render #490 6b1bc0c live, Web #494 90a399b READY. Consulta somente leitura no Aiven confirmou expedição de 12h em andamento desde 01/12 21:37:54, previsão de término 02/12 09:37:54 BRT. Intervalo de 01/12 = 2h22min06s. Expedição de 3h anterior iniciada 20:40:07 e resgatada antecipadamente às 21:37:39, efetivamente 57min32s (11 ciclos inteiros de 5min = 55min). Dia 01/12: 8 estrelas, 0 segundos de mineração no registro sazonal. Sem atribuição manual de estrelas.
+- Causa no SHA publicado: claimMiningExpedition só chama awardNatalStars quando finished=true e passa duração contratada; awardNatalStars usa natalDay(now) do resgate. Portanto resgates antecipados remunerados por ciclos reais não contam, e expedições que atravessam meia-noite são atribuídas integralmente ao dia do resgate. A regra pode jogar horas legítimas no dia errado. A sessão de 12h ainda não estava concluída na consulta.
+- Proposta (não implementada/não autorizada ainda): contar somente segundos dos ciclos efetivamente liquidados, inclusive resgate antecipado remunerado, distribuir por interseção com cada dia BRT, não contar duração futura nem atividade anterior ao evento, manter teto de 20/dia e recibos idempotentes por expedição/dia. Com essa regra, expedições noturnas comprovadas somariam mais de 3h em 01/12 (55min da primeira + cerca de 2h22 da segunda); meta de 6h em 02/12 se concluída e resgatada. Crédito após liquidação, não conceder por duração planejada. Avaliar reconciliação dos resgates históricos comprovados para todos os elegíveis sem duplicação e sem misturar PRs #495/#496. Nenhuma mudança de código, dados, saldo, flag ou deploy nesta etapa; aguarda definição/aprovação da correção.
+
+
 
 
 
