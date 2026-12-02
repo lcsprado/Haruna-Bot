@@ -40,7 +40,7 @@ import {isWeeklyBossPoolEdition,weeklyBossCashPoolShares} from './weekly-boss-pr
 import {WEEKLY_GOLEM_V2_KEY,WEEKLY_GOLEM_V2_VOUCHER,WEEKLY_GOLEM_V2_GEAR,weeklyGolemV2Cash,weeklyGolemV2Choice,weeklyGolemV2GearSelection,weeklyGolemV2Ranking} from './weekly-golem-v2-20261113.js'
 import {syncEffectiveGear} from './equipment-star-logic.js'
 import {getEquippedEnchants} from './enchantments-alpha.js'
-import {enchantedAttack,enchantedDefense} from './enchantment-stones-catalog.js'
+import {enchantedAttack,enchantedDefense,enchantedMaxHp} from './enchantment-stones-catalog.js'
 import {scaleRaidHpOnLateJoin} from './raid-hp-scaling.js'
 import {autoHealBossCombatPet} from './boss-pet-autocure.js'
 import {chooseEconomicPetPotion} from './pet-potion-economy.js'
@@ -1098,7 +1098,7 @@ export async function joinRaid(chat,jid,name='Jogador',level=null,options={}){
     const awakeningStage=heroId?0:Number((await c.query('SELECT stage FROM player_awakenings WHERE jid=$1',[jid])).rows[0]?.stage||0)
     const teamPassives=usePet?excludeActiveHeroPet((await c.query('SELECT t.slot,p.species,p.level,p.hp,p.energy FROM pet_team t JOIN pet_collection p ON p.id=t.pet_id WHERE t.jid=$1 ORDER BY t.slot',[jid])).rows,heroId):[]
     s.players={...(s.players||{}),[jid]:{
-      jid,name:name||u?.push_name||'Jogador',hp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):classCombatHp(st.hp,Number(st.max_hp)+gearHp,Number(classStats?.maxHp??st.max_hp)+gearHp),maxHp:Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp,
+      jid,name:name||u?.push_name||'Jogador',hp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):classCombatHp(st.hp,Number(st.max_hp)+gearHp,enchantedMaxHp(Number(classStats?.maxHp??st.max_hp)+gearHp,ench.hpPct)),maxHp:enchantedMaxHp(Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp,heroStats?0:ench.hpPct),
       atk:enchantedAttack(Number(heroStats?.atk??classStats?.atk??st.atk)+Number(w?.atk||0)+Number(a?.atk||0)+Number(b?.atk||0)+Number(h?.atk||0)+ench.atk,ench.atkPct,ench.attackPct),def:enchantedDefense(Number(heroStats?.def??classStats?.def??st.def)+Number(w?.def||0)+Number(a?.def||0)+Number(b?.def||0)+Number(h?.def||0)+ench.def,ench.defPct),
       classId:st.class_id,classApplied:Boolean(st.class_applied)&&!heroId,awakeningStage,heroId,heroMasteryStage,heroGear,heroState:{},heroCombatMaxHp:heroStats?.maxHp||null,heroPersistentMaxHp:Number(st.max_hp)+gearHp,heroStoredHp:heroId?Number(st.hp):null,heroLastHp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):null,heroHpRemainder:0,crit:Math.max(0,.10+Number(w?.crit||0)+Number(a?.crit||0)+Number(b?.crit||0)+Number(h?.crit||0)+ench.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,awakeningStage,'raid')),damage:0,petBonusDamage:0,petSkillHealing:0,classHealing:0,classHealingActivations:0,classHealingOpportunities:0,potionHealing:0,petPotionHealing:0,petPotionUses:0,alive:true,heals:0,
       ...(usePet?{}:{usePet:false}),pet:combatPet,reservePet,teamPassives,teamSynergy:petTeamSynergy(activeCombatPetTeam(teamPassives,[combatPet,reservePet])),halloweenHelmetId:st.helmet_id,enchantDamage:ench.damage,relicRaidDefense:Number((await activeRelic(c,jid))?.raid||0)
@@ -1398,7 +1398,7 @@ export async function startRaid(chat,host,level=null,options={}){
       const teamPassives=teamPets
       const raidShieldActive=raidBuffs.some(row=>row.jid===jid&&row.item_id==='selo_guardiao')
       const raidOilActive=raidBuffs.some(row=>row.jid===jid&&row.item_id==='oleo_sombras')
-      s.players[jid]={jid,name:s.players[jid]?.name||u?.push_name||'Jogador',hp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):classCombatHp(st.hp,Number(st.max_hp)+gearHp,Number(classStats?.maxHp??st.max_hp)+gearHp),maxHp:Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp,atk:enchantedAttack(Number(heroStats?.atk??classStats?.atk??st.atk)+Number(w?.atk||0)+Number(a?.atk||0)+Number(b?.atk||0)+Number(h?.atk||0)+ench.atk,ench.atkPct,ench.attackPct),def:enchantedDefense(Number(heroStats?.def??classStats?.def??st.def)+Number(w?.def||0)+Number(a?.def||0)+Number(b?.def||0)+Number(h?.def||0)+ench.def,ench.defPct),classId:st.class_id,classApplied:Boolean(st.class_applied)&&!heroId,awakeningStage,heroId,heroMasteryStage,heroGear,heroState:{},heroCombatMaxHp:heroStats?.maxHp||null,heroPersistentMaxHp:Number(st.max_hp)+gearHp,heroStoredHp:heroId?Number(st.hp):null,heroLastHp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):null,heroHpRemainder:0,crit:Math.max(0,.10+Number(w?.crit||0)+Number(a?.crit||0)+Number(b?.crit||0)+Number(h?.crit||0)+ench.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,awakeningStage,'raid')),damage:0,petBonusDamage:0,petSkillHealing:0,classHealing:0,classHealingActivations:0,classHealingOpportunities:0,potionHealing:0,petPotionHealing:0,petPotionUses:0,alive:true,heals:0,...(usePet?{}:{usePet:false}),pet:combatPet,reservePet,teamSynergy,teamPassives,halloweenHelmetId:st.helmet_id,enchantDamage:ench.damage,raidShieldActive,raidOilActive,raidRevivesUsed:0,relicRaidDefense:Number((await activeRelic(c,jid))?.raid||0)}
+      s.players[jid]={jid,name:s.players[jid]?.name||u?.push_name||'Jogador',hp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):classCombatHp(st.hp,Number(st.max_hp)+gearHp,enchantedMaxHp(Number(classStats?.maxHp??st.max_hp)+gearHp,ench.hpPct)),maxHp:enchantedMaxHp(Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp,heroStats?0:ench.hpPct),atk:enchantedAttack(Number(heroStats?.atk??classStats?.atk??st.atk)+Number(w?.atk||0)+Number(a?.atk||0)+Number(b?.atk||0)+Number(h?.atk||0)+ench.atk,ench.atkPct,ench.attackPct),def:enchantedDefense(Number(heroStats?.def??classStats?.def??st.def)+Number(w?.def||0)+Number(a?.def||0)+Number(b?.def||0)+Number(h?.def||0)+ench.def,ench.defPct),classId:st.class_id,classApplied:Boolean(st.class_applied)&&!heroId,awakeningStage,heroId,heroMasteryStage,heroGear,heroState:{},heroCombatMaxHp:heroStats?.maxHp||null,heroPersistentMaxHp:Number(st.max_hp)+gearHp,heroStoredHp:heroId?Number(st.hp):null,heroLastHp:heroStats?heroEffectiveCombatHp(st,heroStats,gearHp):null,heroHpRemainder:0,crit:Math.max(0,.10+Number(w?.crit||0)+Number(a?.crit||0)+Number(b?.crit||0)+Number(h?.crit||0)+ench.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,awakeningStage,'raid')),damage:0,petBonusDamage:0,petSkillHealing:0,classHealing:0,classHealingActivations:0,classHealingOpportunities:0,potionHealing:0,petPotionHealing:0,petPotionUses:0,alive:true,heals:0,...(usePet?{}:{usePet:false}),pet:combatPet,reservePet,teamSynergy,teamPassives,halloweenHelmetId:st.helmet_id,enchantDamage:ench.damage,raidShieldActive,raidOilActive,raidRevivesUsed:0,relicRaidDefense:Number((await activeRelic(c,jid))?.raid||0)}
       Object.assign(s.players[jid],eclipseStats(s.players[jid],await activeRelic(c,jid)))
     vitalRaidOpening(s.players[jid])
       if(raidShieldActive) await c.query("UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id='selo_guardiao'",[jid])
@@ -1721,7 +1721,8 @@ async function finishRaidRewards(c,s,cfg,chat){
         }
       }
     }
-    const natalStars=!lote&&Number(s.startedAt)>0?await awardNatalStars(c,p.jid,'raid:'+chat+':'+s.startedAt+':'+cfg.level,'raid',{completed:true,manual:true,won:true,level:cfg.level},{enabled:natalRuntimeEnabled()}):0
+    const natalKey=lote?(s.loteAttemptId?'raidlote:'+s.loteAttemptId+':'+cfg.level:null):Number(s.startedAt)>0?'raid:'+chat+':'+s.startedAt+':'+cfg.level:null
+    const natalStars=natalKey?await awardNatalStars(c,p.jid,natalKey,'raid',{completed:true,manual:!lote,automatic:lote,won:true,level:cfg.level},{enabled:natalRuntimeEnabled(),now}):0
     rewards.push({...(natalStars?{natalStars}:{}),jid:p.jid,name:p.name,damage:Number(p.damage||0),petBonusDamage:Number(p.petBonusDamage||0),petSkillHealing:Number(p.petSkillHealing||0),classHealing:Number(p.classHealing||0),
       ...(rebootEconomyEnabled()?raidRoleReport(p):{}),
       classHealingActivations:Number(p.classHealingActivations||0),
@@ -3866,7 +3867,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     let atk=enchantedAttack(Number(heroStats?.atk??classStats?.atk??st.atk)+Number(weapon?.atk||0)+Number(armor?.atk||0)+Number(boots?.atk||0)+Number(helmet?.atk||0)+enchanted.atk,enchanted.atkPct,enchanted.attackPct)
     let def=enchantedDefense(Number(heroStats?.def??classStats?.def??st.def)+Number(weapon?.def||0)+Number(armor?.def||0)+Number(boots?.def||0)+Number(helmet?.def||0)+enchanted.def,enchanted.defPct)
     const gearHp=Number(weapon?.hp||0)+Number(armor?.hp||0)+Number(boots?.hp||0)+Number(helmet?.hp||0)
-    let baseMaxHp=Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp
+    let baseMaxHp=enchantedMaxHp(Number(heroStats?.maxHp??classStats?.maxHp??st.max_hp)+gearHp,heroStats?0:enchanted.hpPct)
     if(!heroId)heroCombatHp=classCombatHp(st.hp,Number(st.max_hp)+gearHp,baseMaxHp)
     const equippedRelic=await activeRelic(c,jid)
     const eclipseAdjusted=eclipseStats({atk,def,hp:heroCombatHp,maxHp:baseMaxHp},equippedRelic)

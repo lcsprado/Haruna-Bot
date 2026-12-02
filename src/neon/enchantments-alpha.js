@@ -54,7 +54,7 @@ export async function initEnchantments(){
   try{return await initPromise}catch(e){initPromise=null;throw e}
 }
 export function sumEnchants(rows=[]){
-  const out={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,stones:[]}
+  const out={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0,stones:[]}
   for(const r of rows){
     const stone=STONES[r.stone_id]
     if(!stone)continue
@@ -65,6 +65,7 @@ export function sumEnchants(rows=[]){
   out.damage=Math.min(.24,out.damage)
   out.atkPct=limitStoneAttributePercent(out.atkPct)
   out.defPct=limitStoneAttributePercent(out.defPct)
+  out.hpPct=limitStoneAttributePercent(out.hpPct)
   return out
 }
 export async function getEquippedEnchants(queryable,jid,itemIds=[]){
@@ -137,7 +138,7 @@ export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1
     spd:Number(base.spd||0)+applied.spd,
     crit:Number(base.crit||0)+applied.crit,
     damage:applied.damage,
-    atkPct:applied.atkPct,defPct:applied.defPct
+    atkPct:applied.atkPct,defPct:applied.defPct,hpPct:applied.hpPct
   }
   const plan=planStoneApplication(rows,stoneId)
   if(!plan)return null
@@ -148,7 +149,7 @@ export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1
 }
 const statDescriptions={
   atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],
-  spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual']
+  spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual']
 }
 const statValue=(key,value)=>fmtBonus((isPercentageStoneStat(key)?100:1)*Number(value||0))+(isPercentageStoneStat(key)?'%':'')
 function equipmentStatLine(stats){

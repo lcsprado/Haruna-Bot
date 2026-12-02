@@ -9,14 +9,17 @@ const families=[
  ['precisao','Precisão','crit',[.01,.02,.03,.05],['weapon','helmet'],'p.p. CRIT'],
  ['furia','Fúria','damage',[.02,.04,.06,.10],['weapon'],'p.p. dano'],
  ['potencia','Potência','atkPct',[.01,.02,.04,.05],['weapon'],'% ATK'],
- ['protecao','Proteção','defPct',[.01,.02,.04,.05],['armor','helmet'],'% DEF']
+ ['protecao','Proteção','defPct',[.01,.02,.04,.05],['armor','helmet'],'% DEF'],
+ ['vitalidade','Vitalidade','hpPct',[.01,.02,.04,.05],['armor','helmet'],'% HP']
 ]
-export function isPercentageStoneStat(stat){return ['crit','damage','atkPct','defPct'].includes(stat)}
+export function isPercentageStoneStat(stat){return ['crit','damage','atkPct','defPct','hpPct'].includes(stat)}
 export const STONE_ATTRIBUTE_PERCENT_CAP=.14
 export function limitStoneAttributePercent(value){return Math.round(Math.max(0,Math.min(STONE_ATTRIBUTE_PERCENT_CAP,Number(value)||0))*1e8)/1e8}
 // Fixed attributes and separate passive seal are preserved; stone percentages add before multiplying.
 export function enchantedAttack(base,stonePct=0,sealPct=0){return Math.round(Number(base)*(1+limitStoneAttributePercent(stonePct)+Number(sealPct||0)))}
 export function enchantedDefense(base,stonePct=0){const pct=limitStoneAttributePercent(stonePct);return pct?Math.round(Number(base)*(1+pct)):Number(base)}
+// HP percentual é uma projeção do combate, nunca um acréscimo ao HP persistido.
+export function enchantedMaxHp(base,stonePct=0){const hp=Math.max(1,Number(base)||1),pct=limitStoneAttributePercent(stonePct);return pct?Math.round(hp*(1+pct)):hp}
 export const STONES=Object.freeze(Object.fromEntries(families.flatMap(([family,name,stat,values,categories,unit])=>values.map((value,rank)=>{
  const id='pedra_'+family+suffix[rank]+'_alpha'
  const amount=isPercentageStoneStat(stat)?Math.round(value*100):value
