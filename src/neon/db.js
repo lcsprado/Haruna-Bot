@@ -15,7 +15,7 @@ import {VITAL_PETS,resolveVitalTeam,applyVitalCombatHp,restoreVitalPersistentHp,
 import {createRecentEnsureCache} from './recent-ensure.js'
 import {resolveAstralLynxWildcard,PET_TEAM_WILDCARD_SPECIES,resolveCollabWildcardTeam} from './pet-astral-wildcard.js'
 import {stoneRowValue} from './stone-upgrade-policy.js'
-import {STONE_EFFECTS,enchantedAttack,enchantedDefense,limitStoneAttributePercent} from './enchantment-stones-catalog.js'
+import {STONE_EFFECTS,enchantedAttack,enchantedDefense,enchantedMaxHp,limitStoneAttributePercent} from './enchantment-stones-catalog.js'
 import {syncEffectiveGear,selectEffectiveGear} from './equipment-star-logic.js'
 import {equipmentGrowthMultiplier} from './equipment-growth-v2.js'
 import {planShopForge5} from './shop-forge5-plan.js'
@@ -3273,7 +3273,7 @@ const boots=p.boot_id?equipmentStatsAtLevel(p.boot_id,levels[p.boot_id]||1,stars
 const helmet=p.helmet_id?equipmentStatsAtLevel(p.helmet_id,levels[p.helmet_id]||1,stars[p.helmet_id]||1):null
 const shield=p.shield_id?equipmentStatsAtLevel(p.shield_id,levels[p.shield_id]||1,stars[p.shield_id]||1):null
 const enchantMap={...STONE_EFFECTS,selo_poder_5pct_alpha_20261019:['attackPct',.05]}
-const ench={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0}
+const ench={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0}
 for(const row of enchantRows){
 const data=enchantMap[row.stone_id]
 if(data)ench[data[0]]+=stoneRowValue(data[1],row)
@@ -3286,7 +3286,7 @@ const sh=shield||{name:'Nenhum',level:1,critResist:0,critGuard:0}
 const gearHp=Number(w.hp||0)+Number(a.hp||0)+Number(b.hp||0)+Number(h.hp||0)
 const cls=classCombatStats(p,p.class_id,p.class_level,classActive)
 const persistentMaxHp=Math.max(1,Number(p.max_hp||0)+gearHp)
-const effectiveMaxHp=Math.max(1,Number(cls.maxHp)+gearHp)
+const effectiveMaxHp=enchantedMaxHp(Number(cls.maxHp)+gearHp,ench.hpPct)
 const effectiveHp=classCombatHp(p.hp,persistentMaxHp,effectiveMaxHp)
 return {
 base_atk:cls.atk,
@@ -3311,6 +3311,7 @@ attack_pct_bonus:ench.attackPct,
 effective_def:enchantedDefense(cls.def+Number(w.def||0)+Number(a.def||0)+Number(b.def||0)+Number(h.def||0)+ench.def,ench.defPct),
 stone_atk_pct:limitStoneAttributePercent(ench.atkPct),
 stone_def_pct:limitStoneAttributePercent(ench.defPct),
+stone_hp_pct:limitStoneAttributePercent(ench.hpPct),
 enchant_damage:Number(ench.damage||0),
 enchant_breakdown:ench,
 weapon_name:w.name,
@@ -3463,7 +3464,7 @@ SELECT jid,NULL::text,'selo_poder_5pct_alpha_20261019'::text,1::integer,'[]'::js
 FROM inventories WHERE jid=ANY($1::text[]) AND item_id='selo_poder_5pct_alpha_20261019' AND quantity>0
 `,[[attackerJid,defenderJid]])).rows
 const eqEnch=(jid,ids)=>{
-const stats={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0}
+const stats={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0}
 const map={...STONE_EFFECTS,selo_poder_5pct_alpha_20261019:['attackPct',.05]}
 for(const e of enchantRows){
 const st=map[e.stone_id]
@@ -3488,7 +3489,7 @@ const aeS=a.shield_id?equipmentStatsAtLevel(a.shield_id,eqLevel(attackerJid,a.sh
 const beS=b.shield_id?equipmentStatsAtLevel(b.shield_id,eqLevel(defenderJid,b.shield_id),starLevel(defenderJid,b.shield_id)):{critResist:0,critGuard:0}
 const A={
 jid:attackerJid,name:au?.push_name||'Jogador',generalLevel:Number(au?.level||0),
-hp:aHeroStats?heroEffectiveCombatHp(a,aHeroStats,Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)):classCombatHp(a.hp,Number(a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),Number(aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)),maxHp:Number(aHeroStats?.maxHp??aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),
+hp:aHeroStats?heroEffectiveCombatHp(a,aHeroStats,Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)):classCombatHp(a.hp,Number(a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),enchantedMaxHp(Number(aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),aEn.hpPct)),maxHp:enchantedMaxHp(Number(aHeroStats?.maxHp??aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),aHeroStats?0:aEn.hpPct),
 atk:enchantedAttack(Number(aHeroStats?.atk??aClassStats?.atk??a.atk)+Number(aeW.atk||0)+Number(aeA.atk||0)+Number(aeB.atk||0)+Number(aeH.atk||0)+aEn.atk,aEn.atkPct,aEn.attackPct),
 def:enchantedDefense(Number(aHeroStats?.def??aClassStats?.def??a.def)+Number(aeW.def||0)+Number(aeA.def||0)+Number(aeB.def||0)+Number(aeH.def||0)+aEn.def,aEn.defPct),
 classId:a.class_id,classApplied:Boolean(a.class_applied)&&!aHero,awakeningStage:aHero?0:pvpAwakeningStage(attackerJid),awakeningState:{},heroId:aHero?.hero_species||null,heroMasteryStage:Number(aHero?.mastery_stage||1),heroState:{},heroGear:aHeroGear,heroCombatMaxHp:aHeroStats?.maxHp||null,heroPersistentMaxHp:Number(a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),attackIndex:0,lastProcAttack:0,
@@ -3501,7 +3502,7 @@ petBonus:aPetBonus,petSpecies:ap?.species||null,petName:aPetBonus?ap?.name||ap?.
 }
 const B={
 jid:defenderJid,name:bu?.push_name||'Jogador',generalLevel:Number(bu?.level||0),
-hp:bHeroStats?heroEffectiveCombatHp(b,bHeroStats,Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0)):classCombatHp(b.hp,Number(b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),Number(bClassStats?.maxHp??b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0)),maxHp:Number(bHeroStats?.maxHp??bClassStats?.maxHp??b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),
+hp:bHeroStats?heroEffectiveCombatHp(b,bHeroStats,Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0)):classCombatHp(b.hp,Number(b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),enchantedMaxHp(Number(bClassStats?.maxHp??b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),bEn.hpPct)),maxHp:enchantedMaxHp(Number(bHeroStats?.maxHp??bClassStats?.maxHp??b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),bHeroStats?0:bEn.hpPct),
 atk:enchantedAttack(Number(bHeroStats?.atk??bClassStats?.atk??b.atk)+Number(beW.atk||0)+Number(beA.atk||0)+Number(beB.atk||0)+Number(beH.atk||0)+bEn.atk,bEn.atkPct,bEn.attackPct),
 def:enchantedDefense(Number(bHeroStats?.def??bClassStats?.def??b.def)+Number(beW.def||0)+Number(beA.def||0)+Number(beB.def||0)+Number(beH.def||0)+bEn.def,bEn.defPct),
 classId:b.class_id,classApplied:Boolean(b.class_applied)&&!bHero,awakeningStage:bHero?0:pvpAwakeningStage(defenderJid),awakeningState:{},heroId:bHero?.hero_species||null,heroMasteryStage:Number(bHero?.mastery_stage||1),heroState:{},heroGear:bHeroGear,heroCombatMaxHp:bHeroStats?.maxHp||null,heroPersistentMaxHp:Number(b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),attackIndex:0,lastProcAttack:0,
@@ -4590,7 +4591,9 @@ const classBase=classCombatStats(row,row.class_id,classesOnlyRebootEnabled()?row
 const gearHp=Number(weapon.hp||0)+Number(armor.hp||0)+Number(boots.hp||0)+Number(helmet.hp||0)
 const atk=classBase.atk+Number(weapon.atk||0)+Number(armor.atk||0)+Number(boots.atk||0)+Number(helmet.atk||0)
 const def=classBase.def+Number(weapon.def||0)+Number(armor.def||0)+Number(boots.def||0)+Number(helmet.def||0)
-const effectiveMaxHp=classBase.maxHp+gearHp
+const hpStoneIds=Object.keys(STONE_EFFECTS).filter(id=>STONE_EFFECTS[id][0]==='hpPct')
+const hpStones=eqIds.length?(await client.query(`SELECT e.stone_id,e.quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE e.jid=$1 AND e.item_id=ANY($2::text[]) AND e.stone_id=ANY($3::text[]) AND EXISTS(SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0)`,[jid,eqIds,hpStoneIds])).rows:[]
+const effectiveMaxHp=enchantedMaxHp(classBase.maxHp+gearHp,hpStones.reduce((sum,r)=>sum+stoneRowValue(STONE_EFFECTS[r.stone_id][1],r),0))
 const level=Number(row.level)
 const monsters=[
 {name:'Slime Sombrio',hp:45,atk:8,def:2,mult:1},
