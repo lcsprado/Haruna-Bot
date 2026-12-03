@@ -378,7 +378,7 @@ export async function spinGroupRoulette(chat,jid){
         if(newRules) payout=stake*V2_ROULETTE.payouts[bet.choice]
         else {
           const baseProfit=stake*(bet.choice==='verde'?35:1)
-          const groupMultiplier=await groupGamesEventMultiplier(c,chat)
+          const groupMultiplier=v2?1:await groupGamesEventMultiplier(c,chat)
           payout=stake+baseProfit*(v2?1:lucky3xMultiplier())*groupMultiplier
         }
       }
