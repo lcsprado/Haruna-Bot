@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 02/12 — Diagnóstico de drops percentuais em produção
+- Render live no SHA 249f7671 (#498). Código publicado confirma Potência/Proteção na política de mineração v4 e Vitalidade adicional na v5, cada família com 6% dos drops de pedra; novas expedições adotam v5, antigas preservam política e seed. Aiven alpha_prod_v2, leitura: quatro expedições v4 e duas v5 resgatadas desde a publicação v4, uma v5 Obsidiana em andamento. Histórico registra 1 Potência Rara (+2% ATK), 1 Proteção Rara (+2% DEF) e 1 Vitalidade Comum (+1% HP), todas também presentes em inventários. Evidência de obtenção natural das três famílias, não de aplicação em equipamento. Nenhum bug de ausência global de drops comprovado; não alterar probabilidades ou compensar sem aprovação. Nenhuma escrita no banco, alteração funcional ou deploy manual. Próximo: observar amostra natural maior e, se solicitado, discutir balanceamento.
+
 ## 02/12 — Operações administrativas autorizadas
 - Reposição de consumíveis realizada em alpha_prod_v2 por solicitação explícita; atualização atômica do inventário e quatro recibos administrativos sem débito, conferidos após a escrita. Em seguida, conversão de uma licença de grupo em teste para permanente, após confirmação explícita do dono sobre o registro-alvo; status active, plan permanent, paid_until e trial_started_at nulos, exatamente uma linha alterada, demais licenças preservadas. Regra conferida em src/neon/db.js no SHA live 249f7671. Sem alteração de código, deploy manual, reinício ou teste real via WhatsApp. Nenhum identificador privado registrado aqui. Pendências de publicação anteriores preservadas.
 
