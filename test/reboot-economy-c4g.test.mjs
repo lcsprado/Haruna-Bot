@@ -109,7 +109,12 @@ test('integrações de revenda individual, lote, inventário e caixa são todas 
  assert.equal((db.match(/if\(classesOnlyRebootEnabled\(\)\)unit=rebootResaleUnit\(item,\{enabled:true\}\)/g)||[]).length,2);
  assert.match(db,/r\.sell_unit=rebootResaleUnit\(r,\{enabled:true\}\)/);
  assert.match(db,/rebootBoxCashRange\(boxId,config\.cash\)/);
- assert.match(db,/qty>rebootBoxBatchLimit\(\)/);
+ const opening=db.slice(db.indexOf('export async function openLootBoxes('),db.indexOf('export async function openLuckyBoxes('));
+ assert.match(opening,/const all=classesOnlyRebootEnabled\(\) && allRequestKey!==null/);
+ assert.match(opening,/const batchLimit=rebootBoxBatchLimit\(\)/);
+ assert.match(opening,/\(!all && qty>batchLimit\)/);
+ assert.match(opening,/if\(all && available!==qty\)throw/);
+ assert.match(opening,/INSERT INTO loot_box_all_receipts/);
  assert.match(reward,/assertRebootItemAllowed\(voucher\(0\)\)/);
  assert.match(reward,/assertRebootItemAllowed\(voucher\(1\)\)/);
  assert.match(reward,/assertRebootItemAllowed\(voucher\(2\)\)/);
