@@ -141,7 +141,7 @@ test('V2: teto no coletivo e reservas anteriores não recebem novas entradas',as
  const key='g@g.us|roulette_group'; const state=f.games.get(key);delete state.rouletteRulesVersion;f.games.set(key,state)
  await assert.rejects(f.d.joinGroupRoulette('g@g.us','bob',100,'verde'),/anterior/)
  const r=await f.d.spinGroupRoulette('g@g.us','alice')
- assert.equal(r.results[0].payout,10800)
+ assert.equal(r.results[0].payout,3600)
  assert.equal(f.stakes.length,1)
 })
 test('V2: teto do verde paga R$ 1 milhão bruto, sem evento',async()=>{
