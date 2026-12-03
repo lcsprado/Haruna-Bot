@@ -9397,7 +9397,7 @@ return true
 const stock=Number(flow.data.stock||0)
 const boxId=flow.data.boxId||'caixa_sorte'
 if(input==='4'){
-setQuickFlow(chat,sender,'inventory_box_all_confirm',{qty:stock,boxId,boxName:flow.data.boxName},90000)
+setQuickFlow(chat,sender,'inventory_box_all_confirm',{qty:stock,boxId,boxName:flow.data.boxName,requestKey:crypto.randomUUID()},90000)
 await reply(
 `⚠️ *ABRIR TODAS AS CAIXAS?*
 Você vai abrir *${stock} ${flow.data.boxName||'caixa(s)'}* de uma vez.
@@ -9454,7 +9454,8 @@ if(input!=='1'){
 await reply('Escolha *1 Confirmar* ou *2 Cancelar*.')
 return true
 }
-const r=await openLootBoxes(sender,flow.data.boxId||'caixa_sorte',Number(flow.data.qty||0))
+const allRequestKey=flow.data.requestKey||createHash('sha256').update(JSON.stringify([chat,sender,flow.expiresAt,flow.data.boxId,flow.data.qty])).digest('hex')
+const r=await openLootBoxes(sender,flow.data.boxId||'caixa_sorte',Number(flow.data.qty||0),{allRequestKey})
 clearQuickFlow(chat,sender)
 await reply(luckyBoxSummary(r))
 await beginLootDisposition(chat,sender,r,reply)
