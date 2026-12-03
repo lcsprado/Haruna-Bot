@@ -74,16 +74,24 @@ export function v2GroupFlashCash(type,remaining,roll=Math.random()){
   return Math.min(remaining,Math.min(V2_GROUP_FLASH.maxCash,amount));
 }
 
-// Roleta V2: sem teto econômico por cor; preserva a frequência e a precisão monetária.
+// Roleta V2: 100 setores equiprováveis; RTP teórico de 80% em cada cor.
 export const V2_ROULETTE=Object.freeze({
-  maxRoundsPerHour:20,rollingWindowMs:60*60*1000
+  maxRoundsPerHour:20,rollingWindowMs:60*60*1000,maxBet:100_000,
+  rulesVersion:2,payouts:Object.freeze({vermelho:2,preto:2,verde:10})
 });
+export function drawV2Roulette(roll=Math.random()){
+  if(!Number.isFinite(roll)||roll<0||roll>=1)throw new RangeError('Sorteio inválido.');
+  const number=Math.floor(roll*100);
+  const color=number<8?'verde':number<48?'vermelho':number<88?'preto':'casa';
+  return {number,color};
+}
 export function assertV2RouletteBet(amount,choice,{enabled=rebootEconomyEnabled()}={}){
   if(!enabled)return true;
   if(!Number.isSafeInteger(amount)||amount<10)throw new RangeError('Aposta inválida na roleta V2.');
   if(!['vermelho','preto','verde'].includes(choice))throw new Error('Cor inválida.');
-  if(!Number.isSafeInteger(amount*(choice==='verde'?36:2)))
+  if(!Number.isSafeInteger(amount*V2_ROULETTE.payouts[choice]))
     throw new RangeError('Aposta excede a precisão monetária suportada.');
+  if(amount>V2_ROULETTE.maxBet)throw new RangeError('Roleta V2: aposta máxima de R$ 100.000 por rodada.');
   return true;
 }
 
