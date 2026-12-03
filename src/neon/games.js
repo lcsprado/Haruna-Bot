@@ -307,9 +307,10 @@ export async function roulette(jid,amount,choice,chat=null){
     if(choice===color && (v2||lucky3xPlayerWins())){
       if(v2) payout=amount*V2_ROULETTE.payouts[choice]
       else {
-        const baseProfit=amount*(choice==='verde'?35:1)
+        const basePayout=choice==='verde'?amount*36:amount*2
+        const baseProfit=basePayout-amount
         const groupMultiplier=await groupGamesEventMultiplier(c,chat)
-        payout=amount+baseProfit*lucky3xMultiplier()*groupMultiplier
+        payout=amount+(baseProfit*(rebootEconomyEnabled()?1:lucky3xMultiplier())*groupMultiplier)
       }
     }
     if(payout) await credit(c,jid,payout,'roleta')
@@ -377,9 +378,10 @@ export async function spinGroupRoulette(chat,jid){
         const stake=Number(bet.amount)
         if(newRules) payout=stake*V2_ROULETTE.payouts[bet.choice]
         else {
-          const baseProfit=stake*(bet.choice==='verde'?35:1)
+          const basePayout=bet.choice==='verde'?stake*36:stake*2
+          const baseProfit=basePayout-stake
           const groupMultiplier=v2?1:await groupGamesEventMultiplier(c,chat)
-          payout=stake+baseProfit*(v2?1:lucky3xMultiplier())*groupMultiplier
+          payout=stake+(baseProfit*(rebootEconomyEnabled()?1:lucky3xMultiplier())*groupMultiplier)
         }
       }
       if(payout) await credit(c,player,payout,'roleta-coletiva')
