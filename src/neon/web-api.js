@@ -1335,7 +1335,13 @@ async function runAction(session,name,body={}){
     case 'player.heal': return usePotion(jid,body.itemId?String(body.itemId):null)
     case 'item.use': return usePotion(jid,String(body.itemId||''))
 
-    case 'item.box.open': return openLootBoxes(jid,String(body.boxId||'caixa_sorte'),positiveInt(body.qty||1,'Quantidade',50))
+    case 'item.box.open': {
+      if(body.all===true){
+        if(typeof body.requestKey!=='string'||!body.requestKey)throw new Error('Confirmação de abertura inválida.')
+        return openLootBoxes(jid,String(body.boxId||'caixa_sorte'),positiveInt(body.qty,'Quantidade',2147483647),{allRequestKey:body.requestKey})
+      }
+      return openLootBoxes(jid,String(body.boxId||'caixa_sorte'),positiveInt(body.qty||1,'Quantidade',50))
+    }
     case 'item.lucky.open': return openLuckyBoxes(jid,positiveInt(body.qty||1,'Quantidade',50))
     case 'item.sellDuplicates': return sellDuplicateEquipment(jid)
     case 'market.create': return createMarketListing(jid,String(body.itemId||''),positiveInt(body.qty??1,'Quantidade',2147483647),positiveInt(body.price,'Preço'))
