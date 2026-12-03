@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261202-natal-combined-v5';
+const WEB_ASSET_ID='alpha-web-reboot-20261203-loot-all-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -3412,12 +3412,21 @@ function setLootReveal(value){
   ui.lootReveal=value||null;
   document.body.classList.toggle('loot-open',Boolean(ui.lootReveal));
 }
-async function openLootBoxUI(boxId,qty){
+async function openLootBoxUI(boxId,qty,all=false){
   if(ui.lootSaleBusy)return;
+  ui.lootSaleBusy=true;
   toast('✨ Abrindo caixa...');
-  const result=await doAction('item.box.open',{boxId,qty},{quiet:true});
-  setLootReveal(result);
-  render();
+  try{
+    const body=all?{boxId,qty,all:true,requestKey:crypto.randomUUID()}:{boxId,qty};
+    const result=await doAction('item.box.open',body,{quiet:true});
+    setLootReveal(result);
+  }catch(err){
+    toast('❌ Abertura não concluída: '+err.message);
+    await sync(true,true).catch(()=>null);
+  }finally{
+    ui.lootSaleBusy=false;
+    render();
+  }
 }
 async function sellLootSelection(selections){
   if(ui.lootSaleBusy || !ui.lootReveal || !selections.length)return;
@@ -3743,7 +3752,7 @@ function bind(){
   document.querySelectorAll('[data-item-upgrade]').forEach(x=>x.onclick=()=>doAction('item.upgrade',{itemId:x.dataset.itemUpgrade,sourceLevel:Number(x.dataset.sourceLevel),sourceKind:x.dataset.sourceKind},{}));
   document.querySelectorAll('[data-item-use]').forEach(x=>x.onclick=()=>doAction('item.use',{itemId:x.dataset.itemUse},{}));
   document.querySelectorAll('[data-box-open]').forEach(x=>x.onclick=()=>openLootBoxUI(x.dataset.boxOpen,1));
-  document.querySelectorAll('[data-box-open-all]').forEach(x=>x.onclick=()=>openLootBoxUI(x.dataset.boxOpenAll,Number(x.dataset.boxQty||1)));
+  document.querySelectorAll('[data-box-open-all]').forEach(x=>x.onclick=()=>openLootBoxUI(x.dataset.boxOpenAll,Number(x.dataset.boxQty||1),true));
   document.querySelectorAll('[data-loot-keep]').forEach(x=>x.onclick=()=>{if(ui.lootSaleBusy)return;setLootReveal(null);render();});
   document.querySelectorAll('[data-loot-close]').forEach(x=>x.onclick=()=>{if(ui.lootSaleBusy)return;setLootReveal(null);render();});
   document.querySelectorAll('[data-loot-sell]').forEach(x=>x.onclick=async()=>{

@@ -237,6 +237,14 @@ data JSONB NOT NULL DEFAULT '{}'::jsonb,
 created_at BIGINT NOT NULL DEFAULT ${nowSql},
 UNIQUE(jid, item_id)
 );
+CREATE TABLE IF NOT EXISTS loot_box_all_receipts (
+jid TEXT NOT NULL REFERENCES users(jid) ON DELETE CASCADE,
+request_key TEXT NOT NULL,
+box_id TEXT NOT NULL,
+quantity INTEGER NOT NULL CHECK (quantity>0),
+created_at BIGINT NOT NULL DEFAULT ${nowSql},
+PRIMARY KEY(jid,request_key)
+);
 -- Prêmios exclusivos de Boss ligados ao ganhador, inclusive quando possui
 -- cópias comuns do mesmo tipo de equipamento.
 CREATE TABLE IF NOT EXISTS bound_inventory_items (
@@ -4404,18 +4412,26 @@ legendary:['excalibur','katana_divina','armadura_titan','armadura_divina','bota_
 function pick(arr){
 return arr[Math.floor(Math.random()*arr.length)]
 }
-export async function openLootBoxes(jid, boxId='caixa_sorte', qty=1) {
+export async function openLootBoxes(jid, boxId='caixa_sorte', qty=1, {allRequestKey=null}={}) {
 await ensureUser(jid)
 qty=Number(qty)
 const config=BOX_CONFIG[boxId]
 if(!config) throw new Error('Essa caixa não pode ser aberta.')
-if(!Number.isInteger(qty) || qty<1 || qty>rebootBoxBatchLimit()) throw new Error('Quantidade inválida de caixas.')
+const all=classesOnlyRebootEnabled() && allRequestKey!==null
+const batchLimit=rebootBoxBatchLimit()
+if(!Number.isSafeInteger(qty) || qty<1 || qty>2147483647 || (!all && qty>batchLimit)) throw new Error('Quantidade inválida de caixas.')
+if(all && (typeof allRequestKey!=='string' || !/^[a-f0-9-]{32,64}$/i.test(allRequestKey)))throw new Error('Confirmação de abertura inválida.')
 return runInventoryTransaction(db,jid,async client=>{
+if(all){
+ const receipt=await client.query('SELECT 1 FROM loot_box_all_receipts WHERE jid=$1 AND request_key=$2',[jid,allRequestKey])
+ if(receipt.rowCount)throw new Error('Abertura já concluída. Consulte seu inventário.')
+}
 const inv=await client.query(
 'SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE',
 [jid,boxId]
 )
 const available=Number(inv.rows[0]?.quantity||0)
+if(all && available!==qty)throw new Error('O estoque de caixas mudou. Abra o menu novamente para confirmar todas.')
 if(available<qty){
 throw new Error(`Você possui apenas ${available} caixa(s) desse tipo.`)
 }
@@ -4429,7 +4445,10 @@ const rewards=new Map()
 const rarityCounts={common:0,uncommon:0,rare:0,epic:0,legendary:0}
 const luckyMultiplier=await getLuckyBoxMultiplier(client)
 const natalLuck=natalRuntimeEnabled()?await natalMultiplier(client,jid,'sorte',{enabled:true}):1
-for(let i=0;i<qty;i++){
+// Process the confirmed stock in bounded groups, with one atomic settlement.
+// Never expose partial success or credit loot twice across retries.
+for(let offset=0;offset<qty;offset+=batchLimit){
+for(let i=offset;i<Math.min(qty,offset+batchLimit);i++){
 const utilityRoll=Math.random()
 if(utilityRoll<config.cashChance){
 const [min,max]=rebootBoxCashRange(boxId,config.cash)
@@ -4463,6 +4482,7 @@ const itemId=rarity==='legendary'&&(boxId==='caixa_lendaria'||boxId==='caixa_epi
   ?pickLegendaryBoxGear(LOOT_POOLS.legendary,Math.random,{includeShields:boxId==='caixa_lendaria'})
   :pick(LOOT_POOLS[rarity])
 rewards.set(itemId,(rewards.get(itemId)||0)+1)
+}
 }
 if(cash>0){
 await client.query(
@@ -4531,6 +4551,7 @@ throw new Error('Inventário não confirmou o drop: abertura revertida.')
 }
 const wallet=await client.query('SELECT cash FROM wallets WHERE jid=$1',[jid])
 const remaining=Math.max(0,available-qty)
+if(all)await client.query('INSERT INTO loot_box_all_receipts(jid,request_key,box_id,quantity) VALUES($1,$2,$3,$4)',[jid,allRequestKey,boxId,qty])
 return {
 boxId,
 boxName:config.label||boxId,

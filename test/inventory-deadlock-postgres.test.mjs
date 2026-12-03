@@ -19,6 +19,7 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
    CREATE TABLE stats(jid text PRIMARY KEY REFERENCES users(jid),class_id text,class_applied boolean DEFAULT false);
    CREATE TABLE items(id text PRIMARY KEY,name text,rarity text,price bigint,sellable boolean);
    CREATE TABLE inventories(jid text REFERENCES users(jid),item_id text REFERENCES items(id),quantity int CHECK(quantity>=0),PRIMARY KEY(jid,item_id));
+   CREATE TABLE loot_box_all_receipts(jid text REFERENCES users(jid),request_key text,box_id text,quantity int CHECK(quantity>0),PRIMARY KEY(jid,request_key));
    CREATE TABLE transactions(from_jid text,to_jid text,amount bigint,type text,note text);
    CREATE TABLE alpha_xp_boosts(jid text PRIMARY KEY,bonus_percent int,bonus_remaining int,expires_at bigint);
    CREATE TABLE trevo_settings(key text PRIMARY KEY,value jsonb,updated_at bigint);
@@ -53,5 +54,45 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
   },{sleep:async()=>{},random:()=>0,onRetry:()=>{}})
   assert.equal(attempts,2)
   assert.equal(Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash),100)
+  // All must accept the confirmed stock beyond 25, while ordinary requests remain capped.
+  const setStock=qty=>db.query("UPDATE inventories SET quantity=$2 WHERE jid=$1 AND item_id='caixa_epica'",[jid,qty])
+  const stock=async()=>Number((await db.query("SELECT quantity FROM inventories WHERE jid=$1 AND item_id='caixa_epica'",[jid])).rows[0].quantity)
+  const balance=async()=>Number((await db.query('SELECT cash FROM wallets WHERE jid=$1',[jid])).rows[0].cash)
+  const key=n=>n.toString(16).padStart(32,'0')
+  Math.random=()=>0 // deterministic cash, R$800 per epic box in V2
+  await setStock(31)
+  await assert.rejects(openLootBoxes(jid,'caixa_epica',31),/Quantidade inválida/)
+  await assert.rejects(openLootBoxes(jid,'caixa_epica',30,{allRequestKey:key(1)}),/estoque de caixas mudou/)
+  await assert.rejects(openLootBoxes(jid,'caixa_epica',32,{allRequestKey:key(1)}),/estoque de caixas mudou/)
+  assert.equal(await stock(),31)
+  const all31=await openLootBoxes(jid,'caixa_epica',31,{allRequestKey:key(1)})
+  assert.equal(all31.opened,31);assert.equal(all31.remaining,0);assert.equal(all31.cash,31*800)
+  assert.equal(await balance(),100+31*800)
+  assert.equal(await stock(),0)
+  // Even if inventory has since been replenished, a replay cannot consume again.
+  await setStock(31)
+  await assert.rejects(openLootBoxes(jid,'caixa_epica',31,{allRequestKey:key(1)}),/já concluída/)
+  assert.equal(await stock(),31)
+  await setStock(76)
+  const before=await balance()
+  const concurrent=await Promise.allSettled([
+    openLootBoxes(jid,'caixa_epica',76,{allRequestKey:key(2)}),
+    openLootBoxes(jid,'caixa_epica',76,{allRequestKey:key(2)}),
+    openLootBoxes(jid,'caixa_epica',76,{allRequestKey:key(3)})
+  ])
+  assert.equal(concurrent.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(concurrent.find(r=>r.status==='fulfilled').value.opened,76)
+  assert.equal(await stock(),0);assert.equal(await balance(),before+76*800)
+  // Inject a failure after inventory and wallet mutations; everything rolls back.
+  await setStock(26)
+  const beforeFail=await balance()
+  await db.query('ALTER TABLE loot_box_all_receipts ADD CONSTRAINT test_reject_26 CHECK (quantity<>26)')
+  await assert.rejects(openLootBoxes(jid,'caixa_epica',26,{allRequestKey:key(4)}),{code:'23514'})
+  assert.equal(await stock(),26);assert.equal(await balance(),beforeFail)
+  assert.equal((await db.query('SELECT 1 FROM loot_box_all_receipts WHERE jid=$1 AND request_key=$2',[jid,key(4)])).rowCount,0)
+  await db.query('ALTER TABLE loot_box_all_receipts DROP CONSTRAINT test_reject_26')
+  const recovered=await openLootBoxes(jid,'caixa_epica',26,{allRequestKey:key(4)})
+  assert.equal(recovered.opened,26);assert.equal(await stock(),0);assert.equal(await balance(),beforeFail+26*800)
+
  }finally{Math.random=originalRandom;await db.end()}
 })
