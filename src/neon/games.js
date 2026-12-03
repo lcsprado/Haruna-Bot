@@ -23,7 +23,7 @@ import { petCombatSpecialty, classCritBonus, classAttack, classDefense } from '.
 import {getActivePlayableHero,getPlayableHeroLevel,getPlayableHeroMasteryStage,awardPlayableHeroMastery,awardPlayableHeroLevel} from './playable-heroes.js'
 import {rebaseRaidHeroHp} from './raid-hero-hp-sync.js'
 import {raidLiveCombatHp} from './v2-pvp-hp-policy.js'
-import {classesOnlyRebootEnabled,raidEnabledInReboot,filterRebootRaidCatalog,eligiblePlayableHero} from './reboot-classes-policy.js'
+import {assertRebootDatabaseTarget,classesOnlyRebootEnabled,raidEnabledInReboot,filterRebootRaidCatalog,eligiblePlayableHero} from './reboot-classes-policy.js'
 import {candidateRaidConfig,assertRaid70V2Start,raid70V2Contributors,raidCashSharesV2,raidV2EligibleRewards,rebootEconomyEnabled,V2_ROULETTE,assertV2RouletteBet} from './reboot-economy-policy.js'
 import {heroCombatStats,heroEffectiveCombatHp,persistHeroHpDelta,heroAttack,heroDefense,excludeActiveHeroPet,heroCollabGearBonus,raid75MasteryBonusActive,raid75MasteryAwardXp} from './playable-heroes-core.js'
 import {classCombatStats,classCombatHp} from './class-combat-balance.js'
@@ -1422,6 +1422,8 @@ export async function startRaid(chat,host,level=null,options={}){
 }
 
 async function finishRaidRewards(c,s,cfg,chat){
+  // Falhar antes de qualquer prêmio se a configuração do runtime V2 estiver inconsistente.
+  assertRebootDatabaseTarget()
   const lote=s.mode==='lote'
   // Somente lotes adquiridos com o Passe Supremo mantêm a tabela base manual.
   // O identificador é persistido na sala após a validação do job no PostgreSQL.
