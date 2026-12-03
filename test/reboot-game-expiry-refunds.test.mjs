@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {V2_ROULETTE,assertV2RouletteBet} from '../src/neon/reboot-economy-policy.js'
+import {V2_ROULETTE,assertV2RouletteBet,drawV2Roulette} from '../src/neon/reboot-economy-policy.js'
 const src=readFileSync(new URL('../src/neon/games.js',import.meta.url),'utf8')
 function load(name,deps){
  const start=src.indexOf('async function '+name+'('),end=src.indexOf('\n}\n',start)
@@ -24,7 +24,7 @@ function fixture(reboot=true){
  d.credit=async(c,jid,amount,note)=>{balances[jid]+=amount;history.push({jid,amount,note})}
  d.debit=async(c,jid,amount)=>{if(balances[jid]<amount)throw Error('Saldo insuficiente');balances[jid]-=amount}
  d.lucky3xActive=()=>true;d.lucky3xMultiplier=()=>3;d.lucky3xPlayerWins=()=>true
- d.V2_ROULETTE=V2_ROULETTE
+ d.V2_ROULETTE=V2_ROULETTE;d.drawV2Roulette=drawV2Roulette
  d.assertV2RouletteBet=(amount,choice)=>assertV2RouletteBet(amount,choice,{enabled:reboot})
  d.consumeRouletteAttemptV2=load('consumeRouletteAttemptV2',d)
  d.debitRouletteV2=load('debitRouletteV2',d)
@@ -65,7 +65,7 @@ test('V2 refuses old group multiplier even when legacy setting exists; V1 preser
  for(const reboot of [true,false]){
   const f=fixture(reboot)
   const r=await f.d.roulette('alice',10,'verde','g@g.us')
-  assert.equal(r.payout,reboot?360:15760)
+  assert.equal(r.payout,reboot?100:15760)
   assert.equal(await f.d.groupGamesEventMultiplier({query:async()=>({rows:[{value:{startsAt:1,endsAt:2000,multiplier:15}}]})},'g@g.us'),reboot?1:15)
  }
 })
