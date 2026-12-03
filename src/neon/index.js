@@ -5593,7 +5593,7 @@ ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do c
 *!cartela* / *!cartelav2* — conferir sua cartela
 *!leilao* / *!leilaov2* — consultar leilão ativo
 *!lance 500* / *!lancev2 500* — ofertar lance no lote ativo
-*!roleta valor cor* — roleta${rebootEconomyEnabled()?' — V2: R$ 10–100.000 por rodada. Vermelho 40% (2x), Preto 40% (2x), Verde 8% (10x), Casa 12% (todas perdem).':''}
+*!roleta valor cor* — roleta
 *!cara valor* / *!coroa valor* — cara ou coroa
 *!cara @pessoa valor* + *!aceitar* — duelo valendo dinheiro
 *!ppt pedra|papel|tesoura* — contra o Alpha
@@ -7322,7 +7322,7 @@ await reply(
 1️⃣ 🔴 Vermelho
 2️⃣ ⚫ Preto
 3️⃣ 🟢 Verde
-${rebootEconomyEnabled()?'V2: R$ 10–100.000 por rodada. Vermelho 40% (2x), Preto 40% (2x), Verde 8% (10x), Casa 12% (todas perdem).\n':''}_Responda só com o número._`
+_Responda só com o número._`
 )
 }else{
 setQuickFlow(chat,sender,'coin_side',{amount},90000)
@@ -7343,7 +7343,7 @@ return true
 }
 if(flow.stage==='roulette_custom'){
 setQuickFlow(chat,sender,'roulette_color',{amount},90000)
-await reply('🎰 Escolha: *1 Vermelho*, *2 Preto* ou *3 Verde*.'+(rebootEconomyEnabled()?'\nV2: R$ 10–100.000 por rodada. Vermelho 40% (2x), Preto 40% (2x), Verde 8% (10x), Casa 12% (todas perdem).':''))
+await reply('🎰 Escolha: *1 Vermelho*, *2 Preto* ou *3 Verde*.')
 }else{
 setQuickFlow(chat,sender,'coin_side',{amount},90000)
 await reply('🪙 Escolha: *1 Cara* ou *2 Coroa*.')
@@ -13548,11 +13548,11 @@ const amount=parseAmount(args[offset]); const choice=(args[offset+1]||'').toLowe
 if(!amount||!choice) return await reply(`Uso: *${prefix}roleta grupo 1000 vermelho*`)
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 await createGroupRoulette(chat,player,amount,choice)
-return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.${rebootEconomyEnabled()?'\nV2: R$ 10–100.000 por rodada. Vermelho 40% (2x), Preto 40% (2x), Verde 8% (10x), Casa 12% (todas perdem).':''}`)
+return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.`)
 }
 const amount=parseAmount(args[0])
 const choice=(args[1]||'').toLowerCase()
-if(!amount||!choice) return await reply(`Uso: *${prefix}roleta 100 vermelho*\nColetiva: *${prefix}roleta grupo 1000 vermelho*${rebootEconomyEnabled()?'\nV2: R$ 10–100.000 por rodada. Vermelho 40% (2x), Preto 40% (2x), Verde 8% (10x), Casa 12% (todas perdem).':''}`)
+if(!amount||!choice) return await reply(`Uso: *${prefix}roleta 100 vermelho*\nColetiva: *${prefix}roleta grupo 1000 vermelho*`)
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 const r=await roulette(player,amount,choice,chat)
 const result=r.payout>0
