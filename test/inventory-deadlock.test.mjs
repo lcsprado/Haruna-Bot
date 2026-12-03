@@ -53,3 +53,15 @@ test('shared WA/Web box and sale services use the same transaction boundary',()=
   assert.match(src.slice(start,end),/return runInventoryTransaction\(db,jid,async client=>\{/)
  }
 })
+
+test('WhatsApp e Web enviam confirmação total explícita e chave de operação',()=>{
+ const wa=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
+ const api=readFileSync(new URL('../src/neon/web-api.js',import.meta.url),'utf8')
+ const web=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ assert.match(wa,/inventory_box_all_confirm[^\n]+requestKey:crypto\.randomUUID\(\)/)
+ assert.match(wa,/openLootBoxes\(sender,flow\.data\.boxId[^\n]+\{allRequestKey\}\)/)
+ assert.match(api,/if\(body\.all===true\)/)
+ assert.match(api,/\{allRequestKey:body\.requestKey\}/)
+ assert.match(web,/all:true,requestKey:crypto\.randomUUID\(\)/)
+ assert.match(web,/openLootBoxUI\(x\.dataset\.boxOpenAll,Number\(x\.dataset\.boxQty\|\|1\),true\)/)
+})
