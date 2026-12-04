@@ -9,7 +9,7 @@ import {v2EpicRaidBoxChance} from './v2-raid-epic-box-policy.js'
 import {assertNoActiveMining,assertNoActiveRest} from './torre-mineracao-activity.js'
 import {expandV2RaidWeapons,expandedV2GearChance} from './v2-raid-weapon-builds.js'
 import {retryBossDeadlock} from './boss-deadlock-retry.js'
-import {RAID_LOTE_V1,raidLoteReward,raidLoteGearChance,raidLoteCashPayout,raidLoteRelativePolicy,raidLoteRelativeCash} from './raid-lote-policy.js'
+import {RAID_LOTE_V1,raidLoteReward,raidLoteGearChance,raidLoteCashPayout,raidLoteRelativePolicy,raidLoteRelativeCash,resolveRaidLoteRewardSnapshot} from './raid-lote-policy.js'
 import {raidLoteAutoPotionNeeded,raidLoteAutoPotionTargetHeal} from './raid-lote-auto-potion-policy.js'
 import {raidGoUnavailableMessage,raidJoinUnavailableMessage,RAID_LOBBY_TTL_MS} from './raid-go-diagnostics.js'
 import {BOSS_CRIT_RESISTANCE,raidBossCritResistance,effectivePveCritChance} from './boss-crit-resistance.js'
@@ -23,7 +23,7 @@ import { petCombatSpecialty, classCritBonus, classAttack, classDefense } from '.
 import {getActivePlayableHero,getPlayableHeroLevel,getPlayableHeroMasteryStage,awardPlayableHeroMastery,awardPlayableHeroLevel} from './playable-heroes.js'
 import {rebaseRaidHeroHp} from './raid-hero-hp-sync.js'
 import {raidLiveCombatHp} from './v2-pvp-hp-policy.js'
-import {classesOnlyRebootEnabled,raidEnabledInReboot,filterRebootRaidCatalog,eligiblePlayableHero} from './reboot-classes-policy.js'
+import {assertRebootDatabaseTarget,classesOnlyRebootEnabled,raidEnabledInReboot,filterRebootRaidCatalog,eligiblePlayableHero} from './reboot-classes-policy.js'
 import {candidateRaidConfig,assertRaid70V2Start,raid70V2Contributors,raidCashSharesV2,raidV2EligibleRewards,rebootEconomyEnabled,V2_ROULETTE,assertV2RouletteBet} from './reboot-economy-policy.js'
 import {heroCombatStats,heroEffectiveCombatHp,persistHeroHpDelta,heroAttack,heroDefense,excludeActiveHeroPet,heroCollabGearBonus,raid75MasteryBonusActive,raid75MasteryAwardXp} from './playable-heroes-core.js'
 import {classCombatStats,classCombatHp} from './class-combat-balance.js'
@@ -1276,7 +1276,8 @@ export async function startRaid(chat,host,level=null,options={}){
       const row=(await c.query(`
         SELECT a.id,a.job_id,a.seq,a.status AS attempt_status,a.raid_chat,a.level,
                j.jid,j.status AS job_status,j.current_attempt_id,
-               j.auction_pass_manual_rewards,j.use_pet,j.key_price,j.billing_mode,a.reward_rule_version,a.reward_player_level
+               j.auction_pass_manual_rewards,j.use_pet,j.key_price,j.billing_mode,a.reward_rule_version,a.reward_player_level,
+               j.reward_rule_version AS job_reward_rule_version,j.reward_player_level AS job_reward_player_level
         FROM raid_lote_attempts a JOIN raid_lote_jobs j ON j.id=a.job_id
         WHERE a.id=$1 FOR UPDATE OF a
       `,[loteAttemptId])).rows[0]
@@ -1299,7 +1300,7 @@ export async function startRaid(chat,host,level=null,options={}){
       const now=Date.now()
       s={gameType,status:'lobby',mode:'lote',loteAttemptId,loteJobId:row.job_id,
          auctionPassManualRewards:row.auction_pass_manual_rewards===true,
-         ...(row.billing_mode==='per_attempt'&&row.reward_rule_version?{loteRewardRuleVersion:row.reward_rule_version,loteRewardPlayerLevel:Number(row.reward_player_level),loteNominalKeyPrice:Number(row.key_price)}:{}),
+         ...(resolveRaidLoteRewardSnapshot(row)||{}),
         level:Number(level),name:raidConfig(level)?.name||'Raid',host,hostName:'Jogador',
         hp:0,maxHp:0,atk:0,players:{[host]:{jid:host,name:'Jogador',damage:0,alive:true,...(row.use_pet===false?{usePet:false}:{})}},
         round:0,createdAt:now,expiresAt:now+5*60*1000}
@@ -1422,7 +1423,21 @@ export async function startRaid(chat,host,level=null,options={}){
 }
 
 async function finishRaidRewards(c,s,cfg,chat){
+  assertRebootDatabaseTarget()
+  const database=(await c.query('SELECT current_database() AS name')).rows[0]?.name
+  if(database==='alpha_prod_v2'&&!rebootEconomyEnabled())throw new Error('Liquidação legada bloqueada no banco V2')
   const lote=s.mode==='lote'
+  if(lote&&rebootEconomyEnabled()){
+    // Revalidar o snapshot diretamente no job, não confiar em sala antiga após restart.
+    const row=(await c.query(`SELECT a.level,a.raid_chat,a.status AS attempt_status,a.reward_rule_version,a.reward_player_level,
+      j.jid,j.current_attempt_id,j.key_price,j.billing_mode,j.reward_rule_version AS job_reward_rule_version,j.reward_player_level AS job_reward_player_level
+      FROM raid_lote_attempts a JOIN raid_lote_jobs j ON j.id=a.job_id WHERE a.id=$1`,[s.loteAttemptId])).rows[0]
+    if(!row||row.raid_chat!==chat||row.jid!==s.host||Number(row.level)!==Number(cfg.level)||row.attempt_status!=='active'||String(row.current_attempt_id)!==String(s.loteAttemptId))
+      throw new Error('Liquidação de pacote sem tentativa ativa autorizada')
+    const snapshot=resolveRaidLoteRewardSnapshot(row)
+    if(snapshot)Object.assign(s,snapshot)
+    else if(s.loteRewardRuleVersion)throw new Error('Snapshot de recompensa do pacote inconsistente')
+  }
   // Somente lotes adquiridos com o Passe Supremo mantêm a tabela base manual.
   // O identificador é persistido na sala após a validação do job no PostgreSQL.
   const loteReduced=lote&&(rebootEconomyEnabled()||s.auctionPassManualRewards!==true)
