@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Avisos de pet sem HP no grupo após reinício: diagnóstico
+- Captura do dono mostrou três mensagens idênticas às 07h15. Corrigida hipótese anterior: texto corresponde exatamente ao aviso de runBossSession em index.js, não ao Raidlote. No SHA live #503, watchdog retoma sessão com Boolean(s.use_pet), envia avisos ao grupo compartilhado sem nome do jogador e reinicializa petFaintWarned=false a cada runner. Consulta somente leitura confirmou quatro sessões semanais no mesmo grupo, três com use_pet=true e pet principal/reserva sem HP, retomadas às 07:15:28/36/42; quarta com use_pet=false às 07:15:49, modo também false no participante. Evidência converge para avisos dos outros três participantes após reinício, não ataques do pet da sessão sempet; não há recibo de cada envio individual para confirmar atribuição exata. Recomendação: identificar o jogador nos avisos e preservar deduplicação durante recuperação. Sem alterações de código, dados ou deploy; nenhuma nova reposição.
+
+
 ## 04/12 — Diagnóstico de pet em combate simultâneo e reposição autorizada
 - Quatro documentos oficiais consultados, HEAD 2e40c69, Render #503 live 8e4be91. Acesso SQL direto ao alpha_prod_v2 voltou a funcionar. Consulta confirmou sessão semanal ativa com use_pet=false, último ataque no estado persistido também usePet=false; simultaneamente pacote Raidlote Lv60 running com use_pet=true e redução observada de HP/energia do pet. Código do Boss respeita usePet na carga/dano/cura/energia do pet; comando !atacar sempet não troca sessão já ativa, exige !pararatacar antes de nova sessão. Não há evidência de ataque do pet pelo Boss sempet nesta leitura; origem exata do aviso individual não comprovada. Reposição de consumíveis explicitamente autorizada, transação única com marcador idempotente e recibo relido; sem registrar inventário pessoal no GitHub. Não repetir concessão. Nenhum cancelamento de atividade, mudança de regras, código, saldo, HP ou deploy. Auditoria financeira individual pode ser retomada via SQL somente leitura; ainda não executada nesta etapa.
 
