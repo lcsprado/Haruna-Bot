@@ -3848,6 +3848,12 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const petNoEnergy=Boolean(usePet&&petRow&&Number(petRow.energy)<2)
     const petNoHp=Boolean(usePet&&petRow&&Number(petRow.hp)<=0)
     const petUnavailable=petNoEnergy||petNoHp||Boolean(usePet&&!petRow)
+    // Contexto de apresentação: inclusive quando o pet não pode atacar.
+    const petNoticeContext=usePet&&petRow?{
+      bossKey:String(s.mode||'common')+':'+String(s.weekendKey||s.scheduleKey||s.startedAt||s.endsAt||0),
+      petKey:String(petRow.collectionId||petRow.species||'pet')+':'+String(activePetSlot),
+      petName:petRow.name||petRow.species||'Pet'
+    }:null
     let pet=petUnavailable?null:petRow
     if(pet){
       pet.energy=Number(pet.energy)-2
@@ -4092,7 +4098,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
       return {dead:true,mode:s.mode,eventId:s.eventId,damage,bossDamage,bossCritical,
         playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,
         nextPhase:result.next||null,finalCompleted:result.completed,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
@@ -4100,7 +4106,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
       const result=await settleCalcanhar(c,s,true)
       return {dead:true,mode:s.mode,damage,bossDamage,bossCritical,
         playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
@@ -4109,7 +4115,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
       return {dead:true,mode:s.mode,eventId:s.eventId,damage,bossDamage,bossCritical,
         playerHp:php,hp:0,maxHp:s.maxHp,players:outcome.rewards.length,rewards:outcome.rewards,
         nextPhase:outcome.next||null,phaseIndex:outcome.phaseIndex,finalCompleted:outcome.completed,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
@@ -4118,31 +4124,31 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
       return {dead:true,mode:s.mode,eventId:s.eventId,damage,bossDamage,bossCritical,
         playerHp:php,hp:0,maxHp:s.maxHp,players:outcome.rewards.length,rewards:outcome.rewards,
         nextPhase:outcome.next||null,phaseIndex:outcome.phaseIndex,finalCompleted:outcome.completed,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
     if(s.hp<=0&&s.eventId===ECLIPSE.id){
       const result=await settleEclipse(c,s,true)
-      return {dead:true,mode:s.mode,eventId:s.eventId,damage,missionSourceKey,bossDamage,bossCritical,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable}
+      return {dead:true,mode:s.mode,eventId:s.eventId,damage,missionSourceKey,bossDamage,bossCritical,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable}
     }
     if(s.hp<=0&&s.eventId===INICIO_MADRUGADA_ID){
       const result=await settleInicioMadrugada(c,s,true)
       return {dead:true,mode:s.mode,damage,bossDamage,bossCritical,phaseChanged,
         playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
     if(s.hp<=0&&s.eventId===CAM_ID){
       const result=await finishCam(c,s,true)
-      return {dead:true,mode:s.mode,damage,bossDamage,bossCritical,phaseChanged,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch)}
+      return {dead:true,mode:s.mode,damage,bossDamage,bossCritical,phaseChanged,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
     if(s.hp<=0&&s.eventId===AURORA_ID){
       const result=await settleAurora(c,s,true)
       return {dead:true,mode:s.mode,damage,bossDamage,bossCritical,phaseChanged,
         playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
@@ -4150,7 +4156,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
       const result=await premiarRupturaEstelar(c,s,chat,'defeated')
       return {dead:true,mode:s.mode,damage,bossDamage,bossCritical,phase:nextPhase,phaseChanged,
         playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,
-        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
+        autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
@@ -4366,9 +4372,9 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
         const marker={mode:'completed',name:s.name,hp:0,maxHp:s.maxHp,participants:{},weekendKey:s.weekendKey,...(s.rebootV2===true?{rebootV2:true}:{}),weeklyCompleted:s.mode==='weekly'||Boolean(s.weeklyCompleted),endsAt:s.endsAt||0,lastCommonEndedAt:s.mode==='common'?Date.now():Number(s.lastCommonEndedAt||0),completedAt:Date.now(),result:bossSettlementSnapshot(s,rewards)}
         await saveGame(c,s.mode==='weekly'?GLOBAL_WEEKLY_BOSS_CHAT:chat,'boss',marker)
       }
-      return {dead:true,mode:s.mode,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,hp:0,maxHp:s.maxHp,players:entries.length,rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch)}
+      return {dead:true,mode:s.mode,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,hp:0,maxHp:s.maxHp,players:entries.length,rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch)}
     }
     await saveBossAttackProgress(c,eventActive?GLOBAL_BOSS_EVENT_CHAT:bossChat,gameType,s,jid)
-    return {dead:false,mode:s.mode||'common',eventId:s.eventId,endsAt:Number(s.endsAt||0),phase:s.phase||0,phaseChanged,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,playerMaxHp:effectiveMaxHp,playerDead:php<=0,hp:s.hp,maxHp:s.maxHp,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch),pet:pet?{name:pet.name,species:pet.species,bonus:petBonus.label,damage:petDamage,crit,energy:pet.energy,hp:Number(pet.hp),maxHp:Number(pet.max_hp||petMaxHp(pet.level,pet.xp,pet.species)),damageTaken:Number(pet.petDamageTaken||0),fainted:Boolean(pet.petFainted)}:null}
+    return {dead:false,mode:s.mode||'common',eventId:s.eventId,endsAt:Number(s.endsAt||0),phase:s.phase||0,phaseChanged,damage,missionSourceKey,missionSupport:missionClassHeal+Number(petSkillHeal?.heal||0)+Number(vitalPulseEvent?.heal||0),bossDamage,bossCritical,oilConsumedNow,oilActive:Boolean(existingParticipant.oilActive),playerHp:php,playerMaxHp:effectiveMaxHp,playerDead:php<=0,hp:s.hp,maxHp:s.maxHp,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petNoticeContext,petUnavailable,petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),petFainted:Boolean(pet?.petFainted&&!petSwitch),pet:pet?{name:pet.name,species:pet.species,bonus:petBonus.label,damage:petDamage,crit,energy:pet.energy,hp:Number(pet.hp),maxHp:Number(pet.max_hp||petMaxHp(pet.level,pet.xp,pet.species)),damageTaken:Number(pet.petDamageTaken||0),fainted:Boolean(pet.petFainted)}:null}
   }),{onRetry:({attempt,waitMs})=>console.warn('[Boss] deadlock SQL 40P01; transação revertida, nova tentativa',attempt,'em',waitMs,'ms')})
 }
