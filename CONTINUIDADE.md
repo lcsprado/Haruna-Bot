@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Diagnóstico de pet em combate simultâneo e reposição autorizada
+- Quatro documentos oficiais consultados, HEAD 2e40c69, Render #503 live 8e4be91. Acesso SQL direto ao alpha_prod_v2 voltou a funcionar. Consulta confirmou sessão semanal ativa com use_pet=false, último ataque no estado persistido também usePet=false; simultaneamente pacote Raidlote Lv60 running com use_pet=true e redução observada de HP/energia do pet. Código do Boss respeita usePet na carga/dano/cura/energia do pet; comando !atacar sempet não troca sessão já ativa, exige !pararatacar antes de nova sessão. Não há evidência de ataque do pet pelo Boss sempet nesta leitura; origem exata do aviso individual não comprovada. Reposição de consumíveis explicitamente autorizada, transação única com marcador idempotente e recibo relido; sem registrar inventário pessoal no GitHub. Não repetir concessão. Nenhum cancelamento de atividade, mudança de regras, código, saldo, HP ou deploy. Auditoria financeira individual pode ser retomada via SQL somente leitura; ainda não executada nesta etapa.
+
+
 ## 04/12 — PR #503: verificação pós-publicação concluída
 - Render #503 live 07:14:53 BRT (8e4be91e555bb7fc9d079852d1bf54def78cc7cf); lock exclusivo 07:15:18, WhatsApp autenticado e lote offline concluído 07:15:22. Aiven alpha_prod_v2 confirmou um lock runtime e atividade de liquidação Raidlote (UPDATE raid_lote_attempts). Log 07:15:33 mostrou Superboss atual preservado com HP máximo 5.000.000 e HP restante 394.060, runner recuperado. Natal revisões v3/v4 applied=false. Aviso de Raid automática às 07:15:36 falhou por jidDecode indefinido, log informa combate continua; não alterar fora do escopo, monitorar se recorrente. Sem consulta direta a recibos/progresso do Natal ou valores creditados após deploy por limitação de SQL; não afirmar teste real de estrela. Exceção 04/12 publicada, proteção #502 intacta, demais dias e metas preservados, sem estorno ou retroatividade. Web não republicada; título dinâmico da API. Rollback #502 se necessário após avaliação; auditoria individual pendente.
 
