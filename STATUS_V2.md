@@ -6,6 +6,10 @@ Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não au
 
 
 
+## 04/12 — PR #503: verificação pós-publicação concluída
+- Render #503 live 07:14:53 BRT (8e4be91e555bb7fc9d079852d1bf54def78cc7cf); lock exclusivo 07:15:18, WhatsApp autenticado e lote offline concluído 07:15:22. Aiven alpha_prod_v2 confirmou um lock runtime e atividade de liquidação Raidlote (UPDATE raid_lote_attempts). Log 07:15:33 mostrou Superboss atual preservado com HP máximo 5.000.000 e HP restante 394.060, runner recuperado. Natal revisões v3/v4 applied=false. Aviso de Raid automática às 07:15:36 falhou por jidDecode indefinido, log informa combate continua; não alterar fora do escopo, monitorar se recorrente. Sem consulta direta a recibos/progresso do Natal ou valores creditados após deploy por limitação de SQL; não afirmar teste real de estrela. Exceção 04/12 publicada, proteção #502 intacta, demais dias e metas preservados, sem estorno ou retroatividade. Web não republicada; título dinâmico da API. Rollback #502 se necessário após avaliação; auditoria individual pendente.
+
+
 ## 04/12 — PR #503 publicado: Natal aceita Raid 50–55 manual e automática hoje
 - Dono autorizou concluir. Render oficial live 07:14:53 BRT, dep-dc994u0jo6nc73bteci0, squash 8e4be91e555bb7fc9d079852d1bf54def78cc7cf; HTTP iniciado 07:14:47, banco conectado 07:14:48. Aiven confirmou novas conexões no alpha_prod_v2; inicialização ainda em curso na leitura, sem confirmação de lock exclusivo ou autenticação WA nessa etapa. CI 17 workflows success, 1 skipped, 0 failure; Natal PostgreSQL isolado 17/17, Chromium desktop/mobile aprovados, três blobs conferidos. Em 04/12 BRT, 10 vitórias Lv50–55 manuais/automáticas combinadas concedem 2 estrelas uma única vez. Rotação futura, demais metas, teto 20 e proteção financeira #502 preservados. Sem alteração Web (título fornecido pelo backend), estorno ou ajuste de saldo; vitórias automáticas anteriores à publicação não recompostas. Rollback referência #502 a021d97a. Próximo: conferir lock runtime, autenticação WA e progresso natural; não declarar validação real de crédito/contadores sem acesso SQL. Auditoria individual continua bloqueada.
 
