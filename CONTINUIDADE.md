@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Auditoria de origem de patrimônio: nova anomalia de missões diárias
+- Quatro documentos consultados, HEAD b41eb913, Render #503 live 8e4be91. SQL somente leitura em alpha_prod_v2: extrato agregado integral e custos de Raid/Raidlote, estorno anterior conferido sem repetir. Identificada regra legada de missões diárias em 6 linhas de 03/12 (5 resgatadas) e 6 linhas de 04/12 (nenhuma resgatada na consulta), money_factor=3, incompatível com política V2 escalonada de 28/11; nenhuma linha money_factor>1 de 28/11 a 02/12. Reexecução isolada das funções dailyV2ScaledRewards/dailyV3MainMissions/dailyV3SpecialMission do SHA live confirmou diferença material nas cinco missões resgatadas; saldo legítimo integral ainda não conciliado. Investigar origem do writer legado e todos os caminhos de geração/resgate, conferir outros desvios, impedir novos créditos e preparar reconciliação exata com autorização explícita. Não alterar dados ou estornar nesta etapa; não publicar #504 nem misturar escopos. Valores e identidades individuais omitidos.
+
+
 ## 04/12 — Conferência individual do saldo do titular
 - Consulta somente leitura no alpha_prod_v2, Render #503 live 8e4be91, HEAD 791566c1 antes da consulta. Recibos históricos Raidlote agrupados por versão/nível contratado: valores anteriores à regra B1 separados dos posteriores; três pagamentos anômalos já integralmente estornados, sem novo excesso identificado nesse conjunto. Nenhum crédito manual acima do teto na varredura. Saldo atual variou por crédito natural de Raid60. Conciliação bruta de transactions (entradas menos saídas) diverge de cash+bank; não tratar diferença como crédito indevido ou direito a restituição sem identificar saldo inicial, lançamentos sem efeito monetário, alterações administrativas e débitos fora do ledger. Auditoria patrimonial integral não encerrada; nenhuma escrita no banco, alteração de saldo ou deploy. Dados individuais não registrados aqui.
 
