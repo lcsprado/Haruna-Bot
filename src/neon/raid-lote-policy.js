@@ -125,6 +125,24 @@ export function raidLoteRelativePolicy(playerLevel,raidLevel,version=RAID_LOTE_R
   return {version,playerLevel:lv,raidLevel:raid,xpBasisPoints:10000-reduction,
     marginBasisPoints:[25,40].includes(raid)?10000:10000-reduction}
 }
+// O job é a fonte imutável da política de um pacote contínuo V2.
+// Tentativas gravadas por workers antigos podem não ter a cópia dos campos.
+export function resolveRaidLoteRewardSnapshot(row){
+  if(row?.billing_mode!=='per_attempt')return null
+  const version=row.job_reward_rule_version??row.reward_rule_version??null
+  const level=row.job_reward_player_level??row.reward_player_level??null
+  if(row.reward_rule_version!=null&&row.job_reward_rule_version!=null&&row.reward_rule_version!==row.job_reward_rule_version)
+    throw new Error('Versão de recompensa do pacote inconsistente')
+  if(row.reward_player_level!=null&&row.job_reward_player_level!=null&&Number(row.reward_player_level)!==Number(row.job_reward_player_level))
+    throw new Error('Nível de recompensa do pacote inconsistente')
+  if(!version){
+    if(level!=null)throw new Error('Versão de recompensa do pacote ausente')
+    return null
+  }
+  raidLoteRelativePolicy(level,row.level,version)
+  if(!integer(row.key_price)||Number(row.key_price)<1)throw new Error('Chave nominal inválida')
+  return {loteRewardRuleVersion:version,loteRewardPlayerLevel:Number(level),loteNominalKeyPrice:Number(row.key_price)}
+}
 export function raidLoteRelativeCash(original,keyPrice,policy){
   if(!integer(original)||!integer(keyPrice)||Number(keyPrice)<1)throw new RangeError('Prêmio ou chave inválidos')
   const fee=raidLoteQuote(keyPrice,1).feePerAttempt
