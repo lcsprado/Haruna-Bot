@@ -1423,9 +1423,13 @@ export async function startRaid(chat,host,level=null,options={}){
 }
 
 async function finishRaidRewards(c,s,cfg,chat){
-  assertRebootDatabaseTarget()
   const database=(await c.query('SELECT current_database() AS name')).rows[0]?.name
-  if(database==='alpha_prod_v2'&&!rebootEconomyEnabled())throw new Error('Liquidação legada bloqueada no banco V2')
+  if(!database)throw new Error('Banco efetivo da liquidação não identificado')
+  if(database==='alpha_prod_v2'){
+    if(!rebootEconomyEnabled())throw new Error('Liquidação legada bloqueada no banco V2')
+    const target=assertRebootDatabaseTarget()
+    if(!target.cutover||target.databaseName!==database)throw new Error('Banco efetivo da liquidação V2 não autorizado')
+  }
   const lote=s.mode==='lote'
   if(lote&&rebootEconomyEnabled()){
     // Revalidar o snapshot diretamente no job, não confiar em sala antiga após restart.
