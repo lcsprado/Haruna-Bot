@@ -152,7 +152,11 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    const day=natalDay(date)
    const mode=counter=>natalRaidMode(counter,day)==='lote'?{manual:false,automatic:true}:{manual:true,automatic:false}
    if(!skip30)for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',{...win,...mode('raid30')},date)
-   for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{...mode('raid50'),won:true,level:50},date)
+   for(let k=0;k<10;k++){
+    const raidMode=natalRaidMode('raid50',day)==='both'?{manual:k%2===0,automatic:k%2!==0}:mode('raid50')
+    await earn(who,'r50:'+i+':'+k,'raid',{...raidMode,won:true,level:50},date)
+   }
+   if(day==='2026-12-04')assert.equal(await earn(who,'r50:'+i+':1','raid',{automatic:true,won:true,level:50},date),0)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,17)
    for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
