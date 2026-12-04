@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Conferência individual do saldo do titular
+- Consulta somente leitura no alpha_prod_v2, Render #503 live 8e4be91, HEAD 791566c1 antes da consulta. Recibos históricos Raidlote agrupados por versão/nível contratado: valores anteriores à regra B1 separados dos posteriores; três pagamentos anômalos já integralmente estornados, sem novo excesso identificado nesse conjunto. Nenhum crédito manual acima do teto na varredura. Saldo atual variou por crédito natural de Raid60. Conciliação bruta de transactions (entradas menos saídas) diverge de cash+bank; não tratar diferença como crédito indevido ou direito a restituição sem identificar saldo inicial, lançamentos sem efeito monetário, alterações administrativas e débitos fora do ledger. Auditoria patrimonial integral não encerrada; nenhuma escrita no banco, alteração de saldo ou deploy. Dados individuais não registrados aqui.
+
+
 ## 04/12 — Validação financeira pós-#502, consulta às 08h10 BRT
 - Quatro documentos consultados; HEAD 94509863, Render #503 live 8e4be91 (inclui #502). PostgreSQL alpha_prod_v2 somente leitura confirmou CHECK emergencial ativo. Desde publicação #502 às 06:44:48, 111 créditos de Raid na primeira leitura: 106 Raidlote Lv10 de R$2.488, 3 Lv60 de R$42.700, 2 créditos manuais Lv60 (R$39.931/R$39.069), nenhum acima do teto; leitura seguinte dos recibos mostrou 107 vitórias Lv10 a R$2.488 e 3 Lv60 a R$42.700, snapshot B1 confirmado. Ranking confere com carteira+banco, variação natural de saldo por atividade contínua. Não comprova legitimidade integral do patrimônio histórico nem ausência de outras anomalias. Auditoria individual desde lançamento e recuperação pendente permanecem separadas. Nenhuma alteração de dados, estorno ou deploy.
 
