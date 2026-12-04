@@ -98,3 +98,13 @@ test('B1: preserva principal da chave e taxa, reduz somente margem e EXP total u
   assert.deepEqual(raidLoteRelativeXp(100,20,4000),{base:40,bonus:8,total:48})
   assert.equal(raidLoteRelativeXp(1,1,7000).total,1)
 })
+
+// Regressão de snapshot ausente em tentativa criada por worker antigo.
+import {resolveRaidLoteRewardSnapshot} from '../src/neon/raid-lote-policy.js';
+test('Raidlote recupera a regra B1 do job e preserva a margem aprovada',()=>{
+ const row={billing_mode:'per_attempt',level:10,key_price:2000,job_reward_rule_version:'v2-relative-b1',job_reward_player_level:228,reward_rule_version:null,reward_player_level:null};
+ assert.deepEqual(resolveRaidLoteRewardSnapshot(row),{loteRewardRuleVersion:'v2-relative-b1',loteRewardPlayerLevel:228,loteNominalKeyPrice:2000});
+ assert.throws(()=>resolveRaidLoteRewardSnapshot({...row,reward_player_level:100}),/inconsistente/);
+ assert.throws(()=>resolveRaidLoteRewardSnapshot({...row,reward_rule_version:'invalid'}),/inconsistente/);
+ assert.equal(resolveRaidLoteRewardSnapshot({...row,billing_mode:'prepaid_no_refund'}),null);
+});
