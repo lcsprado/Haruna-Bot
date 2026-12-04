@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Quadro diário legado de 04/12: pagamento confirmado
+- Render #503 live 8e4be91; HEAD oficial c381c7f6 antes deste registro, autoDeploy desligado. Consulta somente leitura no alpha_prod_v2 e log do resgate confirmaram seis missões com valores e metas legados, um crédito monetário agregado e emissão de bônus de conclusão. Reexecução isolada da política do SHA live com o nível congelado, cruzada com os eventos até o resgate, mostrou que faltava uma ação de comércio para a meta V2. Cinco missões atingiam as metas válidas, e o bônus completo ainda não era devido. Estorno anterior refere-se ao quadro de 03/12. Divergência atual demonstrada, causa operacional de geração das linhas legadas ainda em investigação. Sem escrita no banco, estorno, correção de código ou publicação. Valores e identidade individuais omitidos.
+
+
 ## 04/12 — Mineração de Natal: resgate após a leitura do painel
 - Quatro documentos consultados na branch oficial, HEAD 8f63d977 e Render #503 live 8e4be91, autoDeploy desligado. Reportado painel com mineração zerada seguido de recibo de conclusão. Leitura SQL em alpha_prod_v2 cruzou expedição concluída, lançamento monetário, recibo de Natal e progresso diário. A expedição inteira pertencia ao próprio dia BRT; ambas as metas e as estrelas estavam creditadas no resgate. A mensagem anterior ao resgate mostrava o estado anterior. O formatter de mineração não exibe as estrelas; `!natal` consulta o estado atualizado. Sem erro de contagem comprovado nesse caso, testes de escrita, compensação, mudança de código ou publicação. Se outro painel emitido após resgate divergir, cruzar seu recibo específico antes de corrigir. Identidade e valores de conta omitidos.
 
