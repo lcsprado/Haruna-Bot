@@ -3,6 +3,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 04/12 — PR #502: suíte crítica aprovada no candidato atualizado
+- SHA 753d85c0933ce8f6458a0c89981ae48fc7961ee6: workflow Raid Lote V1 - safety and PostgreSQL run 47308880322 concluído success; jobs unit, postgres e real-combat aprovados (inclui recuperação B1 com snapshot ausente e idempotência em banco descartável). CI geral na última leitura: 28 success, 4 in_progress, 1 skipped, 0 failure. Sem merge/deploy, sem nova auditoria SQL produtiva; Render último confirmado #501. Não declarar ausência de reincidência até validar créditos naturais e origem de writers. Kaique permanece fora do escopo imediato. Aguardar homologação integral e autorização explícita de publicação.
+
 ## 04/12 — PR #502: correção da falha de homologação e regressão de snapshot real
 - Dono reforçou prioridade: prevenir reincidência antes de auditar Kaique; sem novos estornos ou mudanças de saldo neste escopo. Logs do run 47307944494: unit e postgres aprovados, real-combat falhou por confirmação de cutover ausente no banco descartável (não produção). Candidato 753d85c0933ce8f6458a0c89981ae48fc7961ee6, 6 arquivos, agora consulta current_database() e aplica confirmação de cutover na liquidação contra alpha_prod_v2 efetivo, rejeitando modo legado e alvo não autorizado; guarda de startup preservada. Teste real PostgreSQL ampliado para limpar snapshot na tentativa e sala de teste, recuperar regra B1 pelo job e conferir liquidação/idempotência. PR #502 mergeable=true, draft, novo CI sem runs na primeira consulta; nenhuma homologação final ainda. HEAD oficial antes desta etapa 955a315d; seis commits anteriores ao candidato somente documentação. Render permanece live 4d939b51. Sem merge, deploy, restart, nova consulta SQL produtiva ou escrita no banco; contenção anterior mantida. Próximo: conferir CI novo, executar/confirmar teste real, validar atividades e créditos atuais, investigar origem de writers legados e publicar somente após homologação e autorização explícita. Kaique depois, somente leitura.
 
