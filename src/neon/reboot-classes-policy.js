@@ -17,7 +17,12 @@ export function classesOnlyRebootEnabled(env=process.env){
 // As credenciais/URLs nunca são retornadas, logadas ou gravadas no repositório.
 export function assertRebootDatabaseTarget(env=process.env){
   tenClassRuntimeEnabled(env);
-  if(!classesOnlyRebootEnabled(env))return {reboot:false};
+  if(!classesOnlyRebootEnabled(env)){
+    let name=null;
+    try{name=decodeURIComponent(new URL(String(env?.DATABASE_URL||'')).pathname.slice(1))}catch{}
+    if(name==='alpha_prod_v2')throw new Error('Reboot bloqueado: alpha_prod_v2 exige ALPHA_REBOOT_MODE=classes_only.');
+    return {reboot:false};
+  }
   const mode=String(env?.ALPHA_REBOOT_DB_CONFIRMED||'');
   let target;
   try{target=new URL(String(env?.DATABASE_URL||''))}

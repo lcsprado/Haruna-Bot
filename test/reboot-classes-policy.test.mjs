@@ -18,8 +18,8 @@ test('modo classes-only exige configuração exata, nunca é ligado acidentalmen
 });
 test('V2 bloqueia conexões com banco de produção e Whatsapp prematuro',()=>{
   const base={ALPHA_REBOOT_MODE:'classes_only',ALPHA_REBOOT_DB_CONFIRMED:'isolated-v2'};
-  assert.deepEqual(assertRebootDatabaseTarget({DATABASE_URL:'postgres://u:p@aiven/alpha_prod_v2'}),
-    {reboot:false});
+  assert.throws(()=>assertRebootDatabaseTarget({DATABASE_URL:'postgres://u:p@aiven/alpha_prod_v2'}),/exige ALPHA_REBOOT_MODE/);
+  assert.deepEqual(assertRebootDatabaseTarget({DATABASE_URL:'postgres://u:p@aiven/alpha_prod'}),{reboot:false});
   assert.throws(()=>assertRebootDatabaseTarget({...base,DATABASE_URL:'postgres://u:p@aiven/alpha_prod_v2'}),
     /alpha_reboot/);
   assert.throws(()=>assertRebootDatabaseTarget({...base,DATABASE_URL:'postgres://u:p@aiven/defaultdb'}),
@@ -61,8 +61,10 @@ test('cutover futuro do Aiven só aceita alvo exato e cinco provas explícitas',
   assert.throws(()=>assertRebootDatabaseTarget({...base,
     ALPHA_REBOOT_DB_CONFIRMED:'existing-aiven-cutover',
     ALPHA_REBOOT_BACKUP_SHA256:'deadbeef'}),/cutover exige backup/);
-  assert.deepEqual(assertRebootDatabaseTarget({...base,ALPHA_REBOOT_MODE:''}),
-    {reboot:false});
+  for(const mode of ['',undefined,'true','v1']){
+    assert.throws(()=>assertRebootDatabaseTarget({...base,ALPHA_REBOOT_MODE:mode}),/exige ALPHA_REBOOT_MODE/);
+  }
+  assert.throws(()=>assertRebootDatabaseTarget({...base,ALPHA_REBOOT_MODE:'',DATABASE_URL:'postgres://u:p@mydb.aivencloud.com/%61lpha_prod_v2'}),/exige ALPHA_REBOOT_MODE/);
 });
 test('nenhum herói da collab pode ocupar o combatente na V2',()=>{
   assert.equal(eligiblePlayableHero('pecado_ban',{enabled:true}),null);
