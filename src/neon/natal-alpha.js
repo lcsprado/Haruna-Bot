@@ -43,6 +43,8 @@ export const NATAL_MISSIONS=Object.freeze([
 // A rotação começa somente em 02/12 (Brasília). O dia de conclusão
 // determina a modalidade elegível; a meta e a premiação não mudam.
 export function natalRaidMode(counter,day='2026-12-01'){
+ // Exceção aprovada exclusivamente para 04/12: as duas modalidades compartilham a meta.
+ if(counter==='raid50'&&day==='2026-12-04')return 'both'
  if(day<'2026-12-02'||day>='2026-12-25')return 'manual'
  const even=Number(day.slice(-2))%2===0
  return (counter==='raid30'&&even||counter==='raid50'&&!even)?'lote':'manual'
@@ -52,7 +54,8 @@ export function natalMissionEvent(kind,{level=0,seconds=0,manual=false,automatic
  if(kind==='daily')return {counter:'daily',amount:1}
  if(kind==='raid'&&won&&Number.isSafeInteger(level)&&manual!==automatic){
   const counter=level>=30&&level<=40?'raid30':level>=50&&level<=55?'raid50':level>=60?'raid60':null
-  if(counter&&natalRaidMode(counter,day)===(automatic?'lote':'manual'))return {counter,amount:1}
+  const mode=natalRaidMode(counter,day)
+  if(counter&&(mode==='both'||mode===(automatic?'lote':'manual')))return {counter,amount:1}
  }
  if(kind==='mining'&&Number.isSafeInteger(seconds)&&seconds>0)return {counter:'mining',amount:seconds}
  if(kind==='weeklyBoss'&&won)return {counter:'weeklyBoss',amount:1}
@@ -61,8 +64,9 @@ export function natalMissionEvent(kind,{level=0,seconds=0,manual=false,automatic
 export function natalMissionStatus(progress={},day='2026-12-01'){
  return NATAL_MISSIONS.map(m=>{
   const value=Math.min(m.target,Math.max(0,Number(progress[m.counter])||0))
-  const automatic=natalRaidMode(m.counter,day)==='lote'
-  return {...m,title:automatic?m.title.replace('Raids manuais','Raids automáticas (Raidlote)'):m.title,value,completed:value>=m.target}
+  const mode=natalRaidMode(m.counter,day)
+  const title=mode==='both'?m.title.replace('Raids manuais','Raids manuais ou automáticas (Raidlote)'):mode==='lote'?m.title.replace('Raids manuais','Raids automáticas (Raidlote)'):m.title
+  return {...m,title,value,completed:value>=m.target}
  })
 }
 export function natalMissionAdvance(progress,event){

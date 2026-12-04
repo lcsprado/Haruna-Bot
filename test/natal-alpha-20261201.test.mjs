@@ -152,7 +152,11 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    const day=natalDay(date)
    const mode=counter=>natalRaidMode(counter,day)==='lote'?{manual:false,automatic:true}:{manual:true,automatic:false}
    if(!skip30)for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',{...win,...mode('raid30')},date)
-   for(let k=0;k<10;k++)await earn(who,'r50:'+i+':'+k,'raid',{...mode('raid50'),won:true,level:50},date)
+   for(let k=0;k<10;k++){
+    const raidMode=natalRaidMode('raid50',day)==='both'?{manual:k%2===0,automatic:k%2!==0}:mode('raid50')
+    await earn(who,'r50:'+i+':'+k,'raid',{...raidMode,won:true,level:50},date)
+   }
+   if(day==='2026-12-04')assert.equal(await earn(who,'r50:'+i+':1','raid',{automatic:true,won:true,level:50},date),0)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,17)
    for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
@@ -454,4 +458,34 @@ test('Natal: rotação de modalidades começa 02/12 BRT, preserva metas e veda m
  }
  assert.equal(event(d2,25,'lote'),null)
  assert.equal(event(d2,45,'lote'),null)
+})
+
+test('Natal: exceção de 04/12 aceita Raid 50–55 manual e automática na mesma meta',()=>{
+ const day='2026-12-04'
+ const raid=(level,automatic,date=day,extra={})=>natalMissionEvent('raid',{completed:true,won:true,level,manual:!automatic,automatic,...extra},date)
+ assert.equal(natalRaidMode('raid50',day),'both')
+ let progress={}
+ for(let i=0;i<12;i++){
+  const event=raid(i%2===0?50:55,i%2===0)
+  assert.deepEqual(event,{counter:'raid50',amount:1})
+  const next=natalMissionAdvance(progress,event)
+  assert.equal(next.base,i===9?2:0)
+  progress=next.progress
+ }
+ assert.equal(progress.raid50,10)
+ assert.match(natalMissionStatus(progress,day).find(m=>m.id==='raid50').title,/manuais ou automáticas/)
+ assert.equal(raid(49,true),null)
+ assert.equal(raid(56,true),null)
+ assert.equal(raid(60,true),null)
+ assert.equal(raid(30,false),null)
+ assert.deepEqual(raid(30,true),{counter:'raid30',amount:1})
+ assert.equal(raid(50,true,day,{won:false}),null)
+ assert.equal(raid(50,true,day,{completed:false}),null)
+ assert.equal(raid(50,true,day,{manual:true}),null)
+ assert.equal(raid(50,false,'2026-12-03'),null)
+ assert.equal(raid(50,false,'2026-12-05'),null)
+ assert.equal(raid(50,true,'2026-12-06'),null)
+ assert.equal(natalDay(Date.parse('2026-12-04T02:59:59Z')),'2026-12-03')
+ assert.equal(natalDay(Date.parse('2026-12-05T03:00:00Z')),'2026-12-05')
+ assert.equal(natalMissionStatus({},day).filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
 })
