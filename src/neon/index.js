@@ -1,3 +1,4 @@
+import {bossNoticeName,planBossPetNotice,bossPetExitMessage} from './boss-pet-notices.js'
 import {handleNatalCommand} from './natal-alpha-menu.js'
 import {potionHpReceipt} from './potion-hp-receipt.js'
 import {sellQuantityOptions} from './inventory-sell-menu-copy.js'
@@ -370,8 +371,24 @@ new Promise(resolve=>{const timer=setTimeout(resolve,2500);timer.unref?.()})
 ;(async()=>{
 let completed=false
 let pendingFirst=first
-let totalDamage=0,petDamage=0,petSkillHealing=0,petSkillUses=0,vitalHealing=0,vitalUses=0,bossCrits=0,attacks=0,heals=[],petHeals=[],petName=null,petBonus=null,petExitWarned=false,petFaintWarned=false,lastPetHealNoticeAt=0
+let totalDamage=0,petDamage=0,petSkillHealing=0,petSkillUses=0,vitalHealing=0,vitalUses=0,bossCrits=0,attacks=0,heals=[],petHeals=[],petName=null,petBonus=null,petExitWarned=false,petFaintWarned=false
 let sessionMode=null,sessionEndsAt=0
+const noticeOwner=bossNoticeName(name)
+const noticeKey='boss-pet-notice-v1:'+jid
+let noticeState=null,noticeLoaded=false
+const petNoticePlan=async r=>{
+ if(!usePet||!r?.petNoticeContext)return null
+ try{
+  if(!noticeLoaded){noticeState=(await db.query('SELECT value FROM trevo_settings WHERE key=$1',[noticeKey])).rows[0]?.value||null;noticeLoaded=true}
+  const plan=planBossPetNotice(noticeState,r)
+  if(plan?.changed){
+   await db.query(`INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,EXTRACT(EPOCH FROM NOW())::BIGINT)
+    ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=EXCLUDED.updated_at`,[noticeKey,JSON.stringify(plan.state)])
+   noticeState=plan.state
+  }
+  return plan
+ }catch(err){console.warn('[Boss Auto] estado de avisos indisponível; combate continua',err?.message||err);noticeLoaded=false;return null}
+}
 const petHealTally=new Map()
 const petHealSummary=()=>[...petHealTally].map(([pet,v])=>`\n🐾 *${pet}*: autocuras: *${v.count}* • ${[...v.potions].map(([p,n])=>`${p} ×${n}`).join(', ')}`).join('')
 try{
@@ -410,8 +427,9 @@ sessionEndsAt=Number(r.endsAt||0)
   bossId=newBossId
   console.log('[Boss Auto] prazo atualizado sem interromper sessão',JSON.stringify({jid,endsAt:sessionEndsAt}))
 }
+const notice=await petNoticePlan(r)
 if(r.petSwitch){
-await reply(`🔄 *TROCA AUTOMÁTICA DE PET!*\n\n💔 *${r.petSwitch.from}* caiu.\n🐾 O Reserva *${r.petSwitch.to}* entrou no combate automaticamente.`)
+await reply(`🔄 *TROCA AUTOMÁTICA DE PET — ${noticeOwner}*\n\n💔 *${bossNoticeName(r.petSwitch.from,'Pet')}* caiu.\n🐾 O Reserva *${bossNoticeName(r.petSwitch.to,'Pet')}* entrou no combate automaticamente.`)
 }
 if(r.autoPetHeal){
 petHeals.push(r.autoPetHeal.name)
@@ -423,9 +441,8 @@ tally.potions.set(potion,(tally.potions.get(potion)||0)+1)
 petHealTally.set(pet,tally)
 petFaintWarned=false
 // Mostra que a cura realmente ocorreu, sem disparar aviso a cada golpe.
-if(Date.now()-lastPetHealNoticeAt>=45000){
-lastPetHealNoticeAt=Date.now()
-await reply('🐾🧪 *AUTOCURA DO PET!*\n\n🐾 '+pet+
+if(notice?.heal){
+await reply('🐾🧪 *AUTOCURA DO PET — '+noticeOwner+'*\n\n🐾 '+bossNoticeName(pet,'Pet')+
 '\n💚 +'+Number(r.autoPetHeal.heal||0).toLocaleString('pt-BR')+' HP'+
 '\n❤️ HP atual: *'+Number(r.autoPetHeal.hp).toLocaleString('pt-BR')+'/'+Number(r.autoPetHeal.maxHp).toLocaleString('pt-BR')+'*'+
 '\n🧪 '+potion+
@@ -435,15 +452,12 @@ await reply('🐾🧪 *AUTOCURA DO PET!*\n\n🐾 '+pet+
 }
 if(r.autoPetEnergy){
 petExitWarned=false
-await reply(`⚡ *ENERGIA DO PET RECARREGADA AUTOMATICAMENTE!*\n\n🐾 ${r.autoPetEnergy.petName}\n🔋 Energia: *${r.autoPetEnergy.before} → ${r.autoPetEnergy.max}*\n📦 Energéticos restantes: *${r.autoPetEnergy.remaining}*\n⚔️ Combate automático continua.`)
+await reply(`⚡ *ENERGIA DO PET RECARREGADA — ${noticeOwner}*\n\n🐾 ${bossNoticeName(r.autoPetEnergy.petName,'Pet')}\n🔋 Energia: *${r.autoPetEnergy.before} → ${r.autoPetEnergy.max}*\n📦 Energéticos restantes: *${r.autoPetEnergy.remaining}*\n⚔️ Combate automático continua.`)
 }
-if(r.petUnavailableReason==='energy'&&!petExitWarned){
-petExitWarned=true
-await reply('⚡ Seu pet ficou sem energia e saiu do combate. Você continuará atacando sozinho, sem o bônus dele.')
-}
-if((r.petUnavailableReason==='hp'||r.petFainted)&&!r.autoPetHeal&&!petFaintWarned){
-petFaintWarned=true
-await reply('💔 Seu pet ficou sem HP e saiu do combate. Você continuará atacando sozinho. Use *!descansar* depois para recuperar a vida dele.')
+if(notice?.warn){
+if(notice.warn==='energy')petExitWarned=true
+else petFaintWarned=true
+await reply(bossPetExitMessage(noticeOwner,r.petNoticeContext.petName,notice.warn))
 }
 if(r.playerDead){
 const rescue=await tryBossAutomaticRescue(jid)
@@ -572,7 +586,7 @@ return
 await new Promise(resolve=>setTimeout(resolve,delayMs))
 }
 completed=true
-await reply(`⚔️ *SESSÃO DE BOSS CONCLUÍDA!*\n\n🥊 Ataques: *${attacks}*\n💥 Dano causado: *${totalDamage.toLocaleString('pt-BR')}*${petName?`\n🐾 Bônus de ${petName}: *(+${petDamage.toLocaleString('pt-BR')} bônus pet)* — ${petBonus}`:''}${petExitWarned?'\n⚡ O pet saiu ao ficar sem energia; o combate continuou sem bônus.':''}${petFaintWarned?'\n💔 O pet ficou sem HP; o combate continuou sem ele.':''}${petSkillUses?`\n💚 Skill de cura do pet: *${petSkillUses}x* • *+${petSkillHealing.toLocaleString('pt-BR')} HP*`:''}${vitalUses?`\n🧬 Coração Eterno: *${vitalUses}x* • *+${vitalHealing.toLocaleString('pt-BR')} HP*`:''}${bossCrits?`\n💢 Críticos recebidos do Boss: *${bossCrits}*`:''}${heals.length?`\n🧪 Curas automáticas usadas: *${heals.length}*`:''}${petHeals.length?`\n🐾🧪 *Boletim de autocura (${petHeals.length} uso(s))*:${petHealSummary()}`:''}\n\nUse *!boss* para ver a situação atual.`)
+await reply(`⚔️ *SESSÃO DE BOSS CONCLUÍDA — ${noticeOwner}*\n\n🥊 Ataques: *${attacks}*\n💥 Dano causado: *${totalDamage.toLocaleString('pt-BR')}*${petName?`\n🐾 Bônus de ${petName}: *(+${petDamage.toLocaleString('pt-BR')} bônus pet)* — ${petBonus}`:''}${petExitWarned?'\n⚡ O pet saiu ao ficar sem energia; o combate continuou sem bônus.':''}${petFaintWarned?'\n💔 O pet ficou sem HP; o combate continuou sem ele.':''}${petSkillUses?`\n💚 Skill de cura do pet: *${petSkillUses}x* • *+${petSkillHealing.toLocaleString('pt-BR')} HP*`:''}${vitalUses?`\n🧬 Coração Eterno: *${vitalUses}x* • *+${vitalHealing.toLocaleString('pt-BR')} HP*`:''}${bossCrits?`\n💢 Críticos recebidos do Boss: *${bossCrits}*`:''}${heals.length?`\n🧪 Curas automáticas usadas: *${heals.length}*`:''}${petHeals.length?`\n🐾🧪 *Boletim de autocura (${petHeals.length} uso(s))*:${petHealSummary()}`:''}\n\nUse *!boss* para ver a situação atual.`)
 }catch(err){
   // Outro jogador pode ter derrotado o Boss entre dois ataques automáticos.
   // O resultado é lido do snapshot liquidado; nunca pagamos novamente aqui.
