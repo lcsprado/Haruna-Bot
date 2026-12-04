@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Mineração de Natal: resgate após a leitura do painel
+- Quatro documentos consultados na branch oficial, HEAD 8f63d977 e Render #503 live 8e4be91, autoDeploy desligado. Reportado painel com mineração zerada seguido de recibo de conclusão. Leitura SQL em alpha_prod_v2 cruzou expedição concluída, lançamento monetário, recibo de Natal e progresso diário. A expedição inteira pertencia ao próprio dia BRT; ambas as metas e as estrelas estavam creditadas no resgate. A mensagem anterior ao resgate mostrava o estado anterior. O formatter de mineração não exibe as estrelas; `!natal` consulta o estado atualizado. Sem erro de contagem comprovado nesse caso, testes de escrita, compensação, mudança de código ou publicação. Se outro painel emitido após resgate divergir, cruzar seu recibo específico antes de corrigir. Identidade e valores de conta omitidos.
+
+
 ## 04/12 — Ajuste administrativo de nível de equipamento autorizado
 - Quatro documentos consultados, HEAD cc512d0c e Render #503 live 8e4be91. Titular solicitou maximizar nível do escudo equipado após comparação de equipamentos; interpretado Lv.10 com forja atual, não Forja V. Conferidos catálogo efetivo, identidade única, cópia evoluída, quantidade e ausência de forja. Ajuste administrativo sem cobrança executado em transação única com bloqueio das linhas, marcador idempotente e lançamento de auditoria valor zero. Releitura confirmou nível efetivo e da cópia igual a 10, quantidade original e forja preservadas, um recibo. Nenhum outro equipamento, saldo, XP, código ou deploy alterado. Não repetir. Dados individuais mantidos no banco; pendências financeiras e técnicas anteriores inalteradas.
 
