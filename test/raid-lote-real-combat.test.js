@@ -280,7 +280,14 @@ test('motor games.js real: compra, inicio, uma rodada, recompensa e liquidacao e
           await db.query('UPDATE users SET level=101 WHERE jid=$1',[player])
           const attempt=(await reserveNextRaidLoteAttempt(db,session.job.id,{getCatalog:v2catalog})).attempt
           clock+=9000
-          await startRaid(attempt.raid_chat,player,10,{loteAttemptId:attempt.id})
+          // Simula tentativa e sala de worker antigo, sem perder o snapshot imutável do job.
+          if(!legacy)await db.query('UPDATE raid_lote_attempts SET reward_rule_version=NULL,reward_player_level=NULL WHERE id=$1',[attempt.id])
+          const started=await startRaid(attempt.raid_chat,player,10,{loteAttemptId:attempt.id})
+          if(!legacy){
+            assert.equal(started.loteRewardRuleVersion,'v2-relative-b1')
+            assert.equal(started.loteRewardPlayerLevel,100)
+            await db.query("UPDATE trevo_games SET state=state::jsonb - 'loteRewardRuleVersion' - 'loteRewardPlayerLevel' - 'loteNominalKeyPrice' WHERE chat_jid=$1 AND game_type=$2",[attempt.raid_chat,'raid:10'])
+          }
           clock+=9000
           const win=await raidRound(attempt.raid_chat,10)
           assert.equal(win.victory,true)
