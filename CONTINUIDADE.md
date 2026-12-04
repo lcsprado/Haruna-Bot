@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Ajuste administrativo de nível de equipamento autorizado
+- Quatro documentos consultados, HEAD cc512d0c e Render #503 live 8e4be91. Titular solicitou maximizar nível do escudo equipado após comparação de equipamentos; interpretado Lv.10 com forja atual, não Forja V. Conferidos catálogo efetivo, identidade única, cópia evoluída, quantidade e ausência de forja. Ajuste administrativo sem cobrança executado em transação única com bloqueio das linhas, marcador idempotente e lançamento de auditoria valor zero. Releitura confirmou nível efetivo e da cópia igual a 10, quantidade original e forja preservadas, um recibo. Nenhum outro equipamento, saldo, XP, código ou deploy alterado. Não repetir. Dados individuais mantidos no banco; pendências financeiras e técnicas anteriores inalteradas.
+
+
 ## 04/12 — Estorno autorizado de pagamentos excedentes de missões de 03/12
 - Quatro documentos consultados, HEAD 9336e5a7 e Render #503 live 8e4be91. Titular autorizou exclusivamente o estorno monetário do excedente identificado na etapa anterior. Verificadas identidade única, dois créditos originais, cinco missões resgatadas, saldo suficiente na carteira e ausência de estorno anterior para essas missões. Primeira instrução rejeitada por alias SQL ausente, leitura confirmou zero efeitos; instrução corrigida executada atomicamente, com bloqueio da carteira, marcador idempotente e registro administrativo em transactions. Releitura confirmou um marcador e um lançamento, valores conferidos, sem novo débito do estorno anterior de Raid. Banco pessoal, XP, itens e progresso preservados. Não repetir. Nenhum deploy ou correção das regras de missão nesta etapa; as linhas legadas de 04/12 continuam exigindo tratamento e a origem do writer legado permanece não comprovada. Conciliação integral histórica pendente. Dados financeiros individuais mantidos apenas no banco.
 
