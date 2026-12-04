@@ -4,6 +4,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 04/12 — PR #502 integrado, publicação autorizada e iniciada
+- Dono autorizou explicitamente publicar a correção de Raid/Raidlote. CI final do candidato 753d85c0933ce8f6458a0c89981ae48fc7961ee6: 32 success, 1 skipped, 0 failure; suíte crítica unit, PostgreSQL descartável e real-combat passou. Merge squash a021d97ac0d1c9307b750b565d4f8bb6b59ee59b; seis blobs funcionais/testes idênticos ao candidato, demais diferenças só Markdown. Render oficial autoDeploy=no, serviço ativo correto; Aiven query activity mostrou processamento Raidlote no banco alpha_prod_v2 antes da troca (sem acesso a contadores/recibos via SQL direto nesta etapa). Deploy dep-dc98mqom7kps73fo82a0 iniciado, build_in_progress na primeira consulta. Rollback de referência #501 4d939b51, manter CHECK emergencial; não reverter cegamente. Próximo: confirmar live, conexão DB, lock e WA, retomada de atividades e conferir lançamentos naturais. Sem estorno adicional, mudança de saldo, frontend, roleta ou Superboss 11/12; auditoria Kaique adiada.
+
 ## 04/12 — PR #502: suíte crítica aprovada no candidato atualizado
 - SHA 753d85c0933ce8f6458a0c89981ae48fc7961ee6: workflow Raid Lote V1 - safety and PostgreSQL run 47308880322 concluído success; jobs unit, postgres e real-combat aprovados (inclui recuperação B1 com snapshot ausente e idempotência em banco descartável). CI geral na última leitura: 28 success, 4 in_progress, 1 skipped, 0 failure. Sem merge/deploy, sem nova auditoria SQL produtiva; Render último confirmado #501. Não declarar ausência de reincidência até validar créditos naturais e origem de writers. Kaique permanece fora do escopo imediato. Aguardar homologação integral e autorização explícita de publicação.
 
