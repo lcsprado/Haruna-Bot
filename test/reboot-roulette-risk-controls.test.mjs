@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {retryBossDeadlock} from '../src/neon/boss-deadlock-retry.js'
 import {V2_ROULETTE,assertV2RouletteBet} from '../src/neon/reboot-economy-policy.js'
 
 const source=readFileSync(new URL('../src/neon/games.js',import.meta.url),'utf8')
@@ -13,13 +14,14 @@ function fixture(v2=true){
  const games=new Map(),credits=[],stakes=[],balances={alice:100000,bob:100000}
  let clock=1_800_000_000_000,roll=0
  const math=Object.create(Math);math.random=()=>roll
- const d={V2_ROULETTE,Math:math,Date:{now:()=>clock},
+ const d={retryBossDeadlock,V2_ROULETTE,Math:math,Date:{now:()=>clock},
   rebootEconomyEnabled:()=>v2,ensureUser:async()=>{},
   assertV2RouletteBet:(amount,choice)=>assertV2RouletteBet(amount,choice,{enabled:v2}),
   groupGamesEventMultiplier:async()=>1,lucky3xPlayerWins:()=>true,lucky3xMultiplier:()=>1}
  d.tx=async fn=>{
   const before=structuredClone({balances,games:[...games],credits,stakes})
   try{return await fn({query:async(sql,args)=>{
+    if(sql.includes('FOR KEY SHARE'))return {rowCount:1}
     if(sql.includes("'minigame_stake'"))stakes.push({jid:args[0],amount:args[1],kind:args[2]})
     return {rows:[]}
   }})}catch(err){
