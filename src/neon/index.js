@@ -2163,6 +2163,7 @@ critPct:rawPct(Number(stats.crit||0))
 }
 }
 async function start() {
+await acquireRuntimeLock(sessionId)
 await initDatabase()
 // Both features are used by the authenticated Web API but were omitted from
 // the bot bootstrap; without their tables /api/v1/me/npcs returned HTTP 500.
@@ -2435,7 +2436,6 @@ hp:boss.hp,maxHp:boss.maxHp,startedAt:boss.startedAt,players:audit}))
 await initProgression()
 await initLoans()
 startLoanCollector()
-await acquireRuntimeLock(sessionId)
 {
  const {natalRuntimeEnabled,reconcileNatalBalances,reconcileNatalMiningDays}=await import('./natal-alpha.js')
  if(natalRuntimeEnabled()){
