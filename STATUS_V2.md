@@ -1,6 +1,10 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 05/12 — Consulta direta do Natal V2 concluída em leitura
+- Acesso SQL produtivo confirmado pelo conector Aiven, operação aiven_pg_read (PG Editor API), conta Primary, projeto lcsh-3393, serviço alphabot, database alpha_prod_v2, schema public; usar SELECT e verificar catálogo antes de consultar. Substitui a informação anterior de indisponibilidade de SQL nesta sessão. HEAD e2b90207, Render #508 live 8aa0b88a. Consultadas natal_alpha_accounts, natal_alpha_days, natal_alpha_receipts e users, quatro contas; saldos conciliados com diárias acumuladas mais bônus semanal menos compras. Consulta separada confirmou recibos de compra. Nenhum dado individual, credencial ou JID registrado aqui; sem alteração de dados, código ou publicação. PR #509 continua pendente de publicação.
+
+
 ## 05/12 — PR #509: CI concluído, publicação pendente
 - Candidato 7ab76dd01b39a061f7f53fb451ad9d4ea9d9b79d: 34 workflows success, 1 skipped, zero falhas. Render oficial permanece #508 live 8aa0b88a; sem merge ou deploy. Propostas adicionais ainda não aprovadas: teto financeiro de apostas, autoexclusão voluntária com duração configurável e abrangência de todos os jogos de aposta, progressão de recuperação PvE com critérios objetivos comuns e sem reposição de perdas do cassino. Não usar dados individuais nem condições pessoais em documentação. Nenhuma alteração adicional de código ou dados; consultar regras e aprovar escopo antes de implementação. Acesso direto somente leitura ao SQL produtivo não disponível nesta consulta; ranking e progressão individuais não verificados.
 

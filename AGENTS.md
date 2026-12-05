@@ -16,6 +16,8 @@
 - Cerco V5/V6 migrado para backend ativo no PR #431. `web/vercel.json` encaminha toda `/api/v1/:path*` ao Render ativo; antigo `alpha-web-api-beta` estava suspenso. Não religar beta nem restaurar rewrite antigo.
 - PostgreSQL: Aiven conta Primary, projeto `lcsh-3393`, serviço `alphabot`, database `alpha_prod_v2`, schema public. Confirmar identidade do jogador sem expor identificadores. Consultas de diagnóstico são somente leitura. Alpha Sticker e demais projetos são isolados.
 
+- Consultas SQL de diagnóstico: utilizar o conector Aiven, operação `aiven_pg_read` (PG Editor API), conta Primary e banco `alpha_prod_v2`. Confirmar catálogo e identidade; usar somente SELECT. Não confundir ausência de ferramenta com indisponibilidade: procurar por `pg_read`, não apenas `sql` ou `query`. Não recorrer a Work se o conector estiver disponível.
+
 ## Proteção contra regressão
 - Preserve `web/app.js`, `web/styles.css`, `web/racing-ui.js`, `web/clan-siege-ui.js`, `web/version.json`, `web/sw.js` e o catálogo completo de imagens da Garagem.
 - Não substitua a Web rica por versões antigas/menores, nem remova garagem, oficina/corridas/pinturas, NPCs, eventos, Boss/Raid, leilão, personagens, pets, inventário, Clã e Cerco ao Castelo.
