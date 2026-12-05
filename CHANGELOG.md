@@ -1,6 +1,11 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 04/12 — PR #508: destravar duelo Web com confirmação do HP atual (em homologação)
+- Relato 22:43 BRT de rejeição repetida `staleHp`. Documentos obrigatórios consultados; HEAD 45e54ca2, Render oficial #506 live 7eddc8a9 (dep-dc9lm5ojo6nc738r4t30), Vercel produção READY #501 4d939b51. O código da proteção #461 compara quatro valores de HP da prévia com os combatentes sob lock antes da recarga; divergência cancela o duelo. Causa específica da divergência produtiva não comprovada; mudanças de HP concorrentes são possíveis. Dono solicitou corrigir.
+- [PR #508](https://github.com/lcsprado/Haruna-Bot/pull/508) draft, branch fix/v2-web-duel-live-hp-20261204, candidato 14f42cd3317d0150d4579d5eb63e05c9a78e8008, oito arquivos. Decisão técnica: primeira divergência continua sem efeitos; botão explícito para o mesmo alvo aceita HP atual calculado exclusivamente sob lock, não valores enviados pelo cliente; preserva validação de snapshot, HP positivo, elegibilidade, recarga, recompensas, WhatsApp e clientes antigos. Versão PWA atualizada. Teste PostgreSQL descartável ampliado para rejeição sem efeitos, snapshot inválido, confirmação com HP divergente e recarga. CI observado 32 queued / 19 in_progress, sem conclusão; nenhuma homologação autenticada real, alteração manual no banco, merge ou deploy. Próximo: revisar CI, confirmar paridade e cache, verificar atividades ativas e autorização de publicação separada; Render oficial primeiro, Web depois, conferir SHA/alias/saúde e teste natural. Preservar #506, não misturar #507 ou demais PRs. Rollback de referência Render #506 e Web #501.
+
+
 
 
 
