@@ -377,6 +377,27 @@ export async function activateNatalProduct(c,jid,id,key,{now=null,enabled=false}
  await c.query("UPDATE natal_alpha_accounts SET holdings=$2::jsonb,activations=$3::jsonb WHERE jid=$1",[jid,JSON.stringify(holdings),JSON.stringify(activations)])
  return receipt(c,jid,'activate',key,activation)
 }
+// Ranking uses reconciled mission totals, independent of shop purchases.
+export async function readNatalRanking(c,{now=Date.now()}={}){
+ if(natalPhase(now)==='before')return []
+ const {rows}=await c.query(`SELECT RANK() OVER (ORDER BY earned DESC) AS position,name,earned,balance
+   FROM (
+    SELECT a.jid,COALESCE(NULLIF(trim(u.push_name),''),'Jogador') AS name,a.stars AS balance,
+           COALESCE(SUM(d.earned + CASE WHEN d.progress->>'weeklyBoss'='1' THEN $3::int ELSE 0 END),0) AS earned
+    FROM natal_alpha_accounts a
+    JOIN users u ON u.jid=a.jid
+    JOIN stats s ON s.jid=a.jid AND s.class_applied=TRUE
+    LEFT JOIN natal_alpha_days d ON d.jid=a.jid AND d.day_key BETWEEN $1 AND $2
+    WHERE NOT u.banned AND a.jid ~ '^[0-9]+@s[.]whatsapp[.]net$'
+    GROUP BY a.jid,u.push_name,a.stars
+   ) totals
+   ORDER BY earned DESC,name ASC,jid ASC
+   LIMIT 50`,[natalDay(NATAL_START),natalDay(Math.min(now,NATAL_END-1)),NATAL_MISSIONS.find(m=>m.bonus).stars])
+ return rows.map(r=>{
+  const name=String(r.name||'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,80)
+  return {position:Number(r.position),name:!name||/\d{8,}|@(?:s\.whatsapp\.net|lid|g\.us)|^\+?[\d\s().-]{8,}$/i.test(name)?'Jogador':name,earned:Number(r.earned),balance:Number(r.balance)}
+ })
+}
 export async function readNatalStatus(c,jid,{now=Date.now()}={}){
  const a=(await c.query('SELECT * FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]||{stars:0,purchases:{},holdings:{},activations:[]}
  const d=(await c.query('SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
@@ -400,6 +421,7 @@ export async function natalAction(db,jid,action,id,key){
  if(!natalRuntimeEnabled())throw Error('Natal Alpha temporariamente indisponível.')
  if(!await eligible(db,jid))throw Error('Escolha uma classe e vincule sua conta.')
  if(action==='status')return readNatalStatus(db,jid)
+ if(action==='ranking')return readNatalRanking(db)
  if(action==='buy')return natalTransaction(db,c=>buyNatalProduct(c,jid,id,key,{enabled:true}))
  if(action==='activate')return natalTransaction(db,c=>activateNatalProduct(c,jid,id,key,{enabled:true}))
  throw Error('Ação de Natal inválida.')

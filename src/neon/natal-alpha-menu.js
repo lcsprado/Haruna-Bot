@@ -27,7 +27,7 @@ export function formatNatalMenu(s,now=Date.now()){
   }
   lines.push('','Para comprar: *!natal comprar NÚMERO*','Os limites são compartilhados por categoria.','Cada meta diária conta uma vez por dia; bônus do Boss uma vez por edição semanal.','Raidlote conta nas metas que aceitam modalidade automática, conforme o quadro do dia da vitória.','Nova loja a partir de 25/12; reserve estrelas.')
  }
- lines.push('','⏳ *!ampulhetas* — consultar e ativar bônus pessoais.')
+ lines.push('','⏳ *!ampulhetas* — consultar e ativar bônus pessoais.','🏆 *!natalrank* — ranking de estrelas conquistadas.')
  return lines.join('\n')
 }
 export function formatNatalHourglasses(s,now=Date.now()){
@@ -42,9 +42,25 @@ export function formatNatalHourglasses(s,now=Date.now()){
  lines.push('','Ativar: *!ampulhetas usar NÚMERO*','Ampulhetas pessoais, não transferíveis. Bônus do mesmo tipo não se acumulam.','XP: Dungeon, Raids/Boss, Raidlote (XP reduzido) e coleta proporcional.','Pet: treino/aventura e Raids/Boss manuais. Sorte: raridade nas caixas, não drops diretos de Raid.','Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional; não duplica chave ou saldo.')
  return lines.join('\n')
 }
+export function formatNatalRanking(rows){
+ const lines=['🎄 *RANKING — NATAL ALPHA 2026*','']
+ if(!rows.length)lines.push('Nenhum participante registrado.')
+ for(const r of rows){
+  const medal=['🥇','🥈','🥉'][r.position-1]||r.position+'º'
+  const name=String(r.name).replace(/[*_`]/g,'')
+  lines.push(medal+' *'+name+'* — *'+fmt(r.earned)+' ⭐*','Saldo disponível: '+fmt(r.balance)+' ⭐','')
+ }
+ lines.push('Classificação por estrelas conquistadas, incluindo as gastas na loja. Até 50 jogadores.')
+ return lines.join('\n')
+}
 export async function handleNatalCommand({db,jid,cmd,args=[],requestKey,reply,action=natalAction,enabled=natalRuntimeEnabled()}){
- if(!['natal','ampulhetas'].includes(cmd))return false
+ if(!['natal','ampulhetas','natalrank','ranknatal'].includes(cmd))return false
  if(!enabled){await reply('🎄 Natal Alpha ainda não está disponível.');return true}
+ if(['natalrank','ranknatal'].includes(cmd)){
+  if(args.length){await reply('Use !natalrank ou !ranknatal.');return true}
+  await reply(formatNatalRanking(await action(db,jid,'ranking')))
+  return true
+ }
  if(!args.length){
   const s=await action(db,jid,'status')
   await reply(cmd==='natal'?formatNatalMenu(s):formatNatalHourglasses(s))

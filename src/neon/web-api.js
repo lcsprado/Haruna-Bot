@@ -1,4 +1,4 @@
-import {natalAction,natalRuntimeEnabled,readNatalStatus,NATAL_PRODUCTS} from './natal-alpha.js'
+import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
 import {listAppliedStoneUpgrades,upgradeAppliedStone} from './enchantments-alpha.js'
@@ -1575,7 +1575,7 @@ export async function handleWebApi(req,res){
       const center=await getWebEventCenter(db,session.jid)
       let natal=null
       if(natalRuntimeEnabled()){
-        try{natal=await natalAction(db,session.jid,'status')}
+        try{natal=await natalAction(db,session.jid,'status');natal.ranking=await readNatalRanking(db).catch(()=>null)}
         catch(err){if(!/Escolha uma classe/.test(String(err?.message)))console.error('[Natal status]',err?.code||'unavailable')}
       }
       res.setHeader('cache-control','no-store')
@@ -1595,6 +1595,7 @@ export async function handleWebApi(req,res){
       const result=await natalAction(db,session.jid,body.action,body.id,'web:'+body.requestKey.toLowerCase())
       // Leitura pós-commit autoritativa; retry com a mesma chave recupera o recibo se a leitura falhar.
       const natal=await readNatalStatus(db,session.jid)
+      natal.ranking=await readNatalRanking(db).catch(()=>null)
       json(res,200,{ok:true,result,natal})
       return true
     }

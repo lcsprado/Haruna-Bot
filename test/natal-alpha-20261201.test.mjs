@@ -3,10 +3,10 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {applyV2OwnerEvent,applyV2PetXpEvent} from '../src/neon/reboot-pet-xp-event.js'
 import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js'
-import {formatNatalMenu,formatNatalHourglasses,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
+import {formatNatalMenu,formatNatalHourglasses,formatNatalRanking,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -74,7 +74,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
  const tx=fn=>natalTransaction(db,fn)
  const opts={enabled:true,now}
  try{
-  await db.query(`CREATE TABLE users(jid text PRIMARY KEY,banned boolean DEFAULT false);
+  await db.query(`CREATE TABLE users(jid text PRIMARY KEY,banned boolean DEFAULT false,push_name text);
    CREATE TABLE stats(jid text PRIMARY KEY REFERENCES users(jid),class_applied boolean);
    CREATE TABLE items(id text PRIMARY KEY);
    CREATE TABLE inventories(jid text REFERENCES users(jid),item_id text REFERENCES items(id),quantity integer CHECK(quantity>=0),PRIMARY KEY(jid,item_id));
@@ -206,6 +206,12 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.ok((await readNatalStatus(db,other,{now:last})).products.some(p=>p.id==='stone_potencia'))
   for(const id of ['stone_potencia','stone_protecao'])await tx(c=>buyNatalProduct(c,other,id,'stone:'+id,{enabled:true,now:last}))
   assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
+  await db.query("UPDATE users SET push_name=CASE WHEN jid=$1 THEN 'Líder' WHEN jid=$2 THEN jid ELSE 'Outro' END",[jid,other])
+  const leaderboard=await readNatalRanking(db,{now:last})
+  assert.deepEqual(leaderboard[0],{position:1,name:'Líder',earned:490,balance:195})
+  assert.ok(leaderboard.some(x=>x.name==='Jogador'&&x.earned===80&&x.balance===0))
+  assert.doesNotMatch(JSON.stringify(leaderboard),/@s\.whatsapp\.net|"jid"/)
+  assert.deepEqual(await readNatalRanking(db,{now:NATAL_START-1}),[])
   assert.equal((await db.query("SELECT SUM(quantity)::int AS qty FROM inventories WHERE jid=$1 AND item_id IN ('pedra_potencia_epica_alpha','pedra_protecao_epica_alpha')",[other])).rows[0].qty,2)
   await assert.rejects(buy('box','buy:10',NATAL_END),/fechada/)
   const activate=(id,key,date=NATAL_END)=>tx(c=>activateNatalProduct(c,jid,id,key,{enabled:true,now:date}))
@@ -333,6 +339,9 @@ test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e vira
  assert.match(reserved,/data-natal-activate="silver_xp"/)
  ui.natalTab='shop';assert.doesNotMatch(render({...s,phase:'reserved'}),/data-natal-buy=/)
  ui.natalTab='rules';assert.match(render(s),/Como ganhar estrelas/);assert.match(render(s),/6\/10/);assert.match(render(s),/180\/360 min/)
+ ui.natalTab='ranking';assert.match(render({...s,ranking:[{position:1,name:'Líder',earned:85,balance:25}]}),/Líder.*Saldo disponível: 25 ⭐.*85 ⭐/)
+ assert.match(render({...s,ranking:[]}),/Nenhum participante/)
+ assert.match(render(s),/Ranking indisponível/)
  assert.equal(render(null),'')
 })
 test('Web Natal: uma operação por vez, retry conserva chave e usa estado autoritativo',async()=>{
@@ -370,7 +379,7 @@ test('API Natal: sessão obrigatória, flag, UUID e produto validados; sem ident
  assert.ok(source.indexOf('if(!session){')<start)
  const db={},session={jid:'authenticated'},calls=[],responses=[],headers=[]
  let enabled=true,body={action:'buy',id:'silver_xp',requestKey:'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA',jid:'attacker'}
- const context={db,session,NATAL_PRODUCTS,req:{method:'POST'},url:{pathname:'/api/v1/me/natal'},res:{setHeader:(...a)=>headers.push(a)},natalRuntimeEnabled:()=>enabled,enforceWebActionPolicy:async(s,name)=>calls.push(['policy',s.jid,name]),readJson:async()=>body,natalAction:async(...args)=>{calls.push(args);return {balance:65}},readNatalStatus:async(...args)=>{calls.push(args);return {stars:65}},json:(res,status,data)=>responses.push({status,data})}
+ const context={db,session,NATAL_PRODUCTS,req:{method:'POST'},url:{pathname:'/api/v1/me/natal'},res:{setHeader:(...a)=>headers.push(a)},natalRuntimeEnabled:()=>enabled,enforceWebActionPolicy:async(s,name)=>calls.push(['policy',s.jid,name]),readJson:async()=>body,natalAction:async(...args)=>{calls.push(args);return {balance:65}},readNatalStatus:async(...args)=>{calls.push(args);return {stars:65}},readNatalRanking:async()=>[{position:1,name:'Líder',earned:100,balance:65}],json:(res,status,data)=>responses.push({status,data})}
  const run=runInNewContext('(async()=>{'+source.slice(start,end)+'})',context)
  enabled=false;await run();assert.equal(responses.at(-1).status,404);assert.equal(calls.length,0)
  enabled=true
@@ -381,6 +390,7 @@ test('API Natal: sessão obrigatória, flag, UUID e produto validados; sem ident
  assert.deepEqual(calls.at(-2),[db,'authenticated','buy','silver_xp','web:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'])
  assert.deepEqual(calls.at(-1),[db,'authenticated'])
  assert.equal(responses.at(-1).data.natal.stars,65)
+ assert.equal(responses.at(-1).data.natal.ranking[0].earned,100)
  assert.ok(headers.some(h=>h[0]==='cache-control'&&h[1]==='no-store'))
 })
 
@@ -488,4 +498,19 @@ test('Natal: exceção de 04/12 aceita Raid 50–55 manual e automática na mesm
  assert.equal(natalDay(Date.parse('2026-12-04T02:59:59Z')),'2026-12-03')
  assert.equal(natalDay(Date.parse('2026-12-05T03:00:00Z')),'2026-12-05')
  assert.equal(natalMissionStatus({},day).filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
+})
+
+test('WhatsApp: aliases do ranking, consulta sem compra e ordem por conquistas',async()=>{
+ const calls=[],messages=[]
+ const rows=[{position:1,name:'Líder',earned:85,balance:25},{position:2,name:'Outro',earned:79,balance:79}]
+ const opts={db:{},jid:'fixture',args:[],reply:async m=>messages.push(m),action:async(...a)=>{calls.push(a);return rows},enabled:true}
+ for(const cmd of ['natalrank','ranknatal'])assert.equal(await handleNatalCommand({...opts,cmd}),true)
+ assert.equal(calls.length,2)
+ assert.ok(calls.every(c=>c[2]==='ranking'&&c.length===3))
+ assert.match(messages[0],/Líder.*85 ⭐/)
+ assert.match(messages[0],/Saldo disponível: 25 ⭐/)
+ assert.ok(messages[0].indexOf('Líder')<messages[0].indexOf('Outro'))
+ assert.match(formatNatalRanking([]),/Nenhum participante/)
+ await handleNatalCommand({...opts,cmd:'natalrank',args:['comprar','1']})
+ assert.equal(calls.length,2)
 })

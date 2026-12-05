@@ -22,7 +22,7 @@ const products=[
 {id:'gold_xp',name:'Ampulheta Dourada de XP',group:'gold',price:60,minutes:120,effects:['xp']},
 {id:'stone_forca',name:'Pedra da Força Épica',group:'stone',family:'forca',price:30,quantity:1}
 ];
-const state={phase:'first',stars:100,earnedToday:15,dailyLimit:20,missions:[{id:'raid50',title:'Raids automáticas (Raidlote) Lv. 50–55',value:6,target:10,stars:2,unit:'vitórias',completed:false},{id:'mining3',title:'Mineração concluída — 3h',value:10800,target:10800,stars:3,unit:'segundos',completed:true}],products,limits:{silver:4,gold:2,stone:4},purchases:{},holdings:{},activations:[]};
+const state={phase:'first',stars:100,earnedToday:15,dailyLimit:20,missions:[{id:'raid50',title:'Raids automáticas (Raidlote) Lv. 50–55',value:6,target:10,stars:2,unit:'vitórias',completed:false},{id:'mining3',title:'Mineração concluída — 3h',value:10800,target:10800,stars:3,unit:'segundos',completed:true}],products,limits:{silver:4,gold:2,stone:4},purchases:{},holdings:{},activations:[],ranking:[{position:1,name:'Líder de Natal',earned:110,balance:40},{position:2,name:'Outro jogador',earned:100,balance:100}]};
 const ui={token:'fixture-only',eventTab:'active',natalTab:'shop',eventCenterLoading:false,
 eventCenter:{rebootV2:true,natal:state,weeklyBoss:{startsAt:Date.parse('2026-12-04T00:01:00-03:00'),endsAt:Date.parse('2026-12-05T23:59:59.999-03:00'),hp:5000000,atk:180,cashPool:300000},ownerEvents:[{type:'xp',startsAt:clock-10000,endsAt:clock+120000,multiplier:2,scope:'Raids manuais'}]},
 data:{events:{}},extras:{},bingoV2:{enabled:true,available:true,phase:'completed',startAt:clock-100000,endAt:clock-10000,drawn:[],price:1000}};
@@ -95,6 +95,12 @@ with sync_playwright() as p:
         expect(page.get_by_text("6/10",exact=True)).to_be_visible()
         expect(page.get_by_text("180/180 min • Concluída",exact=True)).to_be_visible()
         page.screenshot(path=str(out/f"missoes-{width}.png"),full_page=True)
+        page.locator('[data-natal-tab="ranking"]').click()
+        expect(page.get_by_text("Ranking de Natal",exact=False)).to_be_visible()
+        expect(page.get_by_text("Líder de Natal",exact=False)).to_be_visible()
+        expect(page.get_by_text("Saldo disponível: 40 ⭐",exact=True)).to_be_visible()
+        expect(page.get_by_text("110 ⭐",exact=True)).to_be_visible()
+        page.screenshot(path=str(out/f"ranking-{width}.png"),full_page=True)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), "Horizontal overflow"
         assert not errors, errors
         page.close()
