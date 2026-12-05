@@ -34,7 +34,7 @@ import {POCO_ABISMO_GEAR,POCO_ABISMO_GEAR_IDS} from './poco-abismo-gear.js'
 import {COLLAB_FRAGMENT_ITEM} from './collab-fragment-rules.js'
 import {sevenSinsForgePlan} from './seven-sins-forge-plan.js'
 import {heroCombatStats,heroEffectiveCombatHp,heroHpToPersistent,heroCollabGearBonus,heroPvpAttack,heroPvpDefense} from './playable-heroes-core.js'
-import {classesOnlyRebootEnabled,filterRebootStarterItems,assertRebootDatabaseTarget,assertRebootItemAllowed,isRebootCollabItemId} from './reboot-classes-policy.js'
+import {classesOnlyRebootEnabled,filterRebootStarterItems,assertRebootDatabaseTarget,assertRebootItemAllowed,isRebootCollabItemId,configureProductionV2Connection,assertConnectedRebootDatabase,rebootRuntimeLockKeys} from './reboot-classes-policy.js'
 import {candidateShopCatalogItem} from './reboot-economy-policy.js'
 import {rebootLevelReward} from './reboot-progression-rewards.js'
 import {dungeonCashV2} from './reboot-pve-policy.js'
@@ -63,7 +63,7 @@ import {ascensionAwardedPlayerXp} from './ascension-week-20261102.js'
 const { Pool, Client } = pg
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL não configurada')
 // Pré-condição offline: a V2 não pode apontar para alpha_prod* ou defaultdb.
-assertRebootDatabaseTarget()
+const rebootDatabaseTarget=assertRebootDatabaseTarget()
 // For Neon, keep the existing connection settings unchanged.
 // For an explicitly configured Aiven cutover, verify its CA and cap the pool.
 // Merely deploying this code DOES NOT change the DB: DATABASE_URL still controls it.
@@ -82,6 +82,7 @@ if(isAivenDb && !aivenCaPem && !process.env.NODE_EXTRA_CA_CERTS){
 const databaseUrl=(()=>{
   if(!parsedDatabaseUrl) return process.env.DATABASE_URL
   const url=new URL(parsedDatabaseUrl)
+  configureProductionV2Connection(url,rebootDatabaseTarget)
   const mode=String(url.searchParams.get('sslmode')||'').toLowerCase()
   // node-postgres may override an explicit ssl.ca if sslmode is left in URI.
   if(isAivenDb && aivenCaPem) url.searchParams.delete('sslmode')
@@ -133,9 +134,14 @@ throw err
 client.release()
 }
 }
+async function verifyRuntimeDatabase(client){
+ const {rows:[connected]}=await client.query("SELECT current_database() AS database_name, current_setting('transaction_read_only') AS read_only")
+ assertConnectedRebootDatabase(rebootDatabaseTarget,connected)
+}
 export async function initDatabase() {
-await db.query('SELECT 1')
+await verifyRuntimeDatabase(db)
 console.log('[Neon] banco conectado')
+if(rebootDatabaseTarget.cutover)console.info('[Runtime] conexão escritora V2 confirmada')
 await db.query(`
 CREATE TABLE IF NOT EXISTS users (
 jid TEXT PRIMARY KEY,
@@ -3756,11 +3762,12 @@ let runtimeLockClient = null
 function directDatabaseUrl() {
 const url = new URL(databaseUrl)
 url.hostname = url.hostname.replace('-pooler.', '.')
+if(rebootDatabaseTarget.cutover)url.searchParams.delete('application_name')
 return url.toString()
 }
 export async function acquireRuntimeLock(sessionId) {
 if (runtimeLockClient) return true
-const lockName = `trevo-whatsapp-v2:${sessionId}`
+const lockNames=rebootRuntimeLockKeys(sessionId,rebootDatabaseTarget)
 const connectionString = directDatabaseUrl()
 while (true) {
 const client = new Client({
@@ -3774,11 +3781,14 @@ application_name: 'trevo-runtime-lock'
 try {
 await client.connect()
 trackBandwidthStream('postgres',client.connection?.stream)
-const { rows } = await client.query(
-'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked',
-[lockName]
-)
-if (rows[0]?.locked) {
+await verifyRuntimeDatabase(client)
+let locked=true
+for(const lockName of lockNames){
+  const {rows}=await client.query('SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked',[lockName])
+  locked=rows[0]?.locked===true
+  if(!locked)break
+}
+if (locked) {
 runtimeLockClient = client
 let lockLost = false
 let heartbeatBusy = false

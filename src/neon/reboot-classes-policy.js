@@ -51,6 +51,30 @@ export function assertRebootDatabaseTarget(env=process.env){
   throw new Error('Reboot bloqueado: falta confirmação do banco isolado ou cutover.');
 }
 
+// This opt-in applies only to the approved writer on the production V2 database.
+// Database-wide defaults still apply to old binaries and to other connections.
+export function configureProductionV2Connection(url,target){
+  if(!target.cutover)return
+  const options=url.searchParams.get('options')?.trim()
+  url.searchParams.set('options',[options,'-c default_transaction_read_only=off'].filter(Boolean).join(' '))
+  url.searchParams.set('application_name','alpha-v2-runtime')
+}
+
+export function assertConnectedRebootDatabase(target,connection){
+  if(connection.database_name==='alpha_prod_v2'&&!target.cutover)
+    throw new Error('Conexão bloqueada: alpha_prod_v2 exige cutover V2 confirmado.')
+  if(target.reboot&&connection.database_name!==target.databaseName)
+    throw new Error('Conexão bloqueada: o banco conectado difere do destino V2 configurado.')
+  if(target.cutover&&connection.read_only!=='off')
+    throw new Error('Conexão bloqueada: a sessão escritora da V2 está somente para leitura.')
+}
+
+export function rebootRuntimeLockKeys(sessionId,target){
+  const sessionLock=`trevo-whatsapp-v2:${sessionId}`
+  // Acquire the original lock first so cutover also serializes with the live previous release.
+  return target.cutover?[sessionLock,'alpha_prod_v2:exclusive-runtime']: [sessionLock]
+}
+
 // Por padrão, nunca criar uma segunda conexão com o WhatsApp real em homologação.
 // Somente após a virada aprovada e o consumidor anterior comprovadamente parado.
 export function assertRebootWhatsappPermission(env=process.env){
