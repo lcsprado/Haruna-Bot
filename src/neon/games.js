@@ -294,10 +294,19 @@ export async function roulette(jid,amount,choice,chat=null){
   assertV2RouletteBet(amount,choice)
   await ensureUser(jid)
 
-  return tx(async c=>{
+  const v2=rebootEconomyEnabled()
+  let draw
+  const play=()=>tx(async c=>{
+    // Raid transactions lock the player before crediting the wallet. Acquire
+    // the same user-row lock order before touching quota, balance or ledger.
+    if(v2){
+      const player=await c.query('SELECT jid FROM users WHERE jid=$1 FOR KEY SHARE',[jid])
+      if(player.rowCount!==1)throw new Error('Personagem não encontrado.')
+    }
     await consumeRouletteAttemptV2(c,jid)
     await debitRouletteV2(c,jid,amount,'roleta')
-    const n=Math.floor(Math.random()*37)
+    // A rolled-back attempt repeats the same draw, including a winning draw.
+    const n=(draw??=Math.floor(Math.random()*37))
     const redNumbers=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
     const color=n===0?'verde':(redNumbers.has(n)?'vermelho':'preto')
     let payout=0
@@ -311,6 +320,13 @@ export async function roulette(jid,amount,choice,chat=null){
     if(payout) await credit(c,jid,payout,'roleta')
     return {number:n,color,choice,amount,payout,profit:payout-amount}
   })
+  if(!v2)return play()
+  try{
+    return await retryBossDeadlock(play,{maxRetries:2,onRetry:({attempt})=>console.warn('[Roleta] 40P01 revertido; nova tentativa',attempt)})
+  }catch(error){
+    if(error?.code!=='40P01')throw error
+    throw new Error('A rodada foi revertida por conflito no banco. Sua aposta não foi debitada.',{cause:error})
+  }
 }
 
 export async function createGroupRoulette(chat,host,amount,choice){
