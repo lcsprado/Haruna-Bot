@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261203-loot-all-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261204-duel-live-hp-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -1095,7 +1095,7 @@ async function openWebPage(page){
   window.scrollTo({top:0,left:0,behavior:'auto'});
 }
 function actionFeedback(name,result){
-  if(name==='battle'&&result?.staleHp)return 'O HP mudou desde a última atualização. Confira os valores e inicie outro duelo.';
+  if(name==='battle'&&result?.staleHp)return 'O HP mudou desde a última atualização. Confira os valores e escolha Duelar com HP atual.';
   if(name==='stone.upgrade'&&result)return (result.outcome==='success'?'✅ Encantamento aprimorado para Lv.'+result.next:result.outcome==='breakage'?'💥 Pedra quebrada. Equipamento intacto.':'⚠️ Falha. Pedra preservada.')+' • '+money(result.cost);
   if((name==='game.quiz.answer'||name==='game.number.guess')&&result?.rewardCooldown) return '✅ Acertou! Prêmio em recarga (30 min entre Quiz e Número).';
   if(result&&result.ok===false&&Number(result.remaining)>0) return '⏳ Recarga: '+formatRemaining(result.remaining);
@@ -2461,7 +2461,7 @@ function resultMetric(label,value,kind='text'){
 }
 function prettyResult(value){
   if(value==null) return '<div class="empty">Sem detalhes adicionais.</div>';
-  if(value.staleHp) return '<div class="notice warn">O HP mudou. Nenhum duelo foi iniciado e nenhuma recarga foi consumida. Confira os valores atualizados.</div>';
+  if(value.staleHp) return '<div class="notice warn">O HP mudou. Nenhum duelo foi iniciado e nenhuma recarga foi consumida. Confira os valores atualizados. Se quiser continuar mesmo com mudanças de HP, selecione DUELAR COM HP ATUAL.</div>';
   if(typeof value!=='object') return '<div class="result-message">'+esc(value)+'</div>';
   if(value.ok===false&&Number(value.remaining)>0){
     return '<div class="result-message cooldown-result">⏳ Ação em recarga. Tente novamente em <strong>'+esc(formatRemaining(value.remaining))+'</strong>.</div>';
@@ -2647,7 +2647,7 @@ function renderDuelArena(members){
       '</div>'+
     '</div>'+
     duelSummary+
-    '<div class="hero-actions duel-actions"><button class="btn primary" data-duel-launch="'+esc(target.jid)+'">⚔️ DUELAR AGORA</button><button class="btn" data-duel-pet-launch="'+esc(target.jid)+'">🐾 DUELO DE PETS</button></div>'+
+    '<div class="hero-actions duel-actions"><button class="btn primary" data-duel-launch="'+esc(target.jid)+'" data-live-hp="'+(last?.staleHp===true?'1':'0')+'">⚔️ '+(last?.staleHp===true?'DUELAR COM HP ATUAL':'DUELAR AGORA')+'</button><button class="btn" data-duel-pet-launch="'+esc(target.jid)+'">🐾 DUELO DE PETS</button></div>'+
   '</div>';
 }
 
@@ -3877,7 +3877,7 @@ function bind(){
     const me=profile();
     const expectedHp={attackerHp:Number(me.effective_hp??me.hp??0),attackerMaxHp:Math.max(1,Number(me.effective_max_hp??me.max_hp??1)),defenderHp:Number(target.effective_hp??target.hp??0),defenderMaxHp:Math.max(1,Number(target.effective_max_hp??target.max_hp??1))};
     x.disabled=true;
-    try{await doAction('battle',{targetJid:ui.duelTarget,expectedHp},{});}catch{}finally{x.disabled=false;}
+    try{await doAction('battle',{targetJid:ui.duelTarget,expectedHp,useLiveHp:x.dataset.liveHp==='1'},{});}catch{}finally{x.disabled=false;}
   });
   document.querySelectorAll('[data-duel-pet-launch]').forEach(x=>x.onclick=async()=>{
     ui.duelTarget=x.dataset.duelPetLaunch;

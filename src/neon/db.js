@@ -3530,7 +3530,9 @@ petBonus:bPetBonus,petSpecies:bp?.species||null,petName:bPetBonus?bp?.name||bp?.
 // Compare the preview against the locked combat inputs before consuming cooldown.
 if(expectedHp!==undefined){
  const valid=expectedHp&&[expectedHp.attackerHp,expectedHp.attackerMaxHp,expectedHp.defenderHp,expectedHp.defenderMaxHp].every(Number.isSafeInteger)
- if(!valid||expectedHp.attackerHp!==A.hp||expectedHp.attackerMaxHp!==A.maxHp||expectedHp.defenderHp!==B.hp||expectedHp.defenderMaxHp!==B.maxHp)
+ // A second, explicit Web confirmation accepts the live combat HP under lock.
+ // Invalid snapshots are still rejected; preview values never determine combat HP.
+ if(!valid||((expectedHp.attackerHp!==A.hp||expectedHp.attackerMaxHp!==A.maxHp||expectedHp.defenderHp!==B.hp||expectedHp.defenderMaxHp!==B.maxHp)&&options.useLiveHp!==true))
    return {ok:false,staleHp:true}
  const cd=await claimCooldown(client,`battle:${attackerJid}`,10*60)
  if(!cd.ok)return {ok:false,remaining:cd.remaining}
