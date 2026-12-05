@@ -6,6 +6,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Rechecagem dos estornos das missões após o isolamento
+- HEAD 9b6cc185, Render #506 live 7eddc8a9. Em leitura do alpha_prod_v2 às 21:42 BRT, default somente leitura confirmado, uma conexão de trava, sessões do V2 identificadas e instância legada suspensa. Código da política conferido no SHA ativo. Comparação de 32 quadros desde 27/11 com a regra por nível congelado e o extrato repetiu apenas as divergências de 03 e 04/12 na mesma conta. Dois estornos monetários conferidos no extrato, sem saldo adicional pendente por esse incidente. Nenhum novo crédito de missões tinha ocorrido desde a ativação do isolamento na hora da leitura; validação de resgate natural permanece pendente. Sem escrita de dados ou publicação. Valores e identidade omitidos.
+
+
 ## 04/12 — PR #506 publicado: banco V2 isolado contra gravações legadas
 - Dono pediu bloquear a mistura em todas as mecânicas. O Render Doido15 srv-db7qb38u01pc739nlvpg, SHA antigo 24e0e063, foi suspenso após correspondência entre horário das linhas de 03 e 04/12, logs de inicialização, rotina de teste e a mesma conta de teste. O teste gravava antes de autenticar WhatsApp e antes do lock de outra sessão. Preservar a suspensão. Não atribuir a essa instância outros incidentes apenas por associação.
 - PR #506 candidato 75135878, CI 71 workflows bem-sucedidos, 1 ignorado, 0 falhas; PostgreSQL descartável demonstrou bloqueio de DDL/DML de sessão legada, escrita V2 e exclusividade mesmo com IDs de sessão diferentes. Cinco blobs conferidos no squash 7eddc8a905b1c0b683ed586159373f9758d25282. Render oficial dep-dc9lm5ojo6nc738r4t30 live 21:31:10 BRT. Dois locks do V2 no mesmo processo, adquiridos antes dos módulos. Sessão escritora V2 confirmada 21:31:11; WhatsApp autenticado e lote offline encerrado 21:31:45.
