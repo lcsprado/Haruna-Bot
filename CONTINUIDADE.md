@@ -6,6 +6,11 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+## 04/12 — Deadlock da roleta individual às 21:44 BRT
+- HEAD eb7776cd, Render #506 live 7eddc8a9. Logs Render e Aiven cruzados: SQLSTATE 40P01 na roleta individual, durante crédito na carteira, com trava FK numa linha de usuário. As duas sessões eram do runtime alpha-v2-runtime. O extrato da janela tinha crédito Raidlote, sem lançamento de débito ou prêmio da rodada abortada. Nenhuma compensação ou estorno cabível para a transação revertida. Outro fluxo exato identificado como atualizador concorrente da carteira, sem atribuição definitiva à chamada de Raid só pelos logs.
+- PR #507 draft a partir da branch oficial, candidato 67eda862. A roleta V2 trava a linha do usuário antes da carteira e repete a transação apenas em 40P01 revertido, preservando o sorteio. Abrange entradas WA/Web que usam a função individual. Sem alteração de probabilidades, roleta coletiva ou PR #500. Sintaxe e regressão local passaram. Primeiro CI PostgreSQL isolado reproduziu a disputa de bloqueio e confirmou crédito/débito/cota únicos; outras suítes simuladas exigiram atualizar as dependências e linha de usuário do fixture. Novo CI em curso. Sem mudança de dados, merge ou deploy. Publicar só após CI e autorização para o incidente em questão. Nenhuma informação pessoal registrada.
+
+
 ## 04/12 — Rechecagem dos estornos das missões após o isolamento
 - HEAD 9b6cc185, Render #506 live 7eddc8a9. Em leitura do alpha_prod_v2 às 21:42 BRT, default somente leitura confirmado, uma conexão de trava, sessões do V2 identificadas e instância legada suspensa. Código da política conferido no SHA ativo. Comparação de 32 quadros desde 27/11 com a regra por nível congelado e o extrato repetiu apenas as divergências de 03 e 04/12 na mesma conta. Dois estornos monetários conferidos no extrato, sem saldo adicional pendente por esse incidente. Nenhum novo crédito de missões tinha ocorrido desde a ativação do isolamento na hora da leitura; validação de resgate natural permanece pendente. Sem escrita de dados ou publicação. Valores e identidade omitidos.
 
