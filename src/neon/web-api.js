@@ -1276,7 +1276,7 @@ async function runAction(session,name,body={}){
     }
     case 'battle': {
       const member=await groupTarget(session,body.targetJid)
-      const r=await battle(jid,member.jid,{expectedHp:body.expectedHp})
+      const r=await battle(jid,member.jid,{expectedHp:body.expectedHp,useLiveHp:body.useLiveHp===true})
       if(r?.ok){if(r.winner?.jid===jid)await progressDailyMission(jid,'battle').catch(()=>{});if(session.chatJid)await progressGroupMission(session.chatJid,jid,'battle').catch(()=>{})}
       return withTargetMeta(r,member)
     }
