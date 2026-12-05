@@ -3,6 +3,11 @@ import {db,ensureUser,grantExpInTransaction,petMaxHp,petMaxEnergy} from './db.js
 import {DAILY_V3_START,DAILY_MAIN_TYPES,dailyV3MainMissions,dailyV3SpecialMission,dailySpecialActivity,DAILY_V2_REWARD_START,DAILY_V2_COMPLETION,dailyV2RebalancedRewards,DAILY_V2_SCALED_START,dailyV2ScaledRewards,dailyV2ScaledBudget,DAILY_V2_SCALED_STREAK} from './daily-mission-rotation.js'
 import {rebootEconomyEnabled,V2_EVENT_BUDGET} from './reboot-economy-policy.js'
 
+function assertDailyDatabaseMode(databaseName){
+ if(databaseName==='alpha_prod_v2'&&!rebootEconomyEnabled())
+   throw new Error('Missões bloqueadas: alpha_prod_v2 exige a economia V2.')
+}
+
 const TYPES=[...DAILY_MAIN_TYPES,'legend_raid']
 const MAIN=[...DAILY_MAIN_TYPES]
 const DEFINITIONS=[
@@ -60,6 +65,8 @@ async function tx(fn){
 }
 
 export async function initDailyV2(){
+ const {rows:[database]}=await db.query('SELECT current_database() AS database_name')
+ assertDailyDatabaseMode(database.database_name)
  await db.query(`
    ALTER TABLE daily_missions ADD COLUMN IF NOT EXISTS reward_xp INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE daily_missions ADD COLUMN IF NOT EXISTS reward_pet_xp INTEGER NOT NULL DEFAULT 0;
@@ -94,17 +101,71 @@ export async function initDailyV2(){
  try{await runDailyV2SmokeTest()}catch(err){console.error('[DAILY V2 SMOKE FAIL]',err?.stack||err)}
 }
 
+function matchesScaledMission(row,expected,level){
+ return Boolean(row&&expected&&row.title===expected.title&&Number(row.target)===expected.target
+   &&Number(row.reward_cash)===expected.cash&&Number(row.reward_xp)===expected.xp
+   &&Number(row.reward_pet_xp)===expected.petXp&&Number(row.reward_box)===0
+   &&Number(row.level_snapshot)===level&&Number(row.money_factor)===1&&Number(row.xp_factor)===1)
+}
+
+async function ensureScaledBoard(c,jid,today,currentLevel,rows){
+ const level=Number(rows.find(row=>Number(row.level_snapshot)>0)?.level_snapshot||currentLevel)
+ const plan=dailyV2ScaledRewards([...dailyV3MainMissions(today),dailyV3SpecialMission(today,level)],level)
+   .map(m=>({...m,petXp:Math.round(m.petXp*(m.type==='legend_raid'?1:XP[levelTier(level)]))}))
+ const expected=new Map(plan.map(m=>[m.type,m]))
+ const saved=new Map(rows.map(row=>[row.mission_type,row]))
+ const mismatches=plan.filter(m=>!matchesScaledMission(saved.get(m.type),m,level))
+ const blocked=new Set()
+ if(!mismatches.length)return {today,level,expected,blocked}
+
+ const activities=(await c.query(`
+   SELECT activity_type,SUM(amount) AS total FROM daily_activity_events
+   WHERE jid=$1 AND day_key=$2 GROUP BY activity_type`,[jid,today])).rows
+ const totals=new Map(activities.map(a=>[a.activity_type,Number(a.total)]))
+ // Take existing row locks in the same order as the claim query.
+ for(const m of mismatches.sort((a,b)=>a.type.localeCompare(b.type))){
+   const old=saved.get(m.type)
+   const activity=m.type==='legend_raid'?dailySpecialActivity(m.title):m.type
+   const proven=Math.min(m.target,Math.max(0,totals.get(activity)||0))
+   if(old?.claimed){
+     // Keep the historical receipt and never claim it again.
+     if(proven<m.target)blocked.add(m.type)
+     continue
+   }
+   await c.query(`
+     INSERT INTO daily_missions
+       (jid,day_key,mission_type,title,target,reward_cash,reward_xp,reward_pet_xp,reward_box,level_snapshot,money_factor,xp_factor,progress)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,0,$9,1,1,$10)
+     ON CONFLICT(jid,day_key,mission_type) DO UPDATE
+     SET title=EXCLUDED.title,target=EXCLUDED.target,reward_cash=EXCLUDED.reward_cash,
+         reward_xp=EXCLUDED.reward_xp,reward_pet_xp=EXCLUDED.reward_pet_xp,reward_box=0,
+         level_snapshot=EXCLUDED.level_snapshot,money_factor=1,xp_factor=1,
+         progress=CASE WHEN daily_missions.title=EXCLUDED.title
+           THEN LEAST(EXCLUDED.target,GREATEST(daily_missions.progress,EXCLUDED.progress)) ELSE EXCLUDED.progress END
+     WHERE NOT daily_missions.claimed`,
+     [jid,today,m.type,m.title,m.target,m.cash,m.xp,m.petXp,level,proven])
+ }
+ return {today,level,expected,blocked}
+}
+
 async function ensureRows(c,jid){
  const today=nowDay()
- // Nível e presença das seis missões em um único round-trip ao Neon.
- const ur=await c.query(`
-   SELECT u.level,
+ const scaled=scaledDay(today)
+ const ur=await c.query(scaled?`
+   SELECT u.level,current_database() AS database_name,
+     COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.created_at,m.mission_type)
+       FROM daily_missions m WHERE m.jid=u.jid AND m.day_key=$2 AND m.mission_type=ANY($3::text[])), '[]'::jsonb) AS mission_rows
+   FROM users u WHERE u.jid=$1
+ `:`
+   SELECT u.level,current_database() AS database_name,
      (SELECT COUNT(*)::integer FROM daily_missions
        WHERE jid=$1 AND day_key=$2 AND mission_type=ANY($3::text[])) AS mission_count
    FROM users u WHERE u.jid=$1
  `,[jid,today,TYPES])
  if(!ur.rows.length)throw new Error('Jogador não encontrado para missões diárias.')
+ assertDailyDatabaseMode(ur.rows[0].database_name)
  const level=Number(ur.rows[0].level||1),tier=levelTier(level)
+ if(scaled)return ensureScaledBoard(c,jid,today,level,ur.rows[0].mission_rows)
  if(Number(ur.rows[0].mission_count||0)===6)return {today,level,tier}
  const special=today>=DAILY_V3_START
    ?dailyV3SpecialMission(today,level)
@@ -115,7 +176,7 @@ async function ensureRows(c,jid){
  // ensureRows retorna antes daqui. O novo quadro começa em 14/11.
  const base=[...(today>=DAILY_V3_START?dailyV3MainMissions(today):dailyRotatedDefinitions(today)),special]
  const rebalanced=rebalancedDay(today)
- const insert=scaledDay(today)?dailyV2ScaledRewards(base,level):rebalanced?dailyV2RebalancedRewards(base):base
+ const insert=rebalanced?dailyV2RebalancedRewards(base):base
  for(const m of insert){
    const cash=rebootEconomyEnabled()?V2_EVENT_BUDGET.dailyMissionCash[m.type]
      :Math.round(m.cash*(m.type==='legend_raid'?1:MONEY[tier]))
@@ -144,12 +205,12 @@ export async function getDailyMissionsV2(jid){
      progress,claimed,level_snapshot FROM daily_missions
      WHERE jid=$1 AND day_key=$2 AND mission_type=ANY($3::text[])
      ORDER BY CASE mission_type WHEN 'battle' THEN 1 WHEN 'dungeon' THEN 2 WHEN 'work' THEN 3 WHEN 'pet_train' THEN 4 WHEN 'boss_damage' THEN 5 WHEN 'raid_damage' THEN 6 WHEN 'game' THEN 7 WHEN 'shop' THEN 8 ELSE 9 END`,
-     [jid,ctx.today,TYPES])).rows
+     [jid,ctx.today,ctx.expected?[...ctx.expected.keys()]:TYPES])).rows
    const streak=(await c.query('SELECT streak FROM daily_streaks WHERE jid=$1',[jid])).rows[0]?.streak||0
    const already=(await c.query("SELECT 1 FROM daily_reward_claims WHERE jid=$1 AND day_key=$2 AND reward_type='all_five'",[jid,ctx.today])).rowCount>0
    if(rebalancedDay(ctx.today)){
      const bonusClaimed=(await c.query("SELECT 1 FROM daily_reward_claims WHERE jid=$1 AND day_key=$2 AND reward_type='all_six'",[jid,ctx.today])).rowCount>0
-     const bonus=completionFor(ctx.today,Number(rows[0]?.level_snapshot||ctx.level))
+     const bonus=completionFor(ctx.today,ctx.expected?ctx.level:Number(rows[0]?.level_snapshot||ctx.level))
      return {day:ctx.today,missions:rows,streak:Number(streak),bonusItem:bonus.item,bonusQty:bonus.fragments,bonusCash:bonus.cash,bonusXp:bonus.xp,bonusBoxId:bonus.boxId||null,bonusBoxQty:bonus.boxQty||0,bonusClaimed,bonusAllSix:true}
    }
    const prize=[['caixa_rara',1],['caixa_rara',2],['caixa_epica',1],['caixa_epica',2],['caixa_epica',3]][levelTier(Number(rows.find(x=>x.mission_type!=='legend_raid')?.level_snapshot||ctx.level))]
@@ -237,7 +298,11 @@ function nextMark(streak,claimDay=nowDay()){
 
 export async function claimDailyV2(jid){
  await ensureUser(jid)
- return tx(async c=>claimDailyInTx(c,jid,nowDay()))
+ return tx(async c=>{
+   const {rows:[database]}=await c.query('SELECT current_database() AS database_name')
+   assertDailyDatabaseMode(database.database_name)
+   return claimDailyInTx(c,jid,nowDay())
+ })
 }
 
 export async function progressDailyMissionV2(jid,type,amount=1,sourceKey=null,options={}){
@@ -267,8 +332,8 @@ export async function progressDailyMissionV2(jid,type,amount=1,sourceKey=null,op
        :[type]
    for(const target of targets){
      const updated=await c.query(`UPDATE daily_missions SET progress=LEAST(target,progress+$1)
-       WHERE jid=$2 AND day_key=$3 AND mission_type=$4
-       RETURNING mission_type,progress,target`,[amount,jid,ctx.today,target])
+       WHERE jid=$2 AND day_key=$3 AND mission_type=$4 AND (NOT $5::boolean OR NOT claimed)
+       RETURNING mission_type,progress,target`,[amount,jid,ctx.today,target,Boolean(ctx.expected)])
      if(updated.rows[0])changes.push(updated.rows[0])
    }
    const daily=await claimDailyInTx(c,jid,ctx.today)
@@ -281,9 +346,12 @@ export async function claimDailyMissionsV2(jid){
  return tx(async c=>{
    const ctx=await ensureRows(c,jid)
    const rebalanced=rebalancedDay(ctx.today)
-   const ready=(await c.query(`SELECT * FROM daily_missions WHERE jid=$1 AND day_key=$2
+   const board=(await c.query(`SELECT * FROM daily_missions WHERE jid=$1 AND day_key=$2
       AND mission_type=ANY($3::text[]) ORDER BY mission_type FOR UPDATE`,
-      [jid,ctx.today,TYPES])).rows.filter(m=>!m.claimed&&Number(m.progress)>=Number(m.target))
+      [jid,ctx.today,ctx.expected?[...ctx.expected.keys()]:TYPES])).rows
+   if(ctx.expected&&(board.length!==ctx.expected.size||board.some(m=>!m.claimed&&!matchesScaledMission(m,ctx.expected.get(m.mission_type),ctx.level))))
+     throw new Error('Quadro V2 inconsistente. Reabra as missões para consultar o progresso.')
+   const ready=board.filter(m=>!m.claimed&&Number(m.progress)>=Number(m.target))
    let cash=0,exp=0,petXp=0,claimed=0,boxes=0
    const drops=[]
    for(const m of ready){
@@ -297,15 +365,16 @@ export async function claimDailyMissionsV2(jid){
    }
    const all=(await c.query(`SELECT COUNT(*)::integer AS total FROM daily_missions WHERE jid=$1 AND day_key=$2
      AND mission_type=ANY($3::text[]) AND claimed=TRUE`,[jid,ctx.today,MAIN])).rows[0]?.total===5
+     &&!MAIN.some(type=>ctx.blocked?.has(type))
    if(rebalanced){
      const complete=Number((await c.query(`SELECT COUNT(*)::integer AS total FROM daily_missions WHERE jid=$1 AND day_key=$2
        AND mission_type=ANY($3::text[]) AND claimed=TRUE`,[jid,ctx.today,TYPES])).rows[0]?.total)===6
-     if(complete){
+     if(complete&&!ctx.blocked?.size){
        const mark=await c.query(`INSERT INTO daily_reward_claims(jid,day_key,reward_type)
          VALUES($1,$2,'all_six') ON CONFLICT DO NOTHING RETURNING jid`,[jid,ctx.today])
        if(mark.rowCount){
          const frozen=(await c.query('SELECT level_snapshot FROM daily_missions WHERE jid=$1 AND day_key=$2 ORDER BY mission_type LIMIT 1',[jid,ctx.today])).rows[0]
-         const bonus=completionFor(ctx.today,Number(frozen?.level_snapshot||ctx.level))
+         const bonus=completionFor(ctx.today,ctx.expected?ctx.level:Number(frozen?.level_snapshot||ctx.level))
          cash+=bonus.cash;exp+=bonus.xp
          await creditBox(c,jid,bonus.item,bonus.fragments)
          drops.push(bonus.fragments+'x Fragmento Universal de Raid')
