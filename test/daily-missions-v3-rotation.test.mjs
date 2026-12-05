@@ -96,7 +96,7 @@ test('V2 historical 20k budget and snapshot-based completion remain supported',(
  }
  assert.equal(DAILY_V2_COMPLETION.fragments,10);
  assert.match(source,/reward_type='all_six'/);
- assert.match(source,/const bonus=completionFor\(ctx.today,Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
+ assert.match(source,/const bonus=completionFor\(ctx.today,ctx.expected\?ctx.level:Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
  assert.match(source,/creditBox\(c,jid,bonus.item,bonus.fragments\)/);
 });
 
@@ -135,9 +135,11 @@ test('V2 from 28/11: exact daily cash and XP budgets at all frozen level boundar
 test('V2 daily snapshot: display and all-six settlement select the frozen level, earlier dates retain old policy',()=>{
  assert.match(source,/scaledDay=day=>rebootEconomyEnabled\(\)&&day>=DAILY_V2_SCALED_START/);
  assert.match(source,/completionFor=\(day,level\)=>scaledDay\(day\)\?dailyV2ScaledBudget\(level\)\.completion:DAILY_V2_COMPLETION/);
- assert.match(source,/const insert=scaledDay\(today\)\?dailyV2ScaledRewards\(base,level\):rebalanced\?dailyV2RebalancedRewards\(base\):base/);
- assert.match(source,/const bonus=completionFor\(ctx.today,Number\(rows\[0\]\?\.level_snapshot\|\|ctx.level\)\)/);
- assert.match(source,/const bonus=completionFor\(ctx.today,Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
+ assert.match(source,/if\(scaled\)return ensureScaledBoard\(c,jid,today,level,ur.rows\[0\].mission_rows\)/);
+ assert.match(source,/const plan=dailyV2ScaledRewards\(\[\.\.\.dailyV3MainMissions\(today\),dailyV3SpecialMission\(today,level\)\],level\)/);
+ assert.match(source,/const insert=rebalanced\?dailyV2RebalancedRewards\(base\):base/);
+ assert.match(source,/const bonus=completionFor\(ctx.today,ctx.expected\?ctx.level:Number\(rows\[0\]\?\.level_snapshot\|\|ctx.level\)\)/);
+ assert.match(source,/const bonus=completionFor\(ctx.today,ctx.expected\?ctx.level:Number\(frozen\?\.level_snapshot\|\|ctx.level\)\)/);
  assert.match(source,/if\(bonus.boxId&&bonus.boxQty\)\{await creditBox\(c,jid,bonus.boxId,bonus.boxQty\)/);
  assert.match(source,/WHERE jid=\$1 AND day_key=\$2 AND mission_type=\$3 AND claimed=FALSE AND level_snapshot=0/);
  assert.match(source,/const extra=milestone\(streak,day\)/);

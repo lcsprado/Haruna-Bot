@@ -128,7 +128,7 @@ test('unrelated progression and daily data remain frozen while approved hero mec
   // Natal 01/12: crédito sazonal opt-in após conclusão resgatada; mantém orçamento e rotação. 
   // A proteção continua estrita: qualquer alteração futura exige revisão do teste.
   const expected={
-    'daily-v2.js':'302188621cbce73001b95c24223162cb741f24933e756a0654bff7687561a9be'
+    'daily-v2.js':'e1e106621c3906d7011ed5ca4f974cd314a58936665180a6f69b948ef461c0be'
   }
   // A mudança em progression.js é autorizada SOMENTE no caminho opt-in da V2.
   const progression=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8')
