@@ -410,7 +410,9 @@ test('PWA rivalry actions are echoed with real opponents and dedicated duel UI',
   }
   const battleRoute=webApi.slice(webApi.indexOf("case 'battle': {"),webApi.indexOf("case 'petduel': {"))
   assert.match(battleRoute,/const member=await groupTarget\(session,body.targetJid\)/)
-  assert.match(battleRoute,/const r=await battle\(jid,member.jid,\{expectedHp:body.expectedHp\}\)/)
+  assert.match(battleRoute,/const r=await battle\(jid,member.jid,\{expectedHp:body.expectedHp,useLiveHp:body.useLiveHp===true\}\)/)
+  assert.ok(app.includes('DUELAR COM HP ATUAL'),'stale preview must offer explicit live HP confirmation')
+  assert.ok(app.includes("useLiveHp:x.dataset.liveHp==='1'"),'confirmation must use the selected target button')
   assert.match(battleRoute,/return withTargetMeta\(r,member\)/)
   assert.match(webApi,/return \{\.\.\.result,targetJid,targetName\}/)
   assert.ok(webApi.includes("text='⚔️ *DUELO RPG*"),'battle activity must use a real duel message instead of raw action code')
