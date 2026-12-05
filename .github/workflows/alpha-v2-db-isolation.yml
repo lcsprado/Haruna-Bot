@@ -1,0 +1,37 @@
+name: Alpha V2 database write isolation
+on:
+  pull_request:
+    paths:
+      - 'src/neon/db.js'
+      - 'src/neon/index.js'
+      - 'src/neon/reboot-classes-policy.js'
+      - 'test/alpha-v2-db-isolation.test.mjs'
+      - '.github/workflows/alpha-v2-db-isolation.yml'
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: local_fixture_password
+          POSTGRES_DB: alpha_prod_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture -d alpha_prod_v2"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --check src/neon/db.js && node --check src/neon/index.js
+      - run: node --test test/reboot-classes-policy.test.mjs test/alpha-v2-db-isolation.test.mjs
+        env:
+          TEST_ALPHA_ISOLATION_DATABASE_URL: postgresql://fixture:local_fixture_password@127.0.0.1:5432/alpha_prod_v2
