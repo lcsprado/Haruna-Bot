@@ -2,8 +2,8 @@
 import {v2RaidWeaponOrigins} from './v2-raid-weapon-builds.js'
 const allowedIds=new Set(Object.keys(v2RaidWeaponOrigins(true)))
 const verifiedJid=/^\d{10,15}@s\.whatsapp\.net$/
-export function canUseRaidGrant({enabled,isOwner,isGroup}){
- return enabled===true&&isOwner===true&&isGroup===false
+export function canUseRaidGrant({enabled,isOwner,isGroup,chat}){
+ return enabled===true&&isOwner===true&&isGroup===false&&typeof chat==='string'&&/^\d{10,20}@(s\.whatsapp\.net|lid)$/.test(chat)
 }
 export function parseRaidGrant(text){
  const parts=String(text||'').split('|').map(v=>v.trim())
