@@ -1,6 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 06/12 — Diagnóstico de elegibilidade do Machado do Trovão Astral
+- Produção Render #510 (6e20b825), documentação consultada. Catálogo V2 identifica o modelo machado_trovao_astral_20261030. Ausente das origens da Forja Estelar, dos escudos elegíveis e da lista de forja comum da loja; !forjar e !autoforja não o aceitam. Consulta de inventário somente leitura confirmou que a indisponibilidade não decorre de quantidade ou nível das cópias. Sem dados pessoais registrados. Próximo, se aprovado: definir custo/origem de materiais específico do modelo V2 e validar elegibilidade, atributos por estrela, preservação de encantamentos, consumo de cópias e paridade WA/Web antes de publicar. Nenhuma alteração de código, inventário ou deploy.
+
+
 ## 05/12 — Operação administrativa de inventário bloqueada por proteção V2
 - Solicitação individual de transferência de uma unidade existente, sem anúncio e sem crédito monetário. Quatro documentos consultados, Render oficial #510 live. Identidades, unidade única sem equipamento ativo, evolução, vínculo ou oferta pendente verificadas em leitura. Tentativa de transação atômica rejeitada pelo PG Editor com read-only transaction; releitura confirmou ausência de alteração ou recibo. Não repetir via operações separadas nem desativar default_transaction_read_only global. Rotina histórica ADMIN_INVENTORY_PATCH não oferece transferência atômica e exigiria reinícios; descartada. Próximo: sessão administrativa explicitamente habilitada para escrita, operação atômica com recibo idempotente e releitura; dados individuais não registrados no repositório. Sem alteração de código ou publicação.
 
