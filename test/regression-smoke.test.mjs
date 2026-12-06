@@ -618,3 +618,51 @@ test('web raids run server-side and survive browser timer suspension',()=>{
   assert.ok(index.includes('if(raidRunCurrent(runKey,token)) raidRuns.delete(runKey)'),'stale runner must not delete its replacement')
   assert.ok(index.includes('raidAutoRetryAt.set(runKey,Date.now()+5000)'),'temporary Raid errors must schedule automatic recovery')
 })
+
+
+test('V2 raid weapon resale follows approved tiers for every old and new variant',async()=>{
+  const {rebootResaleUnit}=await import('../src/neon/reboot-sale-policy.js')
+  const {RAID_WEAPON_BUILD_TIERS}=await import('../src/neon/v2-raid-weapon-builds.js')
+  const expected={15:14400,20:17000,25:23000,30:26400,40:35000,50:45000,60:55000,65:65000,70:75000}
+  assert.equal(RAID_WEAPON_BUILD_TIERS.length,9)
+  for(const tier of RAID_WEAPON_BUILD_TIERS){
+    const ids=[...Object.values(tier.existing),...tier.weapons.map(w=>w.id)]
+    assert.equal(new Set(ids).size,4)
+    for(const id of ids){
+      const rarity=tier.level<40?'epic':'legendary'
+      for(const price of [0,52800,'0']){
+        const item={id,category:'weapon',rarity,price,sellable:true}
+        assert.equal(rebootResaleUnit(item,{enabled:true}),expected[tier.level],id)
+        assert.equal(rebootResaleUnit({...item,id:undefined,item_id:id},{enabled:true}),expected[tier.level],id)
+        assert.equal(rebootResaleUnit({...item,sellable:false},{enabled:true}),0)
+        assert.equal(rebootResaleUnit(item,{enabled:false}),null)
+      }
+    }
+  }
+})
+test('V2 superior box weapons and unrelated resale remain isolated',async()=>{
+  const {rebootResaleUnit,rebootBoxCashRange,rebootBoxBatchLimit}=await import('../src/neon/reboot-sale-policy.js')
+  const {LEGENDARY_BOX_GEAR}=await import('../src/neon/legendary-box-gear.js')
+  const sell=(id,category,rarity,price=0,sellable=true)=>rebootResaleUnit({id,category,rarity,price,sellable},{enabled:true})
+  for(const gear of LEGENDARY_BOX_GEAR){
+    assert.equal(sell(gear.id,gear.category,'legendary'),gear.category==='weapon'?90000:8000)
+  }
+  assert.equal(sell('martelo_golem','weapon','legendary'),8000)
+  assert.equal(sell('foice_eclipse_mistico_20261030','weapon','legendary'),8000)
+  assert.equal(sell('excalibur','weapon','legendary',0,false),0)
+  assert.equal(sell('espada_flamas','weapon','epic',24000),12000)
+  assert.equal(sell('fragmento_caos','special','legendary'),100)
+  assert.equal(sell('other','armor','epic'),2000)
+  assert.throws(()=>sell('excalibur','weapon','legendary',-1),RangeError)
+  assert.deepEqual(rebootBoxCashRange('caixa_epica',[1,2],{enabled:true}),[800,2000])
+  assert.equal(rebootBoxBatchLimit({enabled:true}),25)
+})
+test('V2 resale previews and individual and batch settlement use shared price policy',()=>{
+  assert.ok(db.includes('r.sell_unit=rebootResaleUnit(r,{enabled:true})'))
+  for(const name of ['sellItem','sellItemsBatch']){
+    const start=db.indexOf('export async function '+name+'(')
+    const end=db.indexOf('export async function ',start+1)
+    assert.ok(start>=0)
+    assert.ok(db.slice(start,end<0?undefined:end).includes('unit=rebootResaleUnit(item,{enabled:true})'))
+  }
+})
