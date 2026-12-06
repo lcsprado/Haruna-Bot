@@ -1,6 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 06/12 — PR #511: habilitação da Forja Estelar Astral V2 em homologação
+- Dono aprovou habilitar o Machado do Trovão Astral. Branch fix/astral-weapon-forge-v2-20261206, base ddcd2830, candidato 11ad78584733410478b2ef2ec6485a066ac3dc01. Decisão técnica: modelo da Caixa Lendária com ATK base 152, usar Essência do Eclipse da Raid 70, 30/50/80/120, cópias Lv.10, progressão lendária existente, exclusivamente V2. Origem compartilhada de forja manual, auto e cálculo de atributos, CASE SQL de material alinhado; Web usa mesmo motor manual. Testes específicos incorporados à suite existente de autoforja. CI inicial do candidato anterior: regressão de auto e loja aprovada (20 testes); candidato atual 16 success, 8 queued, 17 in_progress, 1 skipped, nenhum failure até a consulta. PR #511 draft, sem merge/deploy e sem alterações de inventário, drops, atributos base ou dados. Render oficial permanece #510. Próximo: conferir CI do candidato final, validar risco de atividade antes de publicar, confirmar SHA live e testar consulta de elegibilidade sem consumir itens; rollback #510. Sem dados individuais no repositório.
+
+
 ## 06/12 — Diagnóstico de elegibilidade do Machado do Trovão Astral
 - Produção Render #510 (6e20b825), documentação consultada. Catálogo V2 identifica o modelo machado_trovao_astral_20261030. Ausente das origens da Forja Estelar, dos escudos elegíveis e da lista de forja comum da loja; !forjar e !autoforja não o aceitam. Consulta de inventário somente leitura confirmou que a indisponibilidade não decorre de quantidade ou nível das cópias. Sem dados pessoais registrados. Próximo, se aprovado: definir custo/origem de materiais específico do modelo V2 e validar elegibilidade, atributos por estrela, preservação de encantamentos, consumo de cópias e paridade WA/Web antes de publicar. Nenhuma alteração de código, inventário ou deploy.
 
