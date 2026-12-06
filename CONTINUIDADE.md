@@ -1,6 +1,11 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 06/12 — Diagnóstico de revenda de armas lendárias V2 (proposta, sem implementação)
+- Dono relatou revenda muito baixa. Quatro documentos consultados, HEAD 03e5bacd, Render oficial #511 live ed3febd6. Leitura Aiven alpha_prod_v2: 28 armas lendárias cadastradas, todas preço-base zero, 25 vendáveis; 12 unidades em inventários agregados. Código publicado src/neon/reboot-sale-policy.js: preço positivo retorna 50%, drop lendário sem preço R$8.000, épico R$2.000; db.js usa política V2 na prévia e venda individual/lote. Exemplos de épicas antigas com preço cadastrado: Ceifadora R$14.400, Kurogane R$23.000, Muramasa R$26.400, enquanto novas épicas sem preço retornam R$2.000. Não é falha de cadastro nem justificativa para restaurar valores V1.
+- Proposta não aprovada: armas lendárias de Raid 40/50/60/65/70 por R$35k/45k/55k/65k/75k, variantes do mesmo nível iguais; armas de caixa lendária R$90k. Estoque agregado atual teria valor-base teórico R$630k vs R$96k, antes de restrições e reembolso de aprimoramentos; não equivale a dinheiro imediatamente disponível. Avaliar volume de drops, economia e demais origens separadamente. Preservar itens protegidos, materiais, armaduras, reembolso, cópia equipada, venda em lote e paridade WA/Web. Sem alteração funcional, dados, preços, PR ou deploy; aguarda aprovação do balanceamento. Próximo: validar simulação de emissão por Raid e casos de teste antes de implementar. Não registrar dados individuais.
+
+
 ## 06/12 — Preferência do proprietário para concessões administrativas
 - O proprietário esclareceu que deseja retomar a operação direta pelo assistente, sem mensagem ao destinatário ou grupo, com item normal no inventário e registro administrativo interno preservado (sem simular recibo de Raid). PR #512 em homologação é alternativa privada operada pelo proprietário, não restaura a escrita direta do conector. Não interpretar a preferência como autorização para remover proteção #506, abrir endpoint sem autenticação ou publicar o PR. Próximo: avaliar canal administrativo separado e autorizado; preservar a pendência individual, sem nova concessão ou alteração de produção nesta etapa.
 
