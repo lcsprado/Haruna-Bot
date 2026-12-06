@@ -137,3 +137,6 @@ test('quote invalida apos mudanca do saldo, material, nivel ou quantidade',()=>{
   if(q?.canExecute)assert.notEqual(q.quoteKey,p.quoteKey,JSON.stringify(diff))
  }
 })
+
+// Keep the Astral regression in the existing inventory-forge CI suite.
+import './astral-weapon-forge-v2.test.mjs'
