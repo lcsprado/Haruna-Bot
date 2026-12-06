@@ -1,6 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 06/12 — Preferência do proprietário para concessões administrativas
+- O proprietário esclareceu que deseja retomar a operação direta pelo assistente, sem mensagem ao destinatário ou grupo, com item normal no inventário e registro administrativo interno preservado (sem simular recibo de Raid). PR #512 em homologação é alternativa privada operada pelo proprietário, não restaura a escrita direta do conector. Não interpretar a preferência como autorização para remover proteção #506, abrir endpoint sem autenticação ou publicar o PR. Próximo: avaliar canal administrativo separado e autorizado; preservar a pendência individual, sem nova concessão ou alteração de produção nesta etapa.
+
+
 ## 06/12 — PR #512: canal administrativo privado de armas de Raid V2
 - Dono aprovou corrigir a limitação administrativa introduzida pelo isolamento #506. Quatro documentos e produção #511 consultados. PG Editor usa sessão somente leitura e não oferece seleção de papel escritor separado; não alterar configuração global nem usar patch legado. Alternativa implementada no PR #512 draft, branch fix/v2-private-raid-admin-grant-20261206, base 98d987a6, candidato 3789bd3719f7ebbfa4d950816d42be8fdde3cbc3. Comando privado !dararmaraid ID | nome exato, proprietário V2 verificado, prévia e confirmação, identidade única PN, somente arma ausente do catálogo de novas armas de Raid V2, uma unidade, transação com auditoria e recibo idempotente, sem anúncio ao grupo nem saldo. Cinco arquivos, cinco testes sintéticos incluídos na regressão padrão. CI iniciado; homologação final e teste PostgreSQL real pendentes. Não restaura escrita arbitrária pelo conector e exige comando do proprietário. Sem merge, publicação, concessão ou mudança de permissões. Próximo: conferir CI, testar transação em banco descartável, obter autorização de publicação e validar produção sem conceder itens para teste. Nenhum identificador pessoal registrado.
 
