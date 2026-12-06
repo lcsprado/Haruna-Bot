@@ -2511,6 +2511,8 @@ const EQUIPMENT_MAX_LEVEL=10
 export const FORGE_STAR_MATERIALS=Object.freeze([0,30,50,80,120])
 export const RAID_WEAPON_FORGE_ORIGINS=Object.freeze({
 ...v2RaidWeaponOrigins(classesOnlyRebootEnabled()),
+// Caixa Lendária V2: arma superior à Raid 70; material da faixa máxima, sem alterar drops.
+...(classesOnlyRebootEnabled()?{machado_trovao_astral_20261030:{raidLevel:70,materialId:'essencia_eclipse',materialName:'Essência do Eclipse'}}:{}),
 foice_carmesim:{raidLevel:15,materialId:'escama_vulcanica',materialName:'Escama Vulcânica'},
 lanca_solar:{raidLevel:20,materialId:'olho_abissal',materialName:'Olho Abissal'},
 garras_vazio:{raidLevel:25,materialId:'nucleo_titan',materialName:'Núcleo do Titã'},
@@ -2640,6 +2642,7 @@ WHEN 'machado_tita' THEN 'fragmento_caos'
 WHEN 'foice_abismo' THEN 'coroa_abissal'
 WHEN 'espada_aurora' THEN 'coroa_abissal'
 WHEN 'exterminadora_eclipse' THEN 'essencia_eclipse'
+WHEN 'machado_trovao_astral_20261030' THEN 'essencia_eclipse'
 WHEN 'manto_fenix' THEN 'escama_vulcanica'
 WHEN 'couraca_vulcanica' THEN 'olho_abissal'
 WHEN 'armadura_vazio' THEN 'nucleo_titan'
