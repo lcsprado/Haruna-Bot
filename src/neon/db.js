@@ -1,6 +1,7 @@
 import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
+import {previewRaidGrant,applyRaidGrant} from './v2-admin-raid-grant.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
 import {readGatheringOverlap,gatheringBonus} from './gathering-event-v2.js'
 import crypto from 'node:crypto'
@@ -4086,6 +4087,14 @@ WHERE jid=$1
 RETURNING hp,max_hp
 `,[jid])
 return rows[0]
+}
+export async function ownerPreviewRaidWeaponGrant(input){
+ if(!classesOnlyRebootEnabled())throw new Error('Operação disponível apenas na V2.')
+ return previewRaidGrant(db,input)
+}
+export async function ownerConfirmRaidWeaponGrant(quote,requestKey,actorJid){
+ if(!classesOnlyRebootEnabled())throw new Error('Operação disponível apenas na V2.')
+ return transaction(client=>applyRaidGrant(client,quote,requestKey,actorJid))
 }
 export async function ownerGrantItem(jid, itemId, qty=1) {
 assertRebootItemAllowed(itemId)
