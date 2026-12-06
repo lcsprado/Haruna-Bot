@@ -21,8 +21,9 @@ function fixture({matches=[{jid,push_name:valid.name}],quantity=0}={}){
  return {db,counts:()=>({quantity,audits}),setQuantity:q=>{quantity=q}}
 }
 test('Raid admin grant is private, verified owner and V2 only',()=>{
- assert.equal(canUseRaidGrant({enabled:true,isOwner:true,isGroup:false}),true)
- for(const opts of [{enabled:false,isOwner:true,isGroup:false},{enabled:true,isOwner:false,isGroup:false},{enabled:true,isOwner:true,isGroup:true}])assert.equal(canUseRaidGrant(opts),false)
+ assert.equal(canUseRaidGrant({enabled:true,isOwner:true,isGroup:false,chat:actor}),true)
+ for(const opts of [{enabled:false,isOwner:true,isGroup:false},{enabled:true,isOwner:false,isGroup:false},{enabled:true,isOwner:true,isGroup:true}])assert.equal(canUseRaidGrant({...opts,chat:actor}),false)
+ assert.equal(canUseRaidGrant({enabled:true,isOwner:true,isGroup:false,chat:'status@broadcast'}),false)
  assert.deepEqual(parseRaidGrant(itemId+' | Jogador Teste'),valid)
  assert.throws(()=>parseRaidGrant('pecados_lostvayne | Jogador Teste'))
  assert.throws(()=>parseRaidGrant(itemId+' | A | B'))
