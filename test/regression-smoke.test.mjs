@@ -618,3 +618,5 @@ test('web raids run server-side and survive browser timer suspension',()=>{
   assert.ok(index.includes('if(raidRunCurrent(runKey,token)) raidRuns.delete(runKey)'),'stale runner must not delete its replacement')
   assert.ok(index.includes('raidAutoRetryAt.set(runKey,Date.now()+5000)'),'temporary Raid errors must schedule automatic recovery')
 })
+
+import './v2-private-raid-admin-grant.test.mjs'

@@ -1,4 +1,5 @@
 import {handleNatalCommand} from './natal-alpha-menu.js'
+import {canUseRaidGrant,parseRaidGrant} from './v2-admin-raid-grant.js'
 import {potionHpReceipt} from './potion-hp-receipt.js'
 import {sellQuantityOptions} from './inventory-sell-menu-copy.js'
 import {V2_MARKET_MAX_PRICE} from './reboot-assets-policy.js'
@@ -51,7 +52,7 @@ deposit, withdraw, transfer, getShop, buyItem, buyRaidFragmentBoxes, purchaseSer
 equipItem, getEquipmentInfo, equipmentStatsAtLevel, sellDuplicateEquipment, listUpgradeableEquipment, listUpgradeableCopies, upgradeEquipment, listStarForgeEquipment, forgeEquipmentStar, listAutoForgeInventoryOptions, getAutoForgeInventoryQuote, executeAutoForgeInventory, listShopForge5Equipment, getShopForge5Quote, completeShopForge5, usePotion, usePetPotion, usePetEnergyItem, useXpConsumable, getXpBuffStatus, getCombatProfile, setPlayerClass, battle, combatLeaderboard, claimLevelRewards,
 acquireRuntimeLock, ownerAddBalance, ownerRemoveBalance, ownerAddExp,
 ownerSetBalance, ownerResetBalance, ownerResetExp, ownerResetInventory, ownerResetTotal,
-ownerSetLevel, ownerHeal, ownerGrantItem,
+ownerSetLevel, ownerHeal, ownerGrantItem, ownerPreviewRaidWeaponGrant, ownerConfirmRaidWeaponGrant,
 getGroupLicense, ensureGroupTrial, activateGroupLicense, blockGroupLicense,
 listGroupLicenses, groupLicenseIsActive, getGroupSettings, setGroupSetting,
 getLaunchPrice, setLaunchPrice, getDoubleRewardEvent, startDoubleRewardEvent, stopDoubleRewardEvent, getLuckyBoxEvent,
@@ -4926,6 +4927,16 @@ msg?.message?.buttonsResponseMessage?.selectedButtonId ||
 ''
 const rawInput=String(listSelection || body || '').trim()
 const input=rawInput.toLowerCase()
+if(flow.stage==='admin_raid_grant_confirm'){
+ const permitted=canUseRaidGrant({enabled:classesOnlyRebootEnabled(),isOwner,isGroup,chat})
+ if(!permitted){clearQuickFlow(chat,sender);return true}
+ if(input==='2'||input==='0'){clearQuickFlow(chat,sender);await reply('Operação cancelada.');return true}
+ if(input!=='1'){await reply('Responda 1 para confirmar ou 2 para cancelar.');return true}
+ const result=await ownerConfirmRaidWeaponGrant(flow.data.quote,flow.data.requestKey,sender)
+ clearQuickFlow(chat,sender)
+ await reply(result.applied?'✅ Entrega registrada: '+result.itemName+' ×1 para '+result.name+'.':'Nenhuma unidade adicionada: jogador já possui a arma.')
+ return true
+}
 if(String(flow.stage||'').startsWith('collar_')){
  if(isGroup&&!isOwner&&!(await groupModuleEnabled(chat,'rpg_enabled'))){clearQuickFlow(chat,sender);await reply('🔒 RPG desativado neste grupo.');return true}
  if(getQuickFlow(chat,sender)!==flow)return true
@@ -10968,6 +10979,21 @@ const compactMarketBuy=rawCmdLower.match(/^comprar#(\d+)$/)
 const spacedMarketBuy=rawCmdLower==='comprar' && /^#\d+$/.test(String(args[0]||''))
 if(compactMarketBuy) args.unshift('#'+compactMarketBuy[1])
 const cmd=(compactMarketBuy||spacedMarketBuy)?'compraritem':rawCmdLower
+if(cmd==='dararmaraid'){
+ if(!canUseRaidGrant({enabled:classesOnlyRebootEnabled(),isOwner,isGroup,chat})){
+   if(isOwner&&classesOnlyRebootEnabled()&&isGroup)await sock.sendMessage(sender,{text:'Use a concessão de Raid somente na conversa privada.'})
+   continue
+ }
+ const parsed=parseRaidGrant(args.join(' '))
+ const quote=await ownerPreviewRaidWeaponGrant(parsed)
+ if(quote.quantity>0){await reply('O jogador já possui '+quote.itemName+'. Nenhuma unidade adicionada.');continue}
+ const messageId=String(msg?.key?.id||'')
+ if(!messageId)throw new Error('Mensagem sem identificação; envie novamente.')
+ const requestKey='admin-raid-grant:'+createHash('sha256').update(JSON.stringify([sender,chat,messageId])).digest('hex')
+ setQuickFlow(chat,sender,'admin_raid_grant_confirm',{quote,requestKey},5*60*1000)
+ await reply('Confirmar entrega privada de 1 '+quote.itemName+' para '+quote.name+'?\n1 — Confirmar\n2 — Cancelar')
+ continue
+}
 if(classesOnlyRebootEnabled()&&cmd==='caixaeclipse'){
  if(!miningRuntimeEnabled()) {await reply('Abertura temporariamente indisponível. Sua caixa foi preservada.');continue}
  const r=await openEclipseBox(db,sender,msg?.key?.id?chat+':'+msg.key.id:null)
