@@ -4928,7 +4928,7 @@ msg?.message?.buttonsResponseMessage?.selectedButtonId ||
 const rawInput=String(listSelection || body || '').trim()
 const input=rawInput.toLowerCase()
 if(flow.stage==='admin_raid_grant_confirm'){
- const permitted=canUseRaidGrant({enabled:classesOnlyRebootEnabled(),isOwner,isGroup})
+ const permitted=canUseRaidGrant({enabled:classesOnlyRebootEnabled(),isOwner,isGroup,chat})
  if(!permitted){clearQuickFlow(chat,sender);return true}
  if(input==='2'||input==='0'){clearQuickFlow(chat,sender);await reply('Operação cancelada.');return true}
  if(input!=='1'){await reply('Responda 1 para confirmar ou 2 para cancelar.');return true}
@@ -10980,7 +10980,7 @@ const spacedMarketBuy=rawCmdLower==='comprar' && /^#\d+$/.test(String(args[0]||'
 if(compactMarketBuy) args.unshift('#'+compactMarketBuy[1])
 const cmd=(compactMarketBuy||spacedMarketBuy)?'compraritem':rawCmdLower
 if(cmd==='dararmaraid'){
- if(!canUseRaidGrant({enabled:classesOnlyRebootEnabled(),isOwner,isGroup})){
+ if(!canUseRaidGrant({enabled:classesOnlyRebootEnabled(),isOwner,isGroup,chat})){
    if(isOwner&&classesOnlyRebootEnabled()&&isGroup)await sock.sendMessage(sender,{text:'Use a concessão de Raid somente na conversa privada.'})
    continue
  }
