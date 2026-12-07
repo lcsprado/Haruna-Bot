@@ -1,9 +1,12 @@
 // Economia da fortaleza: dinheiro virtual do TESOURO do clã, sem afetar os atributos dos heróis.
 // Melhorias são concluídas por relógio persistente e aplicadas só em novas guerras.
 import {db} from './db.js';
+import {classesOnlyRebootEnabled} from './reboot-classes-policy.js';
 
 export const CLAN_FORTRESS_MAX_LEVEL=5;
 export const CLAN_FORTRESS_COSTS=Object.freeze([5000000,10000000,18000000,28000000,42000000]);
+// V2: 10 milhões por atributo, 30 milhões para os três; V1 permanece intacta.
+export const V2_CLAN_FORTRESS_COSTS=Object.freeze([250000,750000,1500000,3000000,4500000]);
 export const CLAN_FORTRESS_HOURS=Object.freeze([4,8,12,18,24]);
 export const CLAN_FORTRESS_STATS=Object.freeze(['hp','attack','defense']);
 const FIELDS=Object.freeze({hp:'hp_level',attack:'attack_level',defense:'defense_level'});
@@ -17,12 +20,12 @@ export function clanFortressStats(levels={}){
   return {maxHp:2000+50*hp,attackPct:Number((0.02*attack).toFixed(4)),
     defensePct:Number((0.015*defense).toFixed(4))};
 }
-export function clanFortressOffer(stat,currentLevel){
+export function clanFortressOffer(stat,currentLevel,{enabled=classesOnlyRebootEnabled()}={}){
   if(!CLAN_FORTRESS_STATS.includes(stat))throw new Error('Melhoria de fortaleza inválida.');
   const level=Number(currentLevel)||0;
   if(level>=CLAN_FORTRESS_MAX_LEVEL)return null;
   if(level<0||!Number.isInteger(level))throw new Error('Nível da fortaleza inválido.');
-  return {stat,nextLevel:level+1,cost:CLAN_FORTRESS_COSTS[level],
+  return {stat,nextLevel:level+1,cost:(enabled?V2_CLAN_FORTRESS_COSTS:CLAN_FORTRESS_COSTS)[level],
     durationMs:CLAN_FORTRESS_HOURS[level]*60*60*1000};
 }
 export async function ensureClanFortressSchema(){
