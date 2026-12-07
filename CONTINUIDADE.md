@@ -1,6 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 07/12 — Diagnóstico do painel administrativo: gestão de pets ausente
+- Proprietário informou que o painel admin também não permite ajustar pets. Quatro documentos e HEAD 2c708ee1 consultados; Render #514 live d16d9cd7. Código publicado index.js: !admin > Jogadores dispõe de saldo, EXP, nível do personagem, cura, itens restritos ao catálogo da loja e reset; não há opção de nível/XP de pets. Problema de funcionalidade ausente, distinto do acesso SQL somente leitura. Proposta: ampliar menu proprietário no privado com seleção de jogador/pet, nível alvo 1–100, prévia, confirmação, auditoria, evolução consistente e proteção contra atividade concorrente. Não alterar nível do personagem por engano. Sem alteração de código, dados, permissões ou deploy. Aguarda autorização para implementação.
+
+
 ## 07/12 — Ajuste administrativo de nível de pets solicitado, não executado
 - Proprietário solicitou elevar três pets específicos ao Nv.100. Quatro documentos consultados, HEAD 02b39d16, Render oficial #514 live d16d9cd7. Consulta somente leitura em alpha_prod_v2 encontrou os três exemplares na conta solicitada, sem expedições ativas; sessão PG Editor confirmou transaction_read_only=on. Código publicado limita nível a 100 e XP acumulado a 9.900; ajuste deve usar rotina de evolução para manter atributos derivados e espelhamento de pet ativo, com identificação inequívoca e auditoria. Não há comando administrativo específico publicado localizado. Não desativar proteção #506, não usar patch legado nem reiniciar produção para contornar acesso. Sem alteração de nível, XP, saldo, inventário ou código. Próximo: canal administrativo de escrita expressamente autorizado, isolado e auditável; não registrar identificação individual.
 
