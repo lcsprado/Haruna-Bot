@@ -2542,13 +2542,35 @@ export const RAID_GEAR_FORGE_ORIGINS=Object.freeze({...RAID_WEAPON_FORGE_ORIGINS
 ...Object.fromEntries(PECADOS_GEAR_IDS.map(id=>[id,Object.freeze({raidLevel:75,materialId:COLLAB_FRAGMENT_ITEM,materialName:'Fragmento da Ascensão',collab:true})]))})
 // As estrelas de itens comuns da loja usam o mesmo multiplicador das armas de Raid.
 const SHOP_FORGE5_STATS_IDS=new Set([...REGULAR_SHOP_IDS].filter(id=>['weapon','armor'].includes(EQUIPMENT[id]?.category)&&!RAID_GEAR_FORGE_ORIGINS[id]))
+/* V2: catalogued weapons and armor are forgeable when actually owned.
+   Existing raid origins, shops, collab restrictions and drop pools stay intact. */
+const V2_OTHER_FORGE_TIERS=Object.freeze({
+ colete_vital:'manto_fenix',couraca_predador:'armadura_eclipse',
+ armadura_colosso:'armadura_eclipse',coroa_madrugada:'armadura_eclipse',
+ armadura_golem:'armadura_titan',martelo_golem:'excalibur',
+ armadura_vigia_crepusculo_20261027:'armadura_divina'
+})
+const V2_EXTRA_FORGE_ORIGINS=Object.freeze(classesOnlyRebootEnabled()?Object.fromEntries(
+ Object.entries(EQUIPMENT).filter(([id,gear])=>['weapon','armor'].includes(gear.category)&&
+ !isRebootCollabItemId(id)&&!RAID_GEAR_FORGE_ORIGINS[id]&&!SHOP_FORGE5_STATS_IDS.has(id))
+ .map(([id])=>[id,RAID_GEAR_FORGE_ORIGINS[V2_OTHER_FORGE_TIERS[id]||'exterminadora_eclipse']])
+):{})
+function equipmentForgeOrigin(itemId){
+ return RAID_GEAR_FORGE_ORIGINS[itemId]||V2_EXTRA_FORGE_ORIGINS[itemId]||
+  (classesOnlyRebootEnabled()&&SHOP_FORGE5_STATS_IDS.has(itemId)?{shopStandard:true,materialId:null,materialName:'',raidLevel:null}:null)
+}
+export function listForgeEquipmentIds(){
+ return [...new Set([...Object.keys(RAID_GEAR_FORGE_ORIGINS),...Object.keys(V2_EXTRA_FORGE_ORIGINS),
+  ...(classesOnlyRebootEnabled()?[...SHOP_FORGE5_STATS_IDS]:[]),...ANTI_CRIT_SHIELDS.map(g=>g.id)])]
+  .filter(id=>!classesOnlyRebootEnabled()||!isRebootCollabItemId(id))
+}
 export function equipmentStatsAtLevel(itemId,level=1,stars=1){
 if(classesOnlyRebootEnabled()&&isRebootCollabItemId(itemId))return null
 const eq=EQUIPMENT[itemId]
 if(!eq) return null
 level=Math.max(1,Math.min(EQUIPMENT_MAX_LEVEL,Number(level)||1))
 const multipliers=[1,1.10,1.22,1.36,1.52,1.70,1.90,2.10,2.30,2.50]
-const starLevel=(['weapon','armor'].includes(eq.category)&&(RAID_GEAR_FORGE_ORIGINS[itemId]||SHOP_FORGE5_STATS_IDS.has(itemId))||eq.category==='shield'&&ANTI_CRIT_SHIELDS.some(g=>g.id===itemId)||WEEKLY_GOLEM_V2_GEAR_IDS.includes(itemId)||POCO_ABISMO_GEAR_IDS.includes(itemId)) ?Math.max(1,Math.min(5,Math.trunc(Number(stars)||1))):1
+const starLevel=(['weapon','armor'].includes(eq.category)&&(RAID_GEAR_FORGE_ORIGINS[itemId]||V2_EXTRA_FORGE_ORIGINS[itemId]||SHOP_FORGE5_STATS_IDS.has(itemId))||eq.category==='shield'&&ANTI_CRIT_SHIELDS.some(g=>g.id===itemId)||WEEKLY_GOLEM_V2_GEAR_IDS.includes(itemId)||POCO_ABISMO_GEAR_IDS.includes(itemId)) ?Math.max(1,Math.min(5,Math.trunc(Number(stars)||1))):1
 const starMult=1+.04*(starLevel-1)
 const mult=classesOnlyRebootEnabled()?equipmentGrowthMultiplier(level,starLevel,true,itemId)/starMult:multipliers[level-1]
 return {
@@ -2581,8 +2603,8 @@ return Object.fromEntries(ids.map(id=>{const r=rows.find(x=>x.item_id===id);retu
 }
 export async function listStarForgeEquipment(jid){
 await ensureUser(jid)
-const ids=[...Object.keys(RAID_GEAR_FORGE_ORIGINS),...ANTI_CRIT_SHIELDS.map(g=>g.id)]
-  .filter(id=>!classesOnlyRebootEnabled()||!isRebootCollabItemId(id))
+const ids=listForgeEquipmentIds()
+const extraMaterials=Object.fromEntries(Object.entries({...RAID_GEAR_FORGE_ORIGINS,...V2_EXTRA_FORGE_ORIGINS}).map(([id,origin])=>[id,origin.materialId]))
 const {rows}=await db.query(`
 SELECT inv.item_id,inv.quantity,i.name,i.category,i.rarity,
 (eq.weapon_id=inv.item_id OR eq.armor_id=inv.item_id OR eq.shield_id=inv.item_id) AS equipped,
@@ -2668,15 +2690,17 @@ WHEN 'pecados_armadura_king' THEN 'fragmento_ascensao_pecados_20261024'
 WHEN 'pecados_armadura_diane' THEN 'fragmento_ascensao_pecados_20261024'
 WHEN 'pecados_armadura_gowther' THEN 'fragmento_ascensao_pecados_20261024'
 WHEN 'pecados_armadura_merlin' THEN 'fragmento_ascensao_pecados_20261024'
+ELSE ($3::jsonb ->> inv.item_id)
 END
 WHERE inv.jid=$1 AND inv.quantity>0 AND inv.item_id=ANY($2::text[])
 ORDER BY COALESCE(st.stars,1) DESC,i.name
-`,[jid,ids])
+`,[jid,ids,JSON.stringify(extraMaterials)])
 return rows.map(r=>{
 const shieldForge=r.category==='shield'
-const origin=RAID_GEAR_FORGE_ORIGINS[r.item_id]||(shieldForge?{shieldForge:true,materialName:'',raidLevel:null}:null)
+const origin=equipmentForgeOrigin(r.item_id)||(shieldForge?{shieldForge:true,materialName:'',raidLevel:null}:null)
 const collab=origin.collab===true
-const stars=Number(r.stars||1),needed=shieldForge?0:FORGE_STAR_MATERIALS[stars]||0
+const shopStandard=Boolean(origin.shopStandard)
+const stars=Number(r.stars||1),needed=shieldForge||shopStandard?0:FORGE_STAR_MATERIALS[stars]||0
 const copies=Number(r.quantity||0)
 const free=Math.max(0,copies-Number(r.bound_quantity||0)-(r.equipped?1:0))
 const basicCopies=Math.max(0,copies-Number(r.upgraded_quantity||0)-(Number(r.forged_level)>0?1:0))
@@ -2686,7 +2710,7 @@ const special=collab?sevenSinsForgePlan({stars,commonLv10Copies:r.level10_copies
 const requiredCopies=shieldForge?(stars===1?2:1):collab?special.requiredCopies:stars===1?2:1
 const ready=shieldForge?(stars===1?basicCopies>=2&&shieldDonorCopies>=1:Number(r.forged_level)===10&&shieldDonorCopies>=1):collab?special.ready:stars===1?Number(r.level10_copies)>=2:Number(r.forged_level)===10&&Number(r.level10_copies)>=1
 const canForge=shieldForge?stars<5&&ready&&copies>=2&&Number(r.cash)>=fee:collab?special.canForge:stars<5&&ready&&copies>=2&&free>=1&&Number(r.materials)>=needed
-return {...r,origin,collab,shieldForge,fee,basicCopies,shieldDonorCopies,stars,needed,free,requiredCopies,ready,canForge,
+return {...r,origin,collab,shieldForge,shopStandard,fee,basicCopies,shieldDonorCopies,stars,needed,free,requiredCopies,ready,canForge,
 current:equipmentStatsAtLevel(r.item_id,stars>1?Number(r.forged_level):shieldForge&&classesOnlyRebootEnabled()?1:10,stars),
 next:stars<5?equipmentStatsAtLevel(r.item_id,1,stars+1):null}
 })
@@ -2695,7 +2719,7 @@ export async function forgeEquipmentStar(jid,itemId,expectedStars=null){
 assertRebootItemAllowed(itemId)
 await ensureUser(jid)
 const shieldForge=ANTI_CRIT_SHIELDS.some(g=>g.id===itemId)
-const origin=RAID_GEAR_FORGE_ORIGINS[itemId]||(shieldForge?{shieldForge:true,materialId:null,materialName:'',raidLevel:null}:null)
+const origin=equipmentForgeOrigin(itemId)||(shieldForge?{shieldForge:true,materialId:null,materialName:'',raidLevel:null}:null)
 if(!origin)throw new Error('Equipamento não elegível à Forja Estelar.')
 const collab=origin.collab===true
 return transaction(async c=>{
@@ -2728,8 +2752,9 @@ if(shieldForge){
   if(common<(sf?1:2)||donorCopies<1)throw new Error('Forja exige 2 escudos idênticos (1 principal e 1 doador comum Lv.1 livre). Escudos equipados, vinculados, aprimorados e forjados não podem ser consumidos como doadores.')
 }
 }
-const required=shieldForge?0:FORGE_STAR_MATERIALS[stars]
-const material=shieldForge?{quantity:0}:(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,origin.materialId])).rows[0]
+const shopStandard=Boolean(origin.shopStandard)
+const required=shieldForge||shopStandard?0:FORGE_STAR_MATERIALS[stars]
+const material=shieldForge||shopStandard?{quantity:0}:(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,origin.materialId])).rows[0]
 if(Number(material?.quantity||0)<required)throw new Error(`Faltam ${required-Number(material?.quantity||0)} ${origin.materialName} (Raid ${origin.raidLevel}).`)
 const fee=shieldForge?shieldForgeCost(itemId,stars):0
 if(shieldForge){
@@ -2745,15 +2770,15 @@ if(!donor.rowCount)throw new Error('Cópias Lv.10 indisponíveis.')
 }
 const units=collab?{rowCount:1,rows:[{quantity:Number(item.quantity)}]}
 :await c.query('UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id=$2 AND quantity>=2 RETURNING quantity',[jid,itemId])
-const fragments=shieldForge?{rowCount:1,rows:[{quantity:0}]}:await c.query('UPDATE inventories SET quantity=quantity-$3 WHERE jid=$1 AND item_id=$2 AND quantity>=$3 RETURNING quantity',[jid,origin.materialId,required])
+const fragments=shieldForge||shopStandard?{rowCount:1,rows:[{quantity:0}]}:await c.query('UPDATE inventories SET quantity=quantity-$3 WHERE jid=$1 AND item_id=$2 AND quantity>=$3 RETURNING quantity',[jid,origin.materialId,required])
 if(!units.rowCount||!fragments.rowCount)throw new Error('Reserva de materiais/cópia não concluída.')
 if(shieldForge)await c.query('UPDATE wallets SET cash=cash-$1,updated_at='+nowSql+' WHERE jid=$2',[fee,jid])
 await c.query(`INSERT INTO equipment_star_forges(jid,item_id,stars,level,updated_at) VALUES($1,$2,$3,1,${nowSql}) ON CONFLICT(jid,item_id) DO UPDATE SET stars=EXCLUDED.stars,level=1,updated_at=EXCLUDED.updated_at`,[jid,itemId,stars+1])
 await syncEffectiveGear(c,jid,itemId)
 const enchantments=(await c.query("SELECT stone_id,quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE jid=$1 AND item_id=$2 AND EXISTS (SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0) ORDER BY stone_id",[jid,itemId])).rows
 if(JSON.stringify(enchantments)!==JSON.stringify(enchantmentsBefore))throw new Error('Encantamentos divergentes; forja cancelada sem consumir recursos.')
-await c.query(`INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'forge',$3,$4,$2)`,[jid,`${itemId} ★${stars}->★${stars+1}; Lv.1; ${collab?'0 cópias consumidas':'-1 cópia'}; ${shieldForge?'R$ '+fee:'-'+required+' '+origin.materialId}`,fee,shieldForge?'equipment_star_forge_shield':collab?'equipment_star_forge_collab_fragments':'equipment_star_forge'])
-return {itemId,name:item.name,category:item.category,fromStars:stars,stars:stars+1,level:1,copies:units.rows[0].quantity,remainingMaterials:fragments.rows[0].quantity,materialsSpent:required,cashSpent:fee,shieldForge,collab,origin,enchantments,before:equipmentStatsAtLevel(itemId,shieldForge&&stars===1&&classesOnlyRebootEnabled()?1:10,stars),after:equipmentStatsAtLevel(itemId,1,stars+1)}
+await c.query(`INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'forge',$3,$4,$2)`,[jid,`${itemId} ★${stars}->★${stars+1}; Lv.1; ${collab?'0 cópias consumidas':'-1 cópia'}; ${shieldForge?'R$ '+fee:shopStandard?'sem fragmentos':'-'+required+' '+origin.materialId}`,fee,shieldForge?'equipment_star_forge_shield':collab?'equipment_star_forge_collab_fragments':'equipment_star_forge'])
+return {itemId,name:item.name,category:item.category,fromStars:stars,stars:stars+1,level:1,copies:units.rows[0].quantity,remainingMaterials:fragments.rows[0].quantity,materialsSpent:required,cashSpent:fee,shieldForge,shopStandard,collab,origin,enchantments,before:equipmentStatsAtLevel(itemId,shieldForge&&stars===1&&classesOnlyRebootEnabled()?1:10,stars),after:equipmentStatsAtLevel(itemId,1,stars+1)}
 })
 }
 export const listStarForgeWeapons=listStarForgeEquipment
@@ -2762,7 +2787,8 @@ export const forgeWeaponStar=forgeEquipmentStar
 // equipados/vinculados como doadores. O mesmo snapshot planeja e executa.
 async function autoForgeInventoryQuoteClient(c,jid,itemId,lock=false){
  const shield=ANTI_CRIT_SHIELDS.some(s=>s.id===itemId)
- const origin=RAID_GEAR_FORGE_ORIGINS[itemId]||null
+ assertRebootItemAllowed(itemId)
+ const origin=RAID_GEAR_FORGE_ORIGINS[itemId]||V2_EXTRA_FORGE_ORIGINS[itemId]||null
  const shopStandard=Boolean(SHOP_FORGE5_STATS_IDS.has(itemId))
  if(!EQUIPMENT[itemId]||(!origin&&!shield&&!shopStandard))
    throw new Error('Este modelo nao possui Forja Estelar automatizavel.')
@@ -2797,8 +2823,7 @@ async function autoForgeInventoryQuoteClient(c,jid,itemId,lock=false){
 }
 export async function listAutoForgeInventoryOptions(jid){
  await ensureUser(jid)
- const ids=new Set([...Object.keys(RAID_GEAR_FORGE_ORIGINS),
-  ...ANTI_CRIT_SHIELDS.map(g=>g.id),...SHOP_FORGE5_STATS_IDS])
+ const ids=new Set([...listForgeEquipmentIds(),...SHOP_FORGE5_STATS_IDS])
  const inventory=(await db.query('SELECT item_id FROM inventories WHERE jid=$1 AND quantity>0',[jid])).rows
  const quotes=[]
  for(const row of inventory){

@@ -9,7 +9,7 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
  process.env.DATABASE_URL=isolated
  process.env.ALPHA_REBOOT_MODE='classes_only'
  process.env.ALPHA_REBOOT_DB_CONFIRMED='isolated-v2'
- const {db,ensureUser,openLootBoxes}=await import('../src/neon/db.js')
+ const {db,ensureUser,openLootBoxes,listForgeEquipmentIds,listStarForgeEquipment,forgeEquipmentStar,getEquipmentInfo}=await import('../src/neon/db.js')
  const jid='inventory-test-owner'
  const originalRandom=Math.random
  try{
@@ -94,5 +94,46 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
   const recovered=await openLootBoxes(jid,'caixa_epica',26,{allRequestKey:key(4)})
   assert.equal(recovered.opened,26);assert.equal(await stock(),0);assert.equal(await balance(),beforeFail+26*800)
 
+
+  // Real forge operations use only the disposable player and database.
+  const expected=["armadura_abissal","armadura_aco","armadura_aurora","armadura_bastiao","armadura_cavaleiro","armadura_celestial","armadura_colosso","armadura_couro","armadura_deus_eclipse","armadura_divina","armadura_dragao","armadura_eclipse","armadura_ferro","armadura_golem","armadura_samurai","armadura_serafica_20261030","armadura_tita_ancestral","armadura_tita_ancestral_golem_20261113","armadura_titan","armadura_vazio","armadura_vigia_crepusculo_20261027","colete_vital","coroa_madrugada","couraca_caos","couraca_eclipse_real_20261030","couraca_guardiao","couraca_predador","couraca_vulcanica","espada_aco","espada_aurora","espada_eclipse","espada_ferro","espada_flamas","espada_guardiao","espada_juizo_celestial_20261030","espada_madeira","excalibur","exterminadora_eclipse","foice_abismo","foice_carmesim","foice_eclipse_mistico_20261030","garras_vazio","halloween_armadura_catacumbas_20261101","halloween_espada_caveira_20261101","halloween_foice_ceifador_20261101","katana_divina","katana_sombria","lamina_abissal","lamina_cacador","lamina_caos","lanca_arauto_eclipse_20261030","lanca_solar","machado_guerra","machado_tita","machado_trovao_astral_20261030","manto_abismo_eterno","manto_fenix","manto_guardiao_aurora_20261030","manto_runico","martelo_coracao_ancestral_20261113","martelo_golem","poco_armadura_eclipse_20261116","poco_lamina_abismo_20261116","raid_v2_foice_almas_divinas","raid_v2_foice_anjo_caido","raid_v2_foice_colheita_final","raid_v2_foice_engrenagens","raid_v2_foice_entropia","raid_v2_foice_profundeza","raid_v2_foice_rei_abissal","raid_v2_katana_aurora","raid_v2_katana_mares","raid_v2_katana_vulcanica","raid_v2_machado_colosso","raid_v2_machado_devorador","raid_v2_machado_erupcao","raid_v2_machado_frenesi_eclipse","raid_v2_machado_furia_divina","raid_v2_machado_imperador","raid_v2_machado_querubim","raid_v2_machado_ruina","raid_v2_martelo_brasa","raid_v2_martelo_eclipse_supremo","raid_v2_martelo_entalpia","raid_v2_martelo_ferro","raid_v2_martelo_juizo","raid_v2_martelo_serafim","raid_v2_martelo_trono","sabre_runico","tridente_tempestade"];
+  const eligible=new Set(listForgeEquipmentIds());
+  for(const id of expected){assert.ok(getEquipmentInfo(id),'Missing gear definition: '+id);assert.ok(eligible.has(id),'Missing forge eligibility: '+id)}
+  assert.ok(!eligible.has('pecados_aldan'));
+  await db.query(`
+    ALTER TABLE items ADD COLUMN category text;
+    ALTER TABLE stats ADD COLUMN weapon_id text, ADD COLUMN armor_id text, ADD COLUMN shield_id text;
+    CREATE TABLE equipment_upgrades(jid text,item_id text,level int,updated_at bigint,PRIMARY KEY(jid,item_id));
+    CREATE TABLE equipment_upgrade_copies(jid text,item_id text,level int,quantity int CHECK(quantity>0),PRIMARY KEY(jid,item_id,level));
+    CREATE TABLE equipment_star_forges(jid text,item_id text,stars int,level int,updated_at bigint,PRIMARY KEY(jid,item_id));
+    CREATE TABLE bound_inventory_items(jid text,item_id text,quantity int);
+    CREATE TABLE equipment_enchantments(jid text,item_id text,stone_id text,quantity int,upgrade_levels jsonb);
+    INSERT INTO items(id,name,rarity,price,sellable,category) VALUES
+    ('armadura_serafica_20261030','Armadura Seráfica','legendary',0,true,'armor'),
+    ('armadura_couro','Armadura de Couro','common',1400,true,'armor'),
+    ('essencia_eclipse','Essência do Eclipse','rare',0,true,'material');
+  `)
+  const armor='armadura_serafica_20261030',shop='armadura_couro';
+  await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,2),($1,$3,2),($1,\'essencia_eclipse\',0)',[jid,armor,shop]);
+  await db.query('INSERT INTO equipment_upgrade_copies VALUES($1,$2,10,2),($1,$3,10,2)',[jid,armor,shop]);
+  await db.query('UPDATE stats SET armor_id=$2 WHERE jid=$1',[jid,armor]);
+  await db.query("INSERT INTO equipment_enchantments VALUES($1,$2,'fixture-stone',1,'[4]'::jsonb)",[jid,armor]);
+  const listing=await listStarForgeEquipment(jid);
+  assert.equal(listing.find(r=>r.item_id===armor).level10_copies,2);
+  assert.equal(listing.find(r=>r.item_id===armor).needed,30);
+  assert.equal(listing.find(r=>r.item_id===armor).canForge,false);
+  assert.equal(listing.find(r=>r.item_id===shop).canForge,true);
+  await assert.rejects(forgeEquipmentStar(jid,armor,1),/Faltam 30 Essência/);
+  await db.query("UPDATE inventories SET quantity=30 WHERE jid=$1 AND item_id='essencia_eclipse'",[jid]);
+  const ready=(await listStarForgeEquipment(jid)).find(r=>r.item_id===armor);
+  assert.equal(ready.canForge,true);
+  const forged=await forgeEquipmentStar(jid,armor,1);
+  assert.equal(forged.stars,2);assert.equal(forged.copies,1);assert.equal(forged.materialsSpent,30);
+  assert.equal(forged.remainingMaterials,0);assert.equal(forged.enchantments[0].quantity,1);
+  assert.deepEqual(forged.enchantments[0].upgrade_levels,[4]);
+  assert.ok(forged.after.def>=forged.before.def);
+  const common=await forgeEquipmentStar(jid,shop,1);
+  assert.equal(common.stars,2);assert.equal(common.copies,1);assert.equal(common.materialsSpent,0);
+  assert.equal((await db.query('SELECT armor_id FROM stats WHERE jid=$1',[jid])).rows[0].armor_id,armor);
  }finally{Math.random=originalRandom;await db.end()}
 })
