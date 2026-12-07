@@ -39,7 +39,8 @@ test('bônus autenticos por nivel: Muralhas, Arsenal, Defesas',()=>{
  assert.deepEqual(stats,{maxHp:2100,attackPct:0.04,defensePct:0.015})
  const max=clanFortressStats({hp:5,attack:5,defense:5})
  assert.deepEqual(max,{maxHp:2250,attackPct:0.1,defensePct:0.075})
- assert.deepEqual(clanFortressOffer('hp',0),{stat:'hp',nextLevel:1,cost:5000000,durationMs:4*3600000})
+ assert.deepEqual(clanFortressOffer('hp',0,{enabled:true}),{stat:'hp',nextLevel:1,cost:250000,durationMs:4*3600000})
+ assert.deepEqual(clanFortressOffer('hp',0,{enabled:false}),{stat:'hp',nextLevel:1,cost:5000000,durationMs:4*3600000})
  assert.equal(clanFortressOffer('attack',5),null)
 })
 test('WEB usa valores autoritativos, preserva oferta, obra e nega compras sem flag',()=>{
