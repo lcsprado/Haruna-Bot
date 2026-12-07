@@ -151,7 +151,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    await earn(who,'mine:'+i,'mining',{seconds:21600},date)
    const day=natalDay(date)
    const mode=counter=>natalRaidMode(counter,day)==='lote'?{manual:false,automatic:true}:{manual:true,automatic:false}
-   if(!skip30)for(let k=0;k<15;k++)await earn(who,'r30:'+i+':'+k,'raid',{...win,...mode('raid30')},date)
+   if(!skip30)for(let k=0;k<(day>='2026-12-07'?25:15);k++)await earn(who,'r30:'+i+':'+k,'raid',{...win,...mode('raid30')},date)
    for(let k=0;k<10;k++){
     const raidMode=natalRaidMode('raid50',day)==='both'?{manual:k%2===0,automatic:k%2!==0}:mode('raid50')
     await earn(who,'r50:'+i+':'+k,'raid',{...raidMode,won:true,level:50},date)
@@ -513,4 +513,51 @@ test('WhatsApp: aliases do ranking, consulta sem compra e ordem por conquistas',
  assert.match(formatNatalRanking([]),/Nenhum participante/)
  await handleNatalCommand({...opts,cmd:'natalrank',args:['comprar','1']})
  assert.equal(calls.length,2)
+})
+
+
+test('Natal: a partir de 07/12 Raid 30–40 automática fixa, meta de 25 e demais metas preservadas',()=>{
+ const event=(day,level,automatic)=>natalMissionEvent('raid',{completed:true,won:true,level,manual:!automatic,automatic},day)
+ for(let n=7;n<=24;n++){
+  const day='2026-12-'+String(n).padStart(2,'0')
+  assert.equal(natalRaidMode('raid30',day),'lote')
+  assert.equal(natalRaidMode('raid50',day),n%2?'lote':'manual')
+  assert.equal(natalRaidMode('raid60',day),'manual')
+  assert.equal(event(day,30,false),null)
+  assert.equal(event(day,40,false),null)
+  assert.equal(event(day,45,true),null)
+  assert.equal(event(day,60,true),null)
+  let progress={}
+  for(let i=0;i<27;i++){
+   const next=natalMissionAdvance(progress,event(day,i%2?30:40,true),day)
+   assert.equal(next.base,i===24?1:0)
+   progress=next.progress
+   const m=natalMissionStatus(progress,day).find(m=>m.id==='raid30')
+   assert.equal(m.target,25)
+   assert.equal(m.value,Math.min(i+1,25))
+   assert.equal(m.completed,i>=24)
+   assert.match(m.title,/automáticas/)
+  }
+  assert.equal(natalMissionStatus({},day).filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
+ }
+ assert.equal(natalMissionStatus({},'2026-12-06').find(m=>m.id==='raid30').target,15)
+ assert.equal(natalRaidMode('raid30','2026-12-05'),'manual')
+ assert.equal(natalRaidMode('raid50','2026-12-04'),'both')
+})
+test('Natal: transição não retira estrela já ganha nem duplica recompensa',()=>{
+ const day='2026-12-07',event={counter:'raid30',amount:1}
+ const old={raid30:15,daily:1}
+ const m=natalMissionStatus(old,day).find(m=>m.id==='raid30')
+ assert.equal(m.completed,true)
+ assert.equal(m.target,15)
+ assert.equal(natalMissionAdvance(old,event,day).base,0)
+ let partial={raid30:12}
+ for(let i=0;i<14;i++){
+  const result=natalMissionAdvance(partial,event,day)
+  assert.equal(result.base,i===12?1:0)
+  partial=result.progress
+ }
+ assert.equal(partial.raid30,25)
+ assert.equal(partial.raid30AutoV5,true)
+ assert.equal(natalMissionStatus(partial,day).find(m=>m.id==='raid30').target,25)
 })
