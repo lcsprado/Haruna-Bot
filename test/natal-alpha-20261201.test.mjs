@@ -561,3 +561,6 @@ test('Natal: transição não retira estrela já ganha nem duplica recompensa',(
  assert.equal(partial.raid30AutoV5,true)
  assert.equal(natalMissionStatus(partial,day).find(m=>m.id==='raid30').target,25)
 })
+
+// Reuse the existing disposable PostgreSQL CI service, with a separate schema.
+if(process.env.ALPHA_NATAL_TEST_PG==='1')await import('./admin-v2-pets.test.mjs')

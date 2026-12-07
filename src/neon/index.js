@@ -17,6 +17,10 @@ import {formatBusinessCollectionElapsed} from './business-profit.js'
 import {FIRST_500_TITLE,isFirst500TitleHolder} from './first-level-500-title.js'
 import 'dotenv/config'
 import {createHash} from 'node:crypto'
+import {createV2AdminPets} from './admin-v2-pets.js'
+import {createAdminV2Menu} from './admin-v2-menu.js'
+import {petSummonStartLevel as adminPetSummonStartLevel} from './reboot-pet-economy.js'
+import {PECADOS_HERO_IDS as ADMIN_HERO_IDS} from './sete-pecados-catalog.js'
 import makeWASocket, {
 Browsers,
 DisconnectReason,
@@ -5812,7 +5816,63 @@ const cancelAdminEvent=async(type)=>{
   await reply(result.stopped?'🛑 *Evento cancelado:* '+OWNER_EVENT_TYPES[type].label:'⚪ Nenhum evento ativo/agendado deste tipo.')
 }
 
+const privateV2Admin=classesOnlyRebootEnabled()&&isOwner&&!isGroup
+const adminPetCtx={actor:sender,isOwner,isGroup}
+const adminPetOps=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
+const adminV2Menu=createAdminV2Menu({ops:adminPetOps,ctx:adminPetCtx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:adminMainMenu})
+const openAdminPlayerAction=async(action,target)=>{
+if(action==='resetplayer'){
+setQuickFlow(chat,sender,'admin_player_reset',{target},5*60*1000)
+await reply(
+`🧹 *RESET / AJUSTE DO JOGADOR*
+1️⃣ Zerar saldo (carteira + banco)
+2️⃣ Resetar EXP e nível
+3️⃣ Limpar inventário
+4️⃣ Definir saldo da carteira
+5️⃣ ⚠️ RESET TOTAL
+9️⃣ Voltar
+0️⃣ Sair`,
+{mentions:target===sender?[]:[target]}
+)
+return true
+}
+if(action==='curar'){
+setQuickFlow(chat,sender,'admin_confirm',{action,target},5*60*1000)
+await reply('❤️ Curar completamente o jogador selecionado?\n\n1️⃣ Confirmar\n2️⃣ Cancelar',{mentions:target===sender?[]:[target]})
+return true
+}
+if(action==='daritem'){
+const shop=await getShop()
+const items=shop.filter(i=>SHOP_IDS.includes(i.id || i.item_id))
+const ids=items.map(i=>i.id || i.item_id)
+let text='🎁 *ESCOLHA O ITEM*\n\n'
+items.forEach((i,idx)=>text+=`${idx+1}️⃣ ${i.name}\n`)
+text+='\n9️⃣ Voltar\n0️⃣ Sair'
+setQuickFlow(chat,sender,'admin_item_select',{action,target,ids},5*60*1000)
+await reply(text,{mentions:target===sender?[]:[target]})
+return true
+}
+if(action==='setnivel'){
+setQuickFlow(chat,sender,'admin_level_value',{action,target},5*60*1000)
+await reply('⭐ Digite o *novo nível* do jogador.\nExemplo: *10*\n\n9️⃣ Voltar\n0️⃣ Sair')
+return true
+}
+const isExp=action==='addexp'
+const presets=isExp?[100,500,1000]:[1000,5000,10000]
+setQuickFlow(chat,sender,'admin_amount',{action,target,presets},5*60*1000)
+await reply(
+`💰 *ESCOLHA O VALOR*
+1️⃣ ${fmt(presets[0])}
+2️⃣ ${fmt(presets[1])}
+3️⃣ ${fmt(presets[2])}
+4️⃣ Outro valor
+9️⃣ Voltar
+0️⃣ Sair`
+)
+return true
+}
 const adminPlayersMenu=async()=>{
+if(privateV2Admin)return adminV2Menu.roster()
 setQuickFlow(chat,sender,'admin_players',{},5*60*1000)
 await reply(
 `👤 *ADMIN — JOGADORES*
@@ -6655,13 +6715,23 @@ Entrega: *${delivered?'enviada ao usuário':'não foi possível entregar automat
 )
 return await adminSupportMenu(),true
 }
+if(flow.stage.startsWith('admin_v2_')){
+if(!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado do bot.');return true}
+return await adminV2Menu.handle(flow,input)
+}
 if(flow.stage==='admin_players'){
-if(input==='9') return await adminMainMenu(),true
+if(input==='9') return await (privateV2Admin?adminV2Menu.roster():adminMainMenu()),true
+if(flow.data?.target&&!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado.');return true}
+if(input==='8'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.pet(flow.data.target),true
 const actions={1:'addsaldo',2:'remsaldo',3:'addexp',4:'setnivel',5:'curar',6:'daritem',7:'resetplayer'}
 const action=actions[input]
 if(!action){
 await reply('👤 Escolha uma opção de *1 a 7*, *9* para voltar ou *0* para sair.')
 return true
+}
+if(privateV2Admin&&flow.data?.target){
+ const p=await adminPetOps.getPlayer(adminPetCtx,flow.data.target)
+ return await openAdminPlayerAction(action,p.jid),true
 }
 setQuickFlow(chat,sender,'admin_player_target',{action},5*60*1000)
 await reply(
@@ -6683,55 +6753,7 @@ if(!target || !/^\d{10,15}@s\.whatsapp\.net$/.test(target)){
 await reply('⚠️ Não identifiquei o número verificado do destinatário. Peça que a pessoa use *!saldo* no grupo, marque-a novamente ou envie *1* para selecionar sua própria conta. Nenhuma alteração realizada.')
 return true
 }
-if(action==='resetplayer'){
-setQuickFlow(chat,sender,'admin_player_reset',{target},5*60*1000)
-await reply(
-`🧹 *RESET / AJUSTE DO JOGADOR*
-1️⃣ Zerar saldo (carteira + banco)
-2️⃣ Resetar EXP e nível
-3️⃣ Limpar inventário
-4️⃣ Definir saldo da carteira
-5️⃣ ⚠️ RESET TOTAL
-9️⃣ Voltar
-0️⃣ Sair`,
-{mentions:target===sender?[]:[target]}
-)
-return true
-}
-if(action==='curar'){
-setQuickFlow(chat,sender,'admin_confirm',{action,target},5*60*1000)
-await reply('❤️ Curar completamente o jogador selecionado?\n\n1️⃣ Confirmar\n2️⃣ Cancelar',{mentions:target===sender?[]:[target]})
-return true
-}
-if(action==='daritem'){
-const shop=await getShop()
-const items=shop.filter(i=>SHOP_IDS.includes(i.id || i.item_id))
-const ids=items.map(i=>i.id || i.item_id)
-let text='🎁 *ESCOLHA O ITEM*\n\n'
-items.forEach((i,idx)=>text+=`${idx+1}️⃣ ${i.name}\n`)
-text+='\n9️⃣ Voltar\n0️⃣ Sair'
-setQuickFlow(chat,sender,'admin_item_select',{action,target,ids},5*60*1000)
-await reply(text,{mentions:target===sender?[]:[target]})
-return true
-}
-if(action==='setnivel'){
-setQuickFlow(chat,sender,'admin_level_value',{action,target},5*60*1000)
-await reply('⭐ Digite o *novo nível* do jogador.\nExemplo: *10*\n\n9️⃣ Voltar\n0️⃣ Sair')
-return true
-}
-const isExp=action==='addexp'
-const presets=isExp?[100,500,1000]:[1000,5000,10000]
-setQuickFlow(chat,sender,'admin_amount',{action,target,presets},5*60*1000)
-await reply(
-`💰 *ESCOLHA O VALOR*
-1️⃣ ${fmt(presets[0])}
-2️⃣ ${fmt(presets[1])}
-3️⃣ ${fmt(presets[2])}
-4️⃣ Outro valor
-9️⃣ Voltar
-0️⃣ Sair`
-)
-return true
+return await openAdminPlayerAction(action,target),true
 }
 if(flow.stage==='admin_player_reset'){
 if(input==='9') return await adminPlayersMenu(),true

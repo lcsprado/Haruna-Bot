@@ -1,0 +1,90 @@
+import {randomUUID} from 'node:crypto'
+import {adminName,adminNumber,adminPetSelection,ADMIN_ROSTER_PAGE,ADMIN_PET_PAGE} from './admin-v2-pets.js'
+
+export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
+ const set=(stage,data)=>setFlow(stage,data,300000)
+ const roster=async(offset=0)=>{
+  const r=await ops.roster(ctx,offset)
+  set('admin_v2_roster',{offset,ids:r.players.map(p=>p.jid),more:r.more})
+  await reply('👑 *JOGADORES ALPHA V2 — GERAL*\n\n'+(r.players.map((p,i)=>(i+1)+'. '+adminName(p.push_name)+' — Nv. '+p.level+(p.jid===ctx.actor?' (você)':'')).join('\n')||'Nenhum jogador nesta página.')+'\n\nEscolha pelo número.'+(offset?'\nANT — página anterior':'')+(r.more?'\nPROX — próxima página':'')+'\nVOLTAR — menu principal\n0 — Sair')
+ }
+ const player=async(target)=>{
+  const p=await ops.getPlayer(ctx,target)
+  set('admin_players',{target:p.jid})
+  await reply('👤 *ADMIN — '+adminName(p.push_name)+' (Nv. '+p.level+')*\n\n1️⃣ Adicionar saldo\n2️⃣ Remover saldo\n3️⃣ Adicionar EXP\n4️⃣ Alterar nível do personagem\n5️⃣ Curar jogador\n6️⃣ Dar item\n7️⃣ Resetar / ajustar jogador\n8️⃣ Gerenciar pets\n9️⃣ Voltar à lista\n0️⃣ Sair')
+ }
+ const pet=async(target)=>{
+  const p=await ops.getPlayer(ctx,target)
+  set('admin_v2_pet_action',{target})
+  await reply('🐾 *PETS — '+adminName(p.push_name)+'*\n\n1️⃣ Alterar nível (1–100)\n2️⃣ Adicionar XP\n3️⃣ Restaurar HP e energia\n4️⃣ Conceder pet de Raid\n9️⃣ Voltar\n0️⃣ Sair')
+ }
+ const list=async(target,action,offset=0)=>{
+  const all=action==='grant'?await ops.grantChoices(ctx,target):await ops.readPets(ctx,target)
+  const page=all.slice(offset,offset+ADMIN_PET_PAGE)
+  set('admin_v2_pet_select',{target,action,offset,ids:page.map(p=>action==='grant'?p.species:Number(p.id)),more:all.length>offset+ADMIN_PET_PAGE})
+  await reply('🐾 *SELECIONE '+(action==='grant'?'UM PET PARA CONCEDER':'OS PETS')+'*\n\n'+(page.map((p,i)=>(i+1)+'. '+adminName(p.name)+(action==='grant'?' — Raid '+p.raidLevel:' — Nv. '+p.level+(p.away?' 🔒 expedição':'')+(p.active?' ⭐ ativo':''))).join('\n')||'Nenhum pet disponível.')+'\n\n'+(action==='grant'?'Escolha um número.':'Envie um ou vários números (ex.: 1 2 3), ou TODOS para a página.')+(offset?'\nANT — página anterior':'')+(all.length>offset+ADMIN_PET_PAGE?'\nPROX — próxima página':'')+'\nVOLTAR — ações de pets\n0 — Sair')
+ }
+ const confirm=async(target,action,ids,value)=>{
+  const p=await ops.getPlayer(ctx,target)
+  const expected=await ops.preview(ctx,target,action,ids,value)
+  set('admin_v2_pet_confirm',{target,action,ids,value,expected,key:randomUUID()})
+  const lines=expected.map(x=>x.next?x.name+': Nv. '+x.level+' → '+x.next.level+' | XP '+x.xp+' → '+x.next.xp+' | HP '+x.hp+' → '+x.next.hp+' | Energia '+x.energy+' → '+x.next.energy:x.name+' — novo pet Nv. '+x.level)
+  await reply('⚠️ *CONFIRMAR AJUSTE DE PETS*\nJogador: *'+adminName(p.push_name)+'*\n\n'+lines.join('\n')+'\n\n1️⃣ Confirmar\n2️⃣ Cancelar')
+ }
+ const handle=async(flow,input)=>{
+  if(!ctx.isOwner||ctx.isGroup!==false){clearFlow();await reply('⛔ Abra !admin no privado do bot.');return true}
+  try{
+   const {target,action,offset,ids,more}=flow.data
+   if(flow.stage==='admin_v2_roster'){
+    if(input==='voltar')return await mainMenu(),true
+    if(input==='ant'&&offset>0)return await roster(Math.max(0,offset-ADMIN_ROSTER_PAGE)),true
+    if(input==='prox'&&more)return await roster(offset+ADMIN_ROSTER_PAGE),true
+    const n=adminNumber(input,ids.length)
+    if(!n){await reply('Escolha um número da lista.');return true}
+    return await player(ids[n-1]),true
+   }
+   if(flow.stage==='admin_v2_pet_action'){
+    if(input==='9')return await player(target),true
+    const a={1:'level',2:'xp',3:'restore',4:'grant'}[input]
+    if(!a){await reply('Escolha 1, 2, 3 ou 4.');return true}
+    return await list(target,a),true
+   }
+   if(flow.stage==='admin_v2_pet_select'){
+    if(input==='voltar')return await pet(target),true
+    if(input==='ant'&&offset>0)return await list(target,action,Math.max(0,offset-ADMIN_PET_PAGE)),true
+    if(input==='prox'&&more)return await list(target,action,offset+ADMIN_PET_PAGE),true
+    if(action==='grant'){
+     const n=adminNumber(input,ids.length)
+     if(!n){await reply('Escolha um pet pelo número.');return true}
+     return await confirm(target,action,[],ids[n-1]),true
+    }
+    const selected=adminPetSelection(input,ids)
+    if(!selected){await reply('Selecione os pets pelo número ou TODOS.');return true}
+    if(action==='restore')return await confirm(target,action,selected,null),true
+    set('admin_v2_pet_value',{target,action,ids:selected})
+    await reply(action==='level'?'Digite o nível desejado (1 a 100).':'Digite o XP a adicionar (1 a 9900).')
+    return true
+   }
+   if(flow.stage==='admin_v2_pet_value'){
+    const n=adminNumber(input,action==='level'?100:9900)
+    if(!n){await reply('Valor inválido.');return true}
+    return await confirm(target,action,ids,n),true
+   }
+   if(flow.stage==='admin_v2_pet_confirm'){
+    if(input==='2')return await pet(target),true
+    if(input!=='1'){await reply('Escolha 1 Confirmar ou 2 Cancelar.');return true}
+    const {value,expected,key}=flow.data
+    const r=await ops.apply(ctx,target,action,ids,value,expected,key)
+    clearFlow()
+    await reply('✅ *AJUSTE ADMINISTRATIVO CONCLUÍDO*\n\n'+r.changes.map(x=>x.name+' — Nv. '+x.level+' • XP '+x.xp).join('\n')+'\nRegistro administrativo salvo.')
+    return await pet(target),true
+   }
+   return false
+  }catch(e){
+   clearFlow()
+   await reply('❌ '+String(e?.message||'Ajuste indisponível.')+'\nAbra !admin novamente.')
+   return true
+  }
+ }
+ return {roster,player,pet,handle}
+}
