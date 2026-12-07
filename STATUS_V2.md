@@ -2,6 +2,10 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+
+## 07/12 — PR #516 publicado: inventário Web V2 responsivo
+- Proprietário aprovou proposta e publicação. Candidato 86c79a590ff05d6a625f46ca4893be161d4d1a44: 25 workflows success, 1 skipped, zero falhas; suite integral 1.841 aprovados de 1.859, zero falhas; teste específico do filtro de pedras, índice original, saldo, nível máximo e busca aprovado, integridade de assets e isolamento de contas aprovados. Primeira tentativa falhou na paridade CSS inline; corrigida e retestada. Chromium existente de Natal aprovado, não equivale a teste autenticado do inventário. Squash 76b08a6031a9d5c7f71113ce347b730c01d9387b, cinco blobs Web e rewrite conferidos idênticos ao candidato. Vercel oficial dpl_5L8XT6APcDLKewXPvgLHpv8v2MKJ READY, alias alpha-web-rpg.vercel.app confirmado no SHA integrado, versão alpha-web-reboot-20261207-inventory-mobile-v1. Render não reiniciado, sem alteração de backend/banco, itens, saldo ou regras. Ícones vetoriais por categoria para elmos e escudos sem arte exclusiva, não imagens individuais novas. Próximo: proprietário validar uso autenticado no celular, sem aprimorar pedras apenas para teste. Rollback Web #510 6e20b825 (dpl_B8ERwikg7ZUNMGX5MP39E1i57Q2i).
+
 ## 07/12 — Inventário Web V2 mobile (implementação aprovada)
 - Proprietário aprovou alteração e publicação exclusivamente Web. Base 01dfc258; produção antes: Vercel #510 6e20b825 READY, Render #515 23b27c6e live. Aba própria de encantamentos, filtro por equipamento, acesso a partir da peça, cards compactos, saldo de carteira insuficiente desabilita ação, abas responsivas, equipamentos em uso no topo e símbolos medievais de categoria para elmos/escudos sem arte dedicada. Mantém índice original da pedra, confirmação, token e ação stone.upgrade; sem mudança de backend, regras, banco ou saldo. Cache PWA e versão sincronizados. Homologação e deploy ainda pendentes; rollback Web #510. Não constitui teste autenticado.
 
