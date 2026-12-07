@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 07/12 — PR #517 publicado: cobertura integral da Forja Estelar V2
+- Proprietário autorizou a publicação. Candidato 899a0f05e98123a21c91febfb09a83894ccfcc7c: 79 workflows success, 1 skipped, zero falhas; suite integral 1.843/1.861 aprovados, 18 skipped, zero falhas (run 47855766617); PostgreSQL descartável run 47855767054 aprovado. Cobertura de 90 modelos, armas/armaduras V2 possuídas, manual/auto e nova aba Web; custos Raid preservados, loja sem fragmentos, novos especiais por faixa equivalente, Seráfica com Essência do Eclipse; conteúdo de colaboração V1 excluído. Squash 609bc19b25da123d331e77a092587ae366385e33, oito blobs de produção idênticos ao candidato. Render oficial dep-dcbd71m7bikc73da45v0 live 12:41:31 BRT, lock exclusivo e escritor V2 confirmados; WhatsApp conectado e autenticado 12:42:09, sincronização offline concluída. Vercel dpl_5LjVNLvc1GQyymyAHKNGWjmHTL8C READY no mesmo SHA, alias alpha-web-rpg.vercel.app confirmado, versão alpha-web-reboot-20261207-forge-catalog-v1; consulta de logs runtime sem registros error/fatal na janela inicial. Pré/pós: uma mineração e três Raidlotes running; Lv15 302 iniciadas/301 vitórias preservado, Lv30 agregado 22/21 → 23/21. Sem escrita manual, concessão de itens ou consumo real de forja para teste. Alerta preexistente de uma vulnerabilidade alta em dependência permanece; reparo automático Boss ignorado por auditoria de compensação inicial não verificada. Próximo: uso autenticado natural da lista e forja, observar avanço dos lotes; não declarar teste real concluído. Rollback Render #515 23b27c6e e Web #516 76b08a60, considerando transações legítimas ocorridas após a publicação.
+
 
 
 
