@@ -1,4 +1,4 @@
-const CACHE='alpha-rpg-pwa-20261205-natal-ranking-v1';
+const CACHE='alpha-rpg-pwa-20261207-inventory-mobile-v1';
 const SHELL=[
   '/rpg','/styles.css','/app.js','/racing-ui.js','/clan-siege-ui.js','/version.json','/manifest.webmanifest',
   '/assets/icons/alpha-192.png','/assets/icons/alpha-512.png',

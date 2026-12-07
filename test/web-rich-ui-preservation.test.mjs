@@ -159,3 +159,31 @@ test('Inventário exibe atributos reais de cada cópia sem confundir o nível ba
   assert.match(markup(copies.equipped[0],true),/Lv\.10.*128 ATK/);
   assert.match(markup(copies.available.find(c=>c.equipment_level===5)),/Lv\.5.*78 ATK/);
 });
+
+
+test('Inventário mobile separa encantamentos, preserva índice original e bloqueia custo indisponível',()=>{
+  const source=ui.slice(ui.indexOf('function renderStoneUpgrades(){'),ui.indexOf('function renderInventory(){'));
+  const state={inventoryStoneItem:'',inventorySearch:'',data:{profile:{cash:600},inventory:[],appliedStoneUpgrades:[
+    {itemId:'armor',itemName:'Armadura',stoneName:'Fortaleza',level:1,label:'+35 DEF',nextLabel:'+36 DEF',quote:{next:2,cost:1800,success:100,failure:0,breakage:0}},
+    {itemId:'weapon',itemName:'Mjölnir',stoneName:'Força',level:1,label:'+10 ATK',nextLabel:'+11 ATK',quote:{next:2,cost:600,success:100,failure:0,breakage:0}},
+    {itemId:'weapon',itemName:'Mjölnir',stoneName:'Fúria',level:10,label:'+4% dano',quote:null}
+  ]}};
+  const render=new Function('ui','esc','num','money','itemArtMarkup',source+';return renderStoneUpgrades()');
+  const markup=()=>render(state,String,String,String,()=> '');
+  assert.match(markup(),/data-stone-upgrade="0" disabled/);
+  assert.match(markup(),/data-stone-upgrade="1">Aprimorar/);
+  assert.doesNotMatch(markup(),/data-stone-upgrade="2"/);
+  state.inventoryStoneItem='weapon';
+  assert.doesNotMatch(markup(),/data-stone-upgrade="0"/);
+  assert.match(markup(),/data-stone-upgrade="1"/);
+  state.inventorySearch='furia';
+  assert.match(markup(),/Fúria/);
+  assert.doesNotMatch(markup(),/data-stone-upgrade="1"/);
+  state.data.appliedStoneUpgrades=[];
+  assert.match(markup(),/Nenhum encantamento aplicado/);
+  const inv=ui.slice(ui.indexOf('function renderInventory(){'),ui.indexOf('function shopCategoryLabel('));
+  assert.ok(inv.includes('data-inventory-section="stones"'));
+  assert.ok(inv.includes('isStones?renderStoneUpgrades()'));
+  assert.doesNotMatch(inv,/renderStoneUpgrades\(\)\+equipmentPanel/);
+  assert.ok(ui.includes('index:r.index,level:r.level,levels:r.levels,token:crypto.randomUUID()'));
+});
