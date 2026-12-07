@@ -1699,6 +1699,11 @@ export async function handleWebApi(req,res){
       return true
     }
 
+    if(req.method==='GET' && url.pathname==='/api/v1/me/forge'){
+      res.setHeader('cache-control','private, no-store')
+      json(res,200,{ok:true,data:await listStarForgeWeapons(session.jid)})
+      return true
+    }
     if(req.method==='GET' && url.pathname==='/api/v1/me/relics'){
       json(res,200,{ok:true,data:await relicStatus(session.jid)})
       return true

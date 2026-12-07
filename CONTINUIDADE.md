@@ -4,6 +4,10 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 
 
+
+## 07/12 — Forja Estelar: cobertura de armas e armaduras V2 (implementação em homologação)
+- Proprietário solicitou incluir todas as armas e armaduras. Base 963c29e4, Render #515 live, Web #516 READY. Catálogo SQL leitura contém 104 registros, incluindo colaboração V1 bloqueada; 43 modelos não constavam no mapa manual, inclusive comuns de loja e itens especiais. Política candidata: toda arma/armadura conhecida do catálogo V2 e possuída aparece na forja manual; mantém origens Raid e escudos atuais, loja sem fragmentos como autoforja existente, alternativas raras Raid15, épicas alternativas/troféus Raid30, Golem Raid40, Vigia Raid50 e demais especiais/caixa superior Raid70. Itens já cinco estrelas exibem máximo, sem reabrir drops ou collab. Inclui endpoint Web autenticado e aba Forja, preserva cópias, níveis, encantamentos e validação transacional; autoforja aproveita novos modelos quando possível, !forja5 mantém loja. Decisões de custos e UI são propostas técnicas; sem alteração real de inventário ou deploy; homologar antes de autorização de publicação. Rollback Render #515 e Web #516.
+
 ## 07/12 — Diagnóstico: Forja Estelar da Armadura Seráfica
 - Documentação consultada, HEAD 40efe964, Render #515 23b27c6e live e Vercel #516 76b08a60 READY. Catálogo V2 confirma armadura_serafica_20261030 lendária superior exclusiva da Caixa Lendária. Consulta somente leitura confirmou duas cópias comuns Lv.10 e ausência de forja no caso relatado. Código publicado exclui o modelo de RAID_ARMOR_FORGE_ORIGINS e do mapa SQL de materiais; a execução rejeita modelo não elegível. Não é regressão causada pelo layout #516. Proposta não aprovada: habilitar em V2 com Essência do Eclipse (Raid 70), mesma escala de materiais 30/50/80/120 das forjas existentes e proteção de cópias, atributos e encantamentos; avaliar paridade manual/auto/Web e testes antes da publicação. Nenhuma alteração em código, regras, dados ou deploy. Aguarda decisão sobre elegibilidade e custo.
 

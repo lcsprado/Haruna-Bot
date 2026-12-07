@@ -7654,7 +7654,7 @@ await reply(
 '*'+latest.name+'*\n'+
 '🌟 Estrelas: *'+latest.stars+' → '+(latest.stars+1)+'*\n⭐ A peça resultante volta ao *Lv.1*.\n'+
 (latest.shieldForge?'🛡️ Será consumido *1 escudo idêntico comum Lv.1*; a peça principal permanece.\n':latest.collab?'⚔️ *Nenhuma cópia será consumida.* Fragmentos substituem a cópia extra.\n':'⚔️ Será consumida: *1 cópia extra Lv.10* (a principal permanece)\n')+
-(latest.shieldForge?'':'🧩 Fragmentos: *'+latest.needed+'× '+latest.origin.materialName+'* (Raid '+latest.origin.raidLevel+')\n')+
+(latest.shieldForge||latest.shopStandard?'':'🧩 Fragmentos: *'+latest.needed+'× '+latest.origin.materialName+'* (Raid '+latest.origin.raidLevel+')\n')+
 '💰 Dinheiro: *R$ '+fmt(latest.fee||0)+'*\n'+
 (latest.shieldForge?'🛡️ Cada estrela aumenta a eficácia anti-crítico do escudo em *4%* (respeitando os limites de resistência).\n':'📈 A nova estrela já aplica *+4%* aos atributos desta peça desde o *Lv.1*.\n')+
 '📌 O nível da peça recomeça; não é perda das estrelas nem dos upgrades das cópias comuns.\n\n'+
@@ -7671,8 +7671,8 @@ const result=await forgeEquipmentStar(sender,chosen.itemId,chosen.stars)
 await reply('🌟 *FORJA ESTELAR CONCLUÍDA!*\n\n'+(['armor','shield'].includes(result.category)?'🛡️':'⚔️')+' *'+result.name+'*\n'+
 '🌟 *'+forgeStarsIcon(result.stars)+'* • bônus *'+forgeBonusText(result.stars)+'* • ⭐ *Lv.1*\n'+
 '💪 Atributos (Lv.1 + pedras): '+gearStatsText(gearStatsWithEnchants(result.after,result.enchantments,STONES),result.category)+'\n\n'+
-(result.shieldForge?'💰 Gasto: R$ '+fmt(result.cashSpent)+'\n':'🧩 Gasto: '+result.materialsSpent+'× '+result.origin.materialName+'\n')+
-'📦 Cópias: '+result.copies+(result.shieldForge?'':' • Fragmentos: '+result.remainingMaterials)+enchantmentsReceipt(result.enchantments)+'\n\n'+
+(result.shieldForge?'💰 Gasto: R$ '+fmt(result.cashSpent)+'\n':result.shopStandard?'🧩 Sem custo em fragmentos.\n':'🧩 Gasto: '+result.materialsSpent+'× '+result.origin.materialName+'\n')+
+'📦 Cópias: '+result.copies+(result.shieldForge||result.shopStandard?'':' • Fragmentos: '+result.remainingMaterials)+enchantmentsReceipt(result.enchantments)+'\n\n'+
 '📌 A forja reiniciou o nível BASE. As pedras foram mantidas e seus bônus continuam somando quando a peça estiver equipada.\n⬆️ Use *!uparitem* para voltar ao Lv.10.\n📋 Confira em *!encantamentos*.')
 }catch(err){await reply('❌ '+(err?.message||'Não foi possível concluir a forja; confira os requisitos.'))}
 return true
@@ -13064,7 +13064,7 @@ if(r.shieldForge){
   result+='   📌 A partir de ★★, a peça forjada precisa estar no Lv.10.\n'
 }else{
   result+='   ⚔️ '+(r.collab?(r.stars===1?'Base comum Lv.10: '+r.level10_copies+'/1':'Base forjada: Lv.'+r.forged_level+'/10'):'Cópias comuns Lv.10: '+r.level10_copies+'/'+r.requiredCopies)+'\n'
-  result+='   🧩 '+r.origin.materialName+': '+r.materials+'/'+r.needed+' (Raid '+r.origin.raidLevel+')\n'
+  result+=r.shopStandard?'   🧩 Sem custo em fragmentos.\n':'   🧩 '+r.origin.materialName+': '+r.materials+'/'+r.needed+' (Raid '+r.origin.raidLevel+')\n'
   if(r.collab)result+='   ✨ Fragmentos substituem cópias extras; nenhuma será consumida.\n'
 }
 result+='   '+(r.canForge?'✅ *PRONTO PARA FORJAR*':'🔒 Falta: '+missing.join('; '))+'\n\n'

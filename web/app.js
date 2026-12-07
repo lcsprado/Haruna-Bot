@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261124-fortress-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261207-inventory-mobile-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261207-forge-catalog-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -61,6 +61,10 @@ const ui = {
   inventoryTab: 'weapons',
   inventorySection: 'equipment',
   inventoryStoneItem: '',
+  forgeOptions: null,
+  forgeLoading: false,
+  forgeBusy: false,
+  forgeError: '',
   inventorySearch: '',
   inventoryTabsScrollLeft: 0,
   contractData: null,
@@ -893,6 +897,7 @@ async function openWebCode(code){
 async function finishWebLogin(session){
   if(!session?.token)throw new Error('O servidor não confirmou a sessão.');
   natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.eventTab='active';ui.natalTab='shop';ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;
+  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';
   ui.token=session.token;
   localStorage.setItem(TOKEN_KEY,ui.token);
   pendingWebCode='';
@@ -1084,7 +1089,7 @@ async function openWebPage(page){
   setMenu(false);
   const jobs=[];
   if(page==='contracts')jobs.push(loadContracts());
-  if(page==='inventory')jobs.push(loadRelics());
+  if(page==='inventory'){jobs.push(loadRelics());if(ui.inventorySection==='forge')jobs.push(loadForgeOptions());}
   if(['social','market','clan','games','activities','progression','rankings','loans','contracts','events'].includes(page))
     jobs.push(syncExtras(false).catch(()=>null));
   if(page==='events'){jobs.push(loadEventCenter(false));jobs.push(loadBingoV2());}
@@ -1231,6 +1236,7 @@ async function logout(remote){
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
   natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;ui.eventTab='active';ui.natalTab='shop';
+  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2301,6 +2307,49 @@ function renderStoneUpgrades(){
     (rows.length?'<label class="inventory-search-label" for="stone-equipment-select">Filtrar equipamento</label><select class="inventory-search" id="stone-equipment-select"><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(entries[0].r.itemName)+' ('+entries.length+')</option>').join('')+'</select>':'')+
     (cards||'<div class="empty">'+(rows.length?'Nenhum encantamento corresponde ao filtro.':'Nenhum encantamento aplicado.')+'</div>')+'</section>';
 }
+async function loadForgeOptions(){
+  if(!ui.token||ui.forgeLoading)return;
+  const token=ui.token;
+  ui.forgeLoading=true;ui.forgeOptions=null;ui.forgeError='';
+  if(ui.page==='inventory'&&ui.inventorySection==='forge')render();
+  try{
+    const r=await api('/api/v1/me/forge');
+    if(ui.token===token)ui.forgeOptions=Array.isArray(r.data)?r.data:[];
+  }catch(e){if(ui.token===token)ui.forgeError=String(e.message||'Falha na consulta.');}
+  finally{if(ui.token===token){ui.forgeLoading=false;if(ui.page==='inventory'&&ui.inventorySection==='forge')render();}}
+}
+function renderForgeOptions(){
+  if(ui.forgeLoading)return '<div class="card section">Consultando forja…</div>';
+  const rows=ui.forgeOptions||[];
+  const q=String(ui.inventorySearch||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const visible=rows.filter(r=>!q||String(r.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));
+  return '<section class="card section stone-panel"><div class="section-title"><h3>⚒️ Forja Estelar</h3><button type="button" class="btn" data-forge-refresh>Atualizar</button></div><p>Uma nova estrela exige a peça principal e a cópia doadora conforme as regras do equipamento. Encantamentos são preservados.</p>'+
+   (ui.forgeError?'<div class="notice warn">'+esc(ui.forgeError)+'</div>':'')+
+   (visible.length?'<div class="stone-grid">'+visible.map(r=>{
+     const max=Number(r.stars)>=5;
+     const detail=r.shieldForge?'Escudos comuns Lv.1: '+num(r.basicCopies)+'/'+num(r.requiredCopies)+' • doadores: '+num(r.shieldDonorCopies):
+       'Cópias comuns Lv.10: '+num(r.level10_copies)+'/'+num(r.requiredCopies);
+     return '<article class="stone-card"><div class="stone-card-head"><strong>'+esc(r.name)+'</strong><span class="tag">'+num(r.stars)+' ⭐</span></div>'+
+      (max?'<div class="notice good">Evolução máxima</div>':'<small>'+esc(detail)+'</small>'+
+       (r.stars>1?'<small>Peça estrelada Lv.'+num(r.forged_level)+'/10</small>':'')+
+       (r.shieldForge?'<small>Custo: '+money(r.fee)+' • carteira: '+money(r.cash)+'</small>':r.shopStandard?'<small>Sem fragmentos adicionais</small>':'<small>'+esc(r.origin.materialName)+': '+num(r.materials)+'/'+num(r.needed)+'</small>')+
+       '<small>Cópias livres: '+num(r.free)+'</small><button type="button" class="btn primary" data-forge-item="'+esc(r.item_id)+'"'+(!r.canForge||ui.forgeBusy?' disabled':'')+'>'+(r.canForge?'Forjar para '+num(Number(r.stars)+1)+' ⭐':'Requisitos pendentes')+'</button>')+'</article>';
+   }).join('')+'</div>':'<div class="empty">'+(ui.forgeError?'Consulta indisponível. Atualize para tentar novamente.':'Nenhum equipamento encontrado.')+'</div>')+'</section>';
+}
+async function forgeFromInventory(id){
+  if(ui.forgeBusy||!ui.token)return;
+  const token=ui.token,r=(ui.forgeOptions||[]).find(x=>x.item_id===id);
+  if(!r?.canForge||Number(r.stars)>=5)return;
+  const cost=r.shieldForge?money(r.fee):r.shopStandard?'sem fragmentos':num(r.needed)+' '+r.origin.materialName;
+  if(!confirm('Forjar '+r.name+' para '+(Number(r.stars)+1)+' estrelas? Custo: '+cost+'. '+(r.collab?'Sem cópia doadora.':'Consome uma cópia livre '+(r.shieldForge?'Lv.1':'Lv.10')+'.')+' A peça resultante volta ao Lv.1, mantendo os encantamentos.'))return;
+  ui.forgeBusy=true;render();
+  try{
+    const response=await api('/api/v1/action/item.forge',{method:'POST',body:JSON.stringify({itemId:id,expectedStars:Number(r.stars)})});
+    if(ui.token!==token)return;
+    ui.lastResult=response.result;toast('Forja concluída!');await sync(true,true);
+  }catch(e){if(ui.token===token)toast(e.message);}
+  finally{if(ui.token===token){ui.forgeBusy=false;await loadForgeOptions();}}
+}
 function renderInventory(){
   const inv=ui.data.inventory||[];
   const query=String(ui.inventorySearch||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -2315,7 +2364,8 @@ function renderInventory(){
   const isEquipment=ui.inventorySection==='equipment';
   if(isEquipment&&!EQUIPMENT_GROUP_KEYS.has(ui.inventoryTab)) ui.inventoryTab='weapons';
   const isStones=ui.inventorySection==='stones';
-  if(!isEquipment&&!isStones) ui.inventoryTab=ui.inventorySection;
+  const isForge=ui.inventorySection==='forge';
+  if(!isEquipment&&!isStones&&!isForge) ui.inventoryTab=ui.inventorySection;
   const selected=groups.find(g=>g.key===ui.inventoryTab)||groups[0];
   const totalTypes=inv.length;
   return '<div class="page-head"><div><h2>Inventário</h2><p>Escolha uma categoria. Equipados ficam visíveis, separados e protegidos contra venda.</p></div><div class="hero-actions">'+
@@ -2326,10 +2376,11 @@ function renderInventory(){
     '<div class="tabs inventory-tabs section" role="tablist" aria-label="Categorias do inventário">'+
       '<button type="button" role="tab" aria-selected="'+isEquipment+'" class="tab '+(isEquipment?'active':'')+'" data-inventory-section="equipment">⚔️ Equipamentos ('+groups.filter(g=>EQUIPMENT_GROUP_KEYS.has(g.key)).reduce((total,g)=>total+g.all.length,0)+')</button>'+
       '<button type="button" role="tab" aria-selected="'+isStones+'" class="tab '+(isStones?'active':'')+'" data-inventory-section="stones">💎 Encantamentos ('+(ui.data.appliedStoneUpgrades||[]).length+')</button>'+
+      '<button type="button" role="tab" aria-selected="'+isForge+'" class="tab '+(isForge?'active':'')+'" data-inventory-section="forge">⚒️ Forja</button>'+
       groups.filter(g=>!EQUIPMENT_GROUP_KEYS.has(g.key)).map(g=>'<button type="button" role="tab" aria-selected="'+(ui.inventorySection===g.key)+'" class="tab '+(ui.inventorySection===g.key?'active':'')+'" data-inventory-section="'+g.key+'">'+g.label+' ('+g.all.length+')</button>').join('')+'</div>'+
     (isEquipment?equipmentPanel()+'<div class="tabs equipment-tabs" role="tablist" aria-label="Tipos de equipamentos">'+
       groups.filter(g=>EQUIPMENT_GROUP_KEYS.has(g.key)).map(g=>'<button type="button" role="tab" aria-selected="'+(g.key===ui.inventoryTab)+'" class="tab '+(g.key===ui.inventoryTab?'active':'')+'" data-inventory-tab="'+g.key+'">'+g.label+' ('+g.all.length+')</button>').join('')+'</div>':'')+
-    (isStones?renderStoneUpgrades():('<div class="section inventory-group">'+
+    (isStones?renderStoneUpgrades():isForge?renderForgeOptions():('<div class="section inventory-group">'+
       '<div class="section-title"><h3>'+selected.label+'</h3><small>'+selected.all.length+' tipo(s)</small></div>'+
       (selected.equipped.length?
         '<div class="inventory-subsection inventory-equipped-section"><div class="section-title"><h4>🔒 Equipados nesta categoria</h4><small>Protegidos contra venda</small></div><div class="grid cards">'+
@@ -3583,6 +3634,7 @@ function bind(){
     ui.inventoryTabsScrollLeft=x.closest('.inventory-tabs')?.scrollLeft||0;
     ui.inventorySection=x.dataset.inventorySection;
     if(ui.inventorySection==='stones'){ui.inventoryStoneItem='';ui.inventorySearch='';}
+    if(ui.inventorySection==='forge'){ui.inventorySearch='';loadForgeOptions();return;}
     if(ui.inventorySection==='equipment'&&!EQUIPMENT_GROUP_KEYS.has(ui.inventoryTab)) ui.inventoryTab='weapons';
     render();
   });
@@ -3596,7 +3648,7 @@ function bind(){
     const caret=x.selectionStart,scrollY=window.scrollY;
     ui.inventorySearch=x.value;
     const query=ui.inventorySearch.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    if(query&&ui.inventorySection!=='stones'){
+    if(query&&ui.inventorySection!=='stones'&&ui.inventorySection!=='forge'){
       const matches=(ui.data.inventory||[]).filter(i=>String(i.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(query));
       if(matches.length&&!matches.some(i=>inventoryBucket(i)===ui.inventoryTab)){
         ui.inventoryTab=inventoryBucket(matches[0]);
@@ -3608,6 +3660,8 @@ function bind(){
     if(next){next.focus();next.setSelectionRange(caret,caret);}
     window.scrollTo({top:scrollY,left:0,behavior:'auto'});
   });
+  document.querySelectorAll('[data-forge-refresh]').forEach(x=>x.onclick=()=>loadForgeOptions());
+  document.querySelectorAll('[data-forge-item]').forEach(x=>x.onclick=()=>forgeFromInventory(x.dataset.forgeItem));
   document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventoryStoneItem=x.value;render();});
   document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;render();document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
   document.querySelectorAll('[data-inventory-tab]').forEach(x=>x.onclick=()=>{
