@@ -2604,7 +2604,7 @@ return Object.fromEntries(ids.map(id=>{const r=rows.find(x=>x.item_id===id);retu
 export async function listStarForgeEquipment(jid){
 await ensureUser(jid)
 const ids=listForgeEquipmentIds()
-const extraMaterials=Object.fromEntries(Object.entries(V2_EXTRA_FORGE_ORIGINS).map(([id,origin])=>[id,origin.materialId]))
+const extraMaterials=Object.fromEntries(Object.entries({...RAID_GEAR_FORGE_ORIGINS,...V2_EXTRA_FORGE_ORIGINS}).map(([id,origin])=>[id,origin.materialId]))
 const {rows}=await db.query(`
 SELECT inv.item_id,inv.quantity,i.name,i.category,i.rarity,
 (eq.weapon_id=inv.item_id OR eq.armor_id=inv.item_id OR eq.shield_id=inv.item_id) AS equipped,

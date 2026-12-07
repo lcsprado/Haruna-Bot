@@ -187,3 +187,17 @@ test('Inventário mobile separa encantamentos, preserva índice original e bloqu
   assert.doesNotMatch(inv,/renderStoneUpgrades\(\)\+equipmentPanel/);
   assert.ok(ui.includes('index:r.index,level:r.level,levels:r.levels,token:crypto.randomUUID()'));
 });
+
+
+test('Web forge shares authenticated server rules and never mutates without confirmation',()=>{
+ assert.match(ui,/data-inventory-section="forge"/)
+ assert.match(ui,/api\('\/api\/v1\/me\/forge'\)/)
+ assert.match(ui,/if\(ui.token===token\)ui.forgeOptions=/)
+ assert.match(ui,/!r\.canForge\|\|ui\.forgeBusy/)
+ const section=ui.slice(ui.indexOf('async function forgeFromInventory('),ui.indexOf('function renderInventory(){'));
+ assert.ok(section.indexOf('confirm(')<section.indexOf("api('/api/v1/action/item.forge'"));
+ assert.match(section,/expectedStars:Number\(r.stars\)/)
+ const pos=backend.indexOf("url.pathname==='/api/v1/me/forge'");
+ assert.ok(pos>backend.indexOf('const session=await authSession(req)'));
+ assert.match(backend.slice(pos,pos+300),/listStarForgeWeapons\(session.jid\)/);
+});

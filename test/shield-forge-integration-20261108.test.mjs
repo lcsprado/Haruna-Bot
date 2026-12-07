@@ -42,7 +42,9 @@ test('forja melhora somente anti-crítico sem alterar atributos de ataque ou cla
 test('os escudos entram na lista e a forja debita uma cópia e dinheiro atomicamente',()=>{
   const listing=db.split('export async function listStarForgeEquipment(')[1]?.split('export async function forgeEquipmentStar(')[0]||''
   const forge=db.split('export async function forgeEquipmentStar(')[1]?.split('export const listStarForgeWeapons=')[0]||''
-  assert.match(listing,/ANTI_CRIT_SHIELDS\.map\(g=>g\.id\)/)
+  assert.match(listing,/const ids=listForgeEquipmentIds\(\)/)
+  const policy=db.split('export function listForgeEquipmentIds(){')[1]?.split('export function equipmentStatsAtLevel(')[0]||''
+  assert.match(policy,/ANTI_CRIT_SHIELDS\.map\(g=>g\.id\)/)
   assert.match(listing,/shieldForge\?stars<5/)
   assert.match(listing,/basicCopies>=2/)
   assert.match(listing,/Number\(r\.forged_level\)===10&&shieldDonorCopies>=1/)
@@ -95,7 +97,7 @@ test('forja de escudo executa em transação isolada sem ReferenceError, consumi
     throw new Error('SQL não simulado: '+q.slice(0,150))
   }}
   const sandbox={
-    ANTI_CRIT_SHIELDS,RAID_GEAR_FORGE_ORIGINS:{},FORGE_STAR_MATERIALS:[],
+    ANTI_CRIT_SHIELDS,RAID_GEAR_FORGE_ORIGINS:{},equipmentForgeOrigin:()=>null,FORGE_STAR_MATERIALS:[],
     ensureUser:async()=>{},transaction:async action=>action(client),
     assertRebootItemAllowed,classesOnlyRebootEnabled:()=>true,
     sevenSinsForgePlan:()=>{throw new Error('collab inesperado')},
@@ -133,7 +135,7 @@ test('forja de escudo protege equipamento vinculado/equipado sem cobrar taxa',as
     throw new Error('SQL não simulado: '+q.slice(0,150))
   }}
   const sandbox={
-    ANTI_CRIT_SHIELDS,RAID_GEAR_FORGE_ORIGINS:{},FORGE_STAR_MATERIALS:[],
+    ANTI_CRIT_SHIELDS,RAID_GEAR_FORGE_ORIGINS:{},equipmentForgeOrigin:()=>null,FORGE_STAR_MATERIALS:[],
     ensureUser:async()=>{},transaction:async action=>action(client),
     assertRebootItemAllowed,classesOnlyRebootEnabled:()=>true,
     sevenSinsForgePlan:()=>{throw new Error('collab inesperado')},

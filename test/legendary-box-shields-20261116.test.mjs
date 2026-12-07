@@ -53,5 +53,7 @@ test('Caixa Épica continua com os 17 antigos, sem os novos escudos',()=>{
  assert.match(db,/caixa_lendaria: \{\s*label:'Caixa Lendária',minRarity:'legendary',legendary:1/)
  assert.match(db,/starterItems\.push\(\.\.\.ANTI_CRIT_SHIELDS\.map\(g=>\[g\.id,g\.name,g\.description,'shield',g\.price,g\.rarity\]\)\)/)
  assert.match(db,/Object\.fromEntries\(ANTI_CRIT_SHIELDS\.map/)
- assert.match(db,/\[\.\.\.Object\.keys\(RAID_GEAR_FORGE_ORIGINS\),\.\.\.ANTI_CRIT_SHIELDS\.map\(g=>g\.id\)\]/)
+ const policy=db.split('export function listForgeEquipmentIds(){')[1]?.split('export function equipmentStatsAtLevel(')[0]||''
+ assert.match(policy,/Object\.keys\(RAID_GEAR_FORGE_ORIGINS\)/)
+ assert.match(policy,/ANTI_CRIT_SHIELDS\.map\(g=>g\.id\)/)
 })
