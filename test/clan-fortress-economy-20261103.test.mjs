@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const f=read('../src/neon/clan-fortress.js').replace(/^import .*;\s*$/gm,'');
 const s=read('../src/neon/clan-siege.js').replace(/^import .*;\s*$/gm,'');
-const {clanFortressStats,clanFortressOffer}=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(f));
+const {clanFortressStats,clanFortressOffer}=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent("const classesOnlyRebootEnabled=()=>process.env.ALPHA_REBOOT_MODE==='classes_only';\n"+f));
 const {resolveSiegeRound}=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(s));
 const match=(over={})=>({blue_clan_id:'5',red_clan_id:'7',
   blue_hp:2250,red_hp:2000,blue_repairs:0,red_repairs:0,blue_spy:0,red_spy:0,
@@ -21,11 +21,11 @@ test('o nivel antigo do cla nao amplifica automaticamente ataque, hp ou defesa',
 });
 
 test('obra tem custo milionário progressivo, duração, nível máximo e sem gratuidade',()=>{
-  const offers=[0,1,2,3,4].map(level=>clanFortressOffer('hp',level));
+  const offers=[0,1,2,3,4].map(level=>clanFortressOffer('hp',level,{enabled:false}));
   assert.deepEqual(offers.map(o=>o.cost),[5000000,10000000,18000000,28000000,42000000]);
   assert.deepEqual(offers.map(o=>o.durationMs/3600000),[4,8,12,18,24]);
-  assert.equal(clanFortressOffer('attack',5),null);
-  assert.throws(()=>clanFortressOffer('damage',0),/inválida/);
+  assert.equal(clanFortressOffer('attack',5,{enabled:false}),null);
+  assert.throws(()=>clanFortressOffer('damage',0,{enabled:false}),/inválida/);
 });
 
 test('versão 3 aplica bônus pequenos aos ataques e defesa sem afetar táticas de dupla',()=>{
@@ -63,4 +63,33 @@ test('o Cerco congela snapshot no inicio e so utiliza tesouro em nova obra',()=>
   assert.match(module,/UPDATE clans SET treasury=treasury-\$1 WHERE id=\$2 AND treasury>=\$1/);
   assert.match(module,/if\(row\.upgrading_stat\)/);
   assert.doesNotMatch(module,/UPDATE users SET/);
+});
+
+
+test('V2: cada atributo custa 10 milhões e os três custam 30 milhões',()=>{
+  let full=0;
+  for(const stat of ['hp','attack','defense']){
+    const offers=[0,1,2,3,4].map(level=>clanFortressOffer(stat,level,{enabled:true}));
+    assert.deepEqual(offers.map(o=>o.cost),[250000,750000,1500000,3000000,4500000]);
+    assert.deepEqual(offers.map(o=>o.durationMs/3600000),[4,8,12,18,24]);
+    assert.deepEqual(offers.map(o=>o.nextLevel),[1,2,3,4,5]);
+    const total=offers.reduce((sum,o)=>sum+o.cost,0);
+    assert.equal(total,10000000);
+    full+=total;
+    assert.equal(clanFortressOffer(stat,5,{enabled:true}),null);
+  }
+  assert.equal(full,30000000);
+});
+
+test('a modalidade runtime seleciona o preço correto e V1 preserva o preço antigo',()=>{
+  const old=process.env.ALPHA_REBOOT_MODE;
+  try{
+    process.env.ALPHA_REBOOT_MODE='classes_only';
+    assert.equal(clanFortressOffer('hp',0).cost,250000);
+    delete process.env.ALPHA_REBOOT_MODE;
+    assert.equal(clanFortressOffer('hp',0).cost,5000000);
+  }finally{
+    if(old===undefined)delete process.env.ALPHA_REBOOT_MODE;
+    else process.env.ALPHA_REBOOT_MODE=old;
+  }
 });
