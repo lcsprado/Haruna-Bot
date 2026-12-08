@@ -1327,7 +1327,7 @@ export async function startRaid(chat,host,level=null,options={}){
     // continuam sendo o desafio; entrar com mais jogadores segue opcional.
     const minPlayers=1
     if(ids.length<minPlayers) throw new Error(`A Raid Lv.${cfg.level} precisa de pelo menos 1 jogador.`)
-    // V2: a Raid 70 exige cooperação. Validar antes de debitar chaves, buffs ou poções.
+    // V2: a Raid 70 aceita solo manual, mas não RaidLote. Validar antes dos débitos.
     assertRaid70V2Start({level:cfg.level,partySize:ids.length,mode:loteAttemptId?'lote':'manual'})
 
     const users=(await c.query('SELECT jid,level,push_name FROM users WHERE jid=ANY($1::text[]) FOR UPDATE',[ids])).rows
@@ -2086,7 +2086,7 @@ async function raidRoundCore(chat,level){
         await c.query('UPDATE stats SET hp=$1 WHERE jid=$2',[rebased.storedHp,player.jid]);
       }
       // Impede que um único jogador carregue dois participantes inativos na Raid 70.
-      // Em V2, nenhum saque é feito se menos de três contribuírem com dano real ou cura.
+      // Solo/dupla exigem contribuição dos presentes; equipes maiores exigem três.
       const cooperation=raid70V2Contributors(s.players,{level:cfg.level})
       if(!cooperation.valid){
         s.status='failed';s.failReason='insufficient_cooperation'
