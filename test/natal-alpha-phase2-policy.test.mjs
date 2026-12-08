@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {NATAL_END,NATAL_PRODUCTS,natalPhase} from '../src/neon/natal-alpha.js'
+import {NATAL_PHASE2_START,NATAL_PHASE2_END,NATAL_PHASE2_PRODUCTS,natalPhase2Open,natalPhase2Catalog,natalPhase2PurchasePlan} from '../src/neon/natal-alpha-phase2-policy.js'
+
+test('Natal fase 2: janela BRT exata e primeira fase preservada',()=>{
+ assert.equal(NATAL_PHASE2_START,NATAL_END)
+ assert.equal(natalPhase2Open(Date.parse('2026-12-25T02:59:59Z')),false)
+ assert.equal(natalPhase2Open(Date.parse('2026-12-25T03:00:00Z')),true)
+ assert.equal(natalPhase2Open(Date.parse('2027-01-01T02:59:59Z')),true)
+ assert.equal(natalPhase2Open(Date.parse('2027-01-01T03:00:00Z')),false)
+ assert.equal(natalPhase(NATAL_END),'reserved')
+ assert.equal(natalPhase2Catalog({now:NATAL_END}).length,0)
+ assert.equal(natalPhase2Catalog({now:NATAL_END-1,enabled:true}).length,0)
+ assert.equal(natalPhase2Catalog({now:NATAL_PHASE2_END,enabled:true}).length,0)
+ assert.equal(natalPhase2Catalog({now:NATAL_END,enabled:true}).length,7)
+ assert.ok(Object.keys(NATAL_PHASE2_PRODUCTS).every(id=>!Object.hasOwn(NATAL_PRODUCTS,id)))
+})
+test('Natal fase 2: preços aprovados e dois exclusivos custam 430',()=>{
+ assert.deepEqual(Object.values(NATAL_PHASE2_PRODUCTS).map(p=>p.price),[10,25,50,80,100,180,250])
+ const opt={enabled:true,now:NATAL_END,balance:430,purchases:{silver_xp:1}}
+ const blade=natalPhase2PurchasePlan('phase2_noel_blade',opt)
+ assert.equal(blade.balanceAfter,250)
+ const deer=natalPhase2PurchasePlan('phase2_noel_reindeer',{...opt,balance:blade.balanceAfter,purchases:blade.purchasesAfter})
+ assert.equal(deer.balanceAfter,0)
+ assert.equal(deer.synergy,'wildcard')
+ assert.equal(deer.purchasesAfter.silver_xp,1)
+ assert.deepEqual(opt.purchases,{silver_xp:1})
+})
+test('Natal fase 2: bloqueia duplicidade, saldo insuficiente, estado inválido e acesso fora da janela',()=>{
+ const opt={enabled:true,now:NATAL_END,balance:500}
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_blade',{...opt,purchases:{phase2_noel_blade:1}}),/Limite/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_reindeer',{...opt,purchases:{phase2_noel_reindeer:1}}),/Limite/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_reindeer',{...opt,balance:249}),/insuficientes/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_blade',{...opt,balance:-1}),/inválido/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_box',{...opt,purchases:{phase2_box:-1}}),/inválido/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_blade',{...opt,enabled:false}),/indisponível/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_blade',{...opt,now:NATAL_END-1}),/indisponível/)
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_blade',{...opt,now:NATAL_PHASE2_END}),/indisponível/)
+ assert.throws(()=>natalPhase2PurchasePlan('silver_xp',opt),/indisponível/)
+ assert.throws(()=>natalPhase2PurchasePlan('__proto__',opt),/indisponível/)
+})
