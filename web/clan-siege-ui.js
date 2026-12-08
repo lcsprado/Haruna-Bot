@@ -165,7 +165,7 @@ function siegeActionRisk(match,selectedAction,target,remainingRepairs){
 const otherSide=side=>side==='blue'?'red':'blue';
 const NEXT_SIEGE_LABEL=(()=>{
   const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  return day==='2026-11-07'||day==='2026-11-08'?'DOMINGO 08/11 ÀS 19H':'SÁBADO ÀS 21H30';
+  return day==='2026-11-07'||day==='2026-11-08'?'DOMINGO 08/11 ÀS 19H':'SÁBADO ÀS 12H';
 })();
 
 function renderLiveSiege(ui){
@@ -206,14 +206,14 @@ function renderLiveSiege(ui){
     selectedActionId==='supply'?'depot':ui.siegePreviewTarget||'castle');
   const permittedTargets=selectedActionId==='repair'?FRONTS_V4.filter(front=>front.id!=='depot'):
     selectedActionId==='supply'?FRONTS_V4.filter(front=>front.id==='depot'):FRONTS_V4;
-  // Fora da guerra semanal de sábado às 21h30: seleção apenas visual, sem transação.
+  // Fora da guerra semanal de sábado às 12h: seleção apenas visual, sem transação.
   // Na rodada ativa: precisa confirmar uma escolha; jamais usar Defender como padrão oculto.
   const canPreview=!active||(canMove&&!match?.myMove);
   const canConfirm=canMove&&Boolean(selected)&&!(selected?.id==='repair'&&remainingRepairs<=0);
   const duration=active?Math.max(0,Math.ceil((Number(match.roundEndsAt)-Date.now())/1000)):0;
   const countdown=active?' • '+Math.floor(duration/60)+'m '+String(duration%60).padStart(2,'0')+'s':'';
   const label=active?'⚔️ GUERRA ATIVA · V'+rulesVersion:stage==='pending'?'⏳ DESAFIO ANTIGO PENDENTE':'⏰ CERCO · '+NEXT_SIEGE_LABEL+' · V'+nextRulesVersion;
-  // A guerra acontece somente aos sábados às 21h30, sem convite ou aceite manual.
+  // A guerra acontece somente aos sábados às 12h, sem convite ou aceite manual.
   let controls='';
   if(stage==='pending'&&match.createdByMe)controls='<button class="btn danger" data-siege-command="cancel">Cancelar desafio antigo</button>';
   const notice=stage==='pending'?'Desafio anterior: expira em 30 minutos sem aceite. Próximo Cerco: '+NEXT_SIEGE_LABEL+'. Explore as ações sem enviar escolhas.':
@@ -272,7 +272,7 @@ function renderLiveSiege(ui){
           canMove?(rulesVersion>=4?'Selecione uma das cinco ações e uma frente acima para habilitar a confirmação.':'Selecione uma das quatro estratégias acima para habilitar a confirmação.'):
           rotationActive&&!isMyTurn?'Aguarde o rodízio da sua equipe. Seus próximos turnos aparecem acima.':
           active?'Você não pode enviar ação nesta rodada.':
-          'Prévia sem registro. A confirmação só estará disponível durante o Cerco de sábado às 21h30.')+'</small>')+'</div></div>'+
+          'Prévia sem registro. A confirmação só estará disponível durante o Cerco de sábado às 12h.')+'</small>')+'</div></div>'+
     renderFortressSection(ui)+
     (latest.length?'<div class="siege-selected section"><strong>📜 '+(previous?'ÚLTIMA GUERRA — REGRA V'+Number(match.rulesVersion||1)+' (HISTÓRICO)':'Histórico das rodadas')+'</strong>'+
       latest.map(x=>'<p>Rodada '+Number(x.round)+': 🔵 '+Number(x.blueHp)+
