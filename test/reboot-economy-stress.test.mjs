@@ -73,9 +73,14 @@ test('frota completa é sensibilidade PRÉ-FINANCIADA, não dinheiro do nada',()
     assert.equal(x.netAfterUpfrontInvestment,x.earnedWithoutCapitalRecovery-x.upfrontCapital);
   }
 });
-test('Raid 70: um ou dois jogadores não começam, bônus coletivo limitado',()=>{
+test('Raid 70: solo e dupla permitidos, bônus coletivo limitado',()=>{
   const cases=[1,2,3,4,5].map(raid70V2EmissionEstimate);
-  assert.deepEqual(cases.map(x=>x.canStart),[false,false,true,true,true]);
+  assert.deepEqual(cases.map(x=>x.canStart),[true,true,true,true,true]);
+  assert.equal(cases[0].cashAwarded,84000);
+  assert.equal(cases[0].keysConsumed,60000);
+  assert.equal(cases[1].cashAwarded,144000);
+  assert.equal(cases[1].keysConsumed,120000);
+  assert.ok(cases.every(x=>x.minLevel===90&&!x.raidLoteAllowed));
   assert.equal(cases[2].minLevel,90);
   assert.equal(cases[2].raidLoteAllowed,false);
   assert.equal(cases[2].cashAwarded,204000);
@@ -84,7 +89,7 @@ test('Raid 70: um ou dois jogadores não começam, bônus coletivo limitado',()=
   assert.equal(cases[3].cashAwarded,264000);
   assert.equal(cases[3].keysConsumed,240000);
   assert.equal(cases[4].cashAwarded,324000);
-  assert.ok(cases.slice(2).every(x=>x.cappedNetNewMoney===24000));
+  assert.ok(cases.every(x=>x.cappedNetNewMoney===24000));
   assert.throws(()=>raid70V2EmissionEstimate(6),RangeError);
   const games=readFileSync(new URL('../src/neon/games.js',import.meta.url),'utf8');
   assert.match(games,/const keyReturn=Math\.floor\(cfg\.keyPrice\*1\.08\)/);
@@ -107,7 +112,7 @@ test('quatro jogadores têm contabilidade fechada mesmo após eventos não reinv
     assert.equal(row.players.reduce((a,p)=>a+p.eventCash,0),row.eventBudget.groupTotal);
     assert.ok(row.players.every(p=>p.cashHoldingEventRewards>=0));
   }
-  assert.deepEqual(report.raid70.map(x=>x.canStart),[false,false,true,true,true]);
+  assert.deepEqual(report.raid70.map(x=>x.canStart),[true,true,true,true,true]);
 });
 test('nenhuma consulta de histórico, conta real, credencial ou serviço',()=>{
   const file=readFileSync(new URL('../scripts/reboot-economy-stress.mjs',import.meta.url),'utf8');
