@@ -157,15 +157,15 @@ export function candidateShopCatalogItem(row,{enabled=rebootEconomyEnabled()}={}
 
 export function raid70V2Policy(level,{enabled=rebootEconomyEnabled()}={}){
   return enabled&&Number(level)===70
-    ?{minPlayers:3,minLevel:90,allowRaidLote:false,minimumMeaningfulContributors:3}
+    ?{minPlayers:1,minLevel:90,allowRaidLote:false,minimumMeaningfulContributors:1}
     :{minPlayers:1,minLevel:null,allowRaidLote:true,minimumMeaningfulContributors:1};
 }
 export function assertRaid70V2Start({level,partySize,mode='manual',enabled=rebootEconomyEnabled()}={}){
   const policy=raid70V2Policy(level,{enabled});
   if(!enabled||Number(level)!==70)return true;
-  if(mode==='lote')throw new Error('Raid 70 é cooperativa na nova temporada; RaidLote Lv.70 indisponível.');
+  if(mode==='lote')throw new Error('Raid 70 é exclusivamente manual na nova temporada; RaidLote Lv.70 indisponível.');
   if(!Number.isSafeInteger(partySize)||partySize<policy.minPlayers){
-    throw new Error('Raid 70 exige ao menos 3 jogadores distintos no início da batalha.');
+    throw new Error('Raid 70 exige ao menos 1 jogador no início da batalha.');
   }
   return true;
 }
@@ -190,7 +190,9 @@ export function raid70V2Contributors(players,{level,enabled=rebootEconomyEnabled
   // Curadores e defensores contribuem com suporte, sem exigir dano igual ao DPS.
   const qualified=participants.filter(p=>raidV2MeaningfulContribution(p,total,.05));
   const count=new Set(qualified.map(p=>p.jid)).size;
-  return {valid:total>0&&count>=3,required:3,contributors:count};
+  // Solo exige um contribuinte, dupla exige dois; equipes maiores mantêm a regra de três.
+  const required=Math.max(1,Math.min(3,new Set(participants.filter(p=>p?.jid).map(p=>p.jid)).size));
+  return {valid:total>0&&count>=required,required,contributors:count};
 }
 // Novo perfil fica desligado por padrão. Exige ativação explícita e corte UTC.
 export function businessV3Enabled(env=process.env){
