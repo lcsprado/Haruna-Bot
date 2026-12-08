@@ -65,7 +65,10 @@ test('Rena de Noel é Coringa, não uma sinergia universal',()=>{
 test('Loja 2: códigos estáveis, catálogo não vaza antes da abertura',()=>{
  const base={stars:500,earnedToday:0,dailyLimit:20,missions:[],products:[],purchases:{},limits:{},holdings:{},activations:[]}
  const products=natalPhase2Catalog({now:NATAL_END,enabled:true})
- assert.doesNotMatch(formatNatalMenu({...base,phase:'first'}),/Lâmina de Noel|Rena de Noel/)
+ const first=formatNatalMenu({...base,phase:'first'})
+ assert.doesNotMatch(first,/Lâmina de Noel|Rena de Noel/)
+ const spoiler=first.split('EM BREVE — 25/12')[1].split('!ampulhetas')[0]
+ assert.match(spoiler,/Arma especial/);assert.match(spoiler,/Pet especial/);assert.doesNotMatch(spoiler,/⭐|180|250|ATK|CRIT/)
  const rendered=formatNatalMenu({...base,phase:'second',phase2Products:products})
  assert.match(rendered,/Lâmina de Noel/)
  assert.match(rendered,/Rena de Noel/)

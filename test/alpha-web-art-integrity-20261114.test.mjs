@@ -66,3 +66,12 @@ test('PWA and Web update together without removing rich game modules or login',(
   for(const retired of ["['npcs','🏘️','NPCs / Comerciantes']", 'npcs:renderNpcs','data-npc-buy'])
     assert.ok(!app.includes(retired),'Obsolete NPC module reintroduced: '+retired);
 });
+
+
+test('Natal exclusives have distinct vector assets and inventory mappings',()=>{
+ const app=read('web/app.js');
+ for(const [id,path,label] of [['natal_lamina_noel_20261225','assets/items/natal_lamina_noel_20261225.svg','Lâmina de Noel'],['rena_noel_20261225','assets/pet-portraits/rena_noel_20261225.svg','Rena de Noel']]){
+  assert.ok(exists('web/'+path));assert.ok(app.includes(id+":'/"+path+"'"));
+  const svg=read('web/'+path);assert.ok(svg.includes('aria-label="'+label+'"'));assert.match(svg,/<svg/);assert.doesNotMatch(svg,/<script|<image\b|https?:\/\/(?!www\.w3\.org)/i);
+ }
+});

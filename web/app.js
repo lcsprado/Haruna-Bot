@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261208-siege-13h-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261225-natal-phase2-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261225-natal-phase2-v2';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -531,6 +531,7 @@ const PET_NATIVE_SPRITES={
 };
 
 const PET_SPECIES_EMOJI={
+  rena_noel_20261225:'🦌',
   cachorro:'🐕',gato:'🐈',coelho:'🐇',papagaio:'🦜',hamster:'🐹',tartaruga:'🐢',coruja:'🦉',
   raposa:'🦊',golfinho_celestial:'🐬',lobo:'🐺',moreia_sombria:'🐍',aguia:'🦅',gaviao:'🦅',
   panda:'🐼',tubarao_abissal:'🦈',guepardo:'🐆',tigre:'🐯',polvo_arcano:'🐙',
@@ -560,6 +561,7 @@ function signedStat(value,label){
   return (n>=0?'+':'')+num(n)+' '+label;
 }
 const PET_IMAGE_ASSETS={
+  rena_noel_20261225:'/assets/pet-portraits/rena_noel_20261225.svg',
   gato:'/assets/pets/gato.webp',
   raposa:'/assets/pets/raposa.webp',
   kitsune:'/assets/pets/kitsune.webp',
@@ -627,6 +629,7 @@ function petCroppedSprite(key,className,label){
 }
 function petSpeciesName(species){
   const s=String(species||'').toLowerCase();
+  if(s==='rena_noel_20261225')return 'Rena de Noel';
   const row=catalogPets().find(x=>String(x.species||'').toLowerCase()===s);
   const raw=String(row?.label||row?.name||titleCase(s));
   return raw.replace(/^[^\p{L}\p{N}]+/u,'').trim()||titleCase(s);
@@ -2027,7 +2030,7 @@ function itemCroppedSprite(key,className,label){
   return '<div class="item-cropped-art '+esc(className||'')+(final?' item-final-art':'')+'" role="img" aria-label="'+esc(label||key)+'" '+
     'style="aspect-ratio:'+w+'/'+h+';background-image:url(\''+esc(sheet)+'\');background-size:'+sizeX+'% '+sizeY+'%;background-position:'+posX+'% '+posY+'%"></div>';
 }
-const LEGACY_ITEM_ART={lootbox_std:'/assets/items/lootbox_std.svg'};
+const LEGACY_ITEM_ART={lootbox_std:'/assets/items/lootbox_std.svg',natal_lamina_noel_20261225:'/assets/items/natal_lamina_noel_20261225.svg'};
 
 function itemArtMarkup(item){
   const id=String(item?.item_id||item?.id||'').toLowerCase();
@@ -3084,8 +3087,9 @@ function renderNatalCard(s){
     return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.effects?effects(p)+' • '+p.minutes+' min':('Quantidade: '+p.quantity))+' • '+(kind==='buy'?'Restam '+num(left)+' compras':'Estoque ×'+num(owned))+'</small></div><button class="btn primary" data-natal-'+kind+'="'+esc(p.id)+'" '+(disabled?'disabled':'')+'>'+(kind==='buy'?'⭐ '+num(p.price):'Ativar')+'</button></div>';
   };
   const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
-  const specialShop='<p>25 a 31/12 • Missões encerradas; use suas estrelas acumuladas.</p><div class="list">'+second.map(p=>{const left=Math.max(0,p.limit-Number(purchases[p.id]||0));return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.detail)+' • Restam '+num(left)+' compras</small></div><button class="btn primary" data-natal-buy="'+esc(p.id)+'" '+(natalBusy||ui.eventCenterLoading||left<1||Number(s.stars)<p.price?'disabled':'')+'>⭐ '+num(p.price)+'</button></div>';}).join('')+'</div>';
-  const shop='<h4>🎁 Loja natalina</h4>'+(s.phase==='second'?specialShop:s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':(s.phase==='closed'?'<p>Lojas de Natal encerradas. Saldo preservado.</p>':'<p>Primeira loja indisponível. Saldo preservado.</p>'));
+  const natalExclusiveArt={phase2_noel_blade:'/assets/items/natal_lamina_noel_20261225.svg',phase2_noel_reindeer:'/assets/pet-portraits/rena_noel_20261225.svg'};
+  const specialShop='<p>25 a 31/12 • Missões encerradas; use suas estrelas acumuladas.</p><div class="list">'+second.map(p=>{const left=Math.max(0,p.limit-Number(purchases[p.id]||0));const art=Object.hasOwn(natalExclusiveArt,p.id)?'<img src="'+natalExclusiveArt[p.id]+'" alt="'+esc(p.name)+'" width="56" height="56" loading="lazy" style="flex:none;border-radius:8px;object-fit:contain">':'';return '<div class="list-row"><div style="display:flex;gap:8px;align-items:center;min-width:0">'+art+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.detail)+' • Restam '+num(left)+' compras</small></div></div><button class="btn primary" data-natal-buy="'+esc(p.id)+'" '+(natalBusy||ui.eventCenterLoading||left<1||Number(s.stars)<p.price?'disabled':'')+'>⭐ '+num(p.price)+'</button></div>';}).join('')+'</div>';
+  const shop='<h4>🎁 Loja natalina</h4>'+(s.phase==='second'?specialShop:s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria.</p><div class="natal-category" data-natal-spoiler><h4>🎄 Em breve — 25/12</h4><p>⚔️ Arma especial</p><p>🦌 Pet especial</p><p>🔒 Reserve suas estrelas para a nova loja de Natal.</p></div><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':(s.phase==='closed'?'<p>Lojas de Natal encerradas. Saldo preservado.</p>':'<p>Primeira loja indisponível. Saldo preservado.</p>'));
   const bag='<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p>';
   const ranking='<h4>🏆 Ranking de Natal</h4><p>Total de estrelas conquistadas, incluindo as gastas na loja. Até 50 jogadores.</p><div class="list">'+(Array.isArray(s.ranking)?(s.ranking.map(r=>'<div class="list-row"><div><strong>'+esc(['🥇','🥈','🥉'][Number(r.position)-1]||num(r.position)+'º')+' '+esc(r.name)+'</strong><small>Saldo disponível: '+num(r.balance)+' ⭐</small></div><strong>'+num(r.earned)+' ⭐</strong></div>').join('')||'<small>Nenhum participante registrado.</small>'):'<p>Ranking indisponível. Atualize a Central de Eventos.</p>')+'</div>';
   const missionRows=(s.missions||[]).map(m=>{
