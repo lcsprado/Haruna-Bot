@@ -7,6 +7,7 @@ import {formatNatalMenu,formatNatalHourglasses,formatNatalRanking,natalProductFr
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
+import {NATAL_PHASE2_END,NATAL_PHASE2_STONE_IDS} from '../src/neon/natal-alpha-phase2-policy.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -76,14 +77,19 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
  try{
   await db.query(`CREATE TABLE users(jid text PRIMARY KEY,banned boolean DEFAULT false,push_name text);
    CREATE TABLE stats(jid text PRIMARY KEY REFERENCES users(jid),class_applied boolean);
-   CREATE TABLE items(id text PRIMARY KEY);
+   CREATE TABLE items(id text PRIMARY KEY,name text,description text,category text,price bigint,rarity text);
    CREATE TABLE inventories(jid text REFERENCES users(jid),item_id text REFERENCES items(id),quantity integer CHECK(quantity>=0),PRIMARY KEY(jid,item_id));
+   CREATE TABLE equipment_star_forges(jid text,item_id text,stars integer,level integer,updated_at bigint,PRIMARY KEY(jid,item_id));
+   CREATE TABLE equipment_upgrade_copies(jid text,item_id text,level integer,quantity integer,PRIMARY KEY(jid,item_id,level));
+   CREATE TABLE equipment_enchantments(jid text,item_id text,stone_id text);
+   CREATE TABLE equipment_upgrades(jid text,item_id text,level integer,updated_at bigint,PRIMARY KEY(jid,item_id));
+   CREATE TABLE pet_collection(id bigserial PRIMARY KEY,jid text,species text,name text,level integer,xp integer,energy integer,power integer,hp integer,max_hp integer,active boolean);
    CREATE TABLE alpha_xp_boosts(jid text PRIMARY KEY,expires_at bigint,bonus_remaining integer);
    CREATE TABLE mining_expeditions(id text PRIMARY KEY,jid text,started_at bigint,ends_at bigint,claimed_at bigint,status text,policy_version integer DEFAULT 3);
   `)
   await db.query("INSERT INTO users(jid) VALUES($1),($2)",[jid,other])
   await db.query("INSERT INTO stats VALUES($1,true),($2,true)",[jid,other])
-  await db.query("INSERT INTO items VALUES('caixa_epica'),('pocao_pet_full'),('pedra_forca_epica_alpha')")
+  await db.query("INSERT INTO items(id) VALUES('caixa_epica'),('pocao_pet_full'),('pedra_forca_epica_alpha')")
   // Simulate the two old rules, preserve all evidence and reconstruct progress.
   await initNatalStore(db)
   const legacy='10000000003@s.whatsapp.net'
@@ -201,7 +207,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.ok(!status.products.some(x=>x.id==='stone_potencia'))
   assert.equal((await readNatalStatus(db,other,{now:last})).stars,0)
   // As pedras percentuais só aparecem após cadastro efetivo do catálogo.
-  await db.query("INSERT INTO items VALUES('pedra_potencia_epica_alpha'),('pedra_protecao_epica_alpha')")
+  await db.query("INSERT INTO items(id) VALUES('pedra_potencia_epica_alpha'),('pedra_protecao_epica_alpha')")
   for(let i=0;i<4;i++)await fill(other,i)
   assert.ok((await readNatalStatus(db,other,{now:last})).products.some(p=>p.id==='stone_potencia'))
   for(const id of ['stone_potencia','stone_protecao'])await tx(c=>buyNatalProduct(c,other,id,'stone:'+id,{enabled:true,now:last}))
@@ -234,6 +240,70 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.deepEqual(windows,[{from:1800,to:7200,seconds:5400}])
   assert.equal(await readNatalIntervals(db,other,'xp',start,end,{enabled:true}).then(x=>x.length),0)
   assert.equal(await readNatalIntervals(db,jid,'xp',start,end,{enabled:false}).then(x=>x.length),0)
+
+  // Phase 2: synthetic accounts and fixture-only inventory, never production.
+  const oldMode=process.env.ALPHA_REBOOT_MODE
+  process.env.ALPHA_REBOOT_MODE='classes_only'
+  try{
+   const buyer='10000000091@s.whatsapp.net',poor='10000000092@s.whatsapp.net'
+   for(const [who,stars] of [[buyer,750],[poor,179]]){
+    await db.query('INSERT INTO users(jid) VALUES($1)',[who])
+    await db.query('INSERT INTO stats VALUES($1,true)',[who])
+    await db.query('INSERT INTO natal_alpha_accounts(jid,stars) VALUES($1,$2)',[who,stars])
+   }
+   await db.query('INSERT INTO items(id) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING',[['pocao_g','elixir_supremo','caixa_lendaria','fragmento_universal_raid',...NATAL_PHASE2_STONE_IDS]])
+   const buy2=(id,key,at=NATAL_END,who=buyer)=>tx(c=>buyNatalProduct(c,who,id,key,{enabled:true,now:at}))
+   const inv=async(who,id)=>Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[who,id])).rows[0]?.quantity||0)
+   const balance=async who=>Number((await readNatalStatus(db,who,{now:NATAL_END})).stars)
+   assert.equal((await readNatalStatus(db,buyer,{now:NATAL_END-1})).phase2Products,undefined)
+   assert.equal((await readNatalStatus(db,buyer,{now:NATAL_END})).phase2Products.length,7)
+   await assert.rejects(buy2('phase2_noel_blade','too-early',NATAL_END-1),/indisponível/)
+   await assert.rejects(buy2('phase2_noel_blade','poor',NATAL_END,poor),/insuficientes/)
+   assert.equal(await inv(poor,'natal_lamina_noel_20261225'),0)
+   assert.equal(await balance(poor),179)
+   const same=await Promise.all([buy2('phase2_noel_blade','blade-once'),buy2('phase2_noel_blade','blade-once')])
+   assert.deepEqual(same[0],same[1])
+   assert.equal(same[0].reward.stars,5)
+   assert.equal(same[0].reward.level,1)
+   assert.equal(await inv(buyer,'natal_lamina_noel_20261225'),1)
+   assert.equal(await balance(buyer),570)
+   assert.deepEqual((await db.query('SELECT stars,level FROM equipment_star_forges WHERE jid=$1',[buyer])).rows,[{stars:5,level:1}])
+   assert.deepEqual((await db.query('SELECT level FROM equipment_upgrades WHERE jid=$1',[buyer])).rows,[{level:1}])
+   assert.equal((await db.query('SELECT * FROM equipment_upgrade_copies WHERE jid=$1',[buyer])).rowCount,0)
+   await assert.rejects(buy2('phase2_noel_blade','blade-again'),/possui|Limite/)
+   await assert.rejects(buy2('phase2_noel_reindeer','blade-once'),/Identificador/)
+   const race=await Promise.allSettled([buy2('phase2_noel_reindeer','pet-a'),buy2('phase2_noel_reindeer','pet-b')])
+   assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
+   assert.equal(await balance(buyer),320)
+   assert.deepEqual((await db.query('SELECT species,level,xp,hp,max_hp,energy,power,active FROM pet_collection WHERE jid=$1',[buyer])).rows,[{species:'rena_noel_20261225',level:1,xp:0,hp:270,max_hp:270,energy:400,power:240,active:false}])
+   await buy2('phase2_consumables','kit')
+   assert.equal(await inv(buyer,'pocao_g'),5)
+   assert.equal(await inv(buyer,'elixir_supremo'),2)
+   assert.equal(await inv(buyer,'pocao_pet_full'),3)
+   await buy2('phase2_box','box2')
+   assert.equal(await inv(buyer,'caixa_lendaria'),1)
+   await buy2('phase2_fragments','fragment2')
+   assert.equal(await inv(buyer,'fragmento_universal_raid'),25)
+   const stone=await buy2('phase2_stone','stone2')
+   assert.ok(NATAL_PHASE2_STONE_IDS.includes(stone.grants[0].itemId))
+   assert.equal(await inv(buyer,stone.grants[0].itemId),1)
+   assert.deepEqual(await buy2('phase2_stone','stone2'),stone)
+   await buy2('phase2_hourglass','hourglass2')
+   assert.equal((await readNatalStatus(db,buyer,{now:NATAL_END})).holdings.supreme,1)
+   assert.equal(await balance(buyer),55)
+   // Force a failed grant after validation: insufficient balance must never leave a debit, item or receipt.
+   await assert.rejects(buy2('phase2_stone','poor-stone',NATAL_END,buyer),/insuficientes/)
+   assert.equal(await balance(buyer),55)
+   assert.equal((await db.query("SELECT 1 FROM natal_alpha_receipts WHERE jid=$1 AND request_key='poor-stone'",[buyer])).rowCount,0)
+   await assert.rejects(buy2('phase2_consumables','closed',NATAL_PHASE2_END),/indisponível/)
+   assert.equal((await readNatalStatus(db,buyer,{now:NATAL_PHASE2_END})).phase,'closed')
+   assert.equal((await readNatalStatus(db,buyer,{now:NATAL_PHASE2_END})).phase2Products,undefined)
+   assert.equal(await balance(buyer),55)
+   assert.deepEqual(await buy2('phase2_noel_blade','blade-once',NATAL_PHASE2_END),same[0])
+  }finally{
+   if(oldMode===undefined)delete process.env.ALPHA_REBOOT_MODE
+   else process.env.ALPHA_REBOOT_MODE=oldMode
+  }
  }finally{await db.end()}
 })
 

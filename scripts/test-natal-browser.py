@@ -36,7 +36,7 @@ async function api(path,opts){
   const body=JSON.parse(opts.body);requests.push(body);
   const {action,id,requestKey}=body;
   if(!receipts.has(requestKey)){
-    const p=products.find(p=>p.id===id);
+    const p=[...products,...(state.phase2Products||[])].find(p=>p.id===id);
     if(action==='buy'){
       state.stars-=p.price;state.purchases[id]=(state.purchases[id]||0)+1;
       state.holdings[id]=(state.holdings[id]||0)+1;
@@ -101,6 +101,20 @@ with sync_playwright() as p:
         expect(page.get_by_text("Saldo disponível: 40 ⭐",exact=True)).to_be_visible()
         expect(page.get_by_text("110 ⭐",exact=True)).to_be_visible()
         page.screenshot(path=str(out/f"ranking-{width}.png"),full_page=True)
+        page.evaluate("state.phase='second';state.stars=430;state.phase2Products=[{id:'phase2_noel_blade',name:'Lâmina de Noel',price:180,limit:1,detail:'★★★★★ Lv.1'},{id:'phase2_noel_reindeer',name:'Rena de Noel',price:250,limit:1,detail:'Coringa Lv.1'}];ui.eventCenter.natal=state;ui.natalTab='shop';render()")
+        expect(page.get_by_text('Lâmina de Noel',exact=True)).to_be_visible()
+        expect(page.get_by_text('Rena de Noel',exact=True)).to_be_visible()
+        expect(page.locator('[data-natal-buy="silver_xp"]')).to_have_count(0)
+        page.locator('[data-natal-buy="phase2_noel_blade"]').click()
+        expect(page.locator('#feedback')).to_contain_text('saldo ⭐ 250')
+        expect(page.locator('[data-natal-buy="phase2_noel_blade"]')).to_be_disabled()
+        page.locator('[data-natal-buy="phase2_noel_reindeer"]').click()
+        expect(page.locator('#feedback')).to_contain_text('saldo ⭐ 0')
+        expect(page.locator('[data-natal-buy="phase2_noel_reindeer"]')).to_be_disabled()
+        page.screenshot(path=str(out/f'loja2-{width}.png'),full_page=True)
+        page.evaluate("state.phase='closed';delete state.phase2Products;ui.eventCenter.natal=state;render()")
+        expect(page.locator('[data-natal-buy]')).to_have_count(0)
+        expect(page.get_by_text('Lojas de Natal encerradas.',exact=False)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), "Horizontal overflow"
         assert not errors, errors
         page.close()

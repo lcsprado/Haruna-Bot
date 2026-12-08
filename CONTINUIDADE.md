@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Natal fase 2: homologação ampliada (PR #524)
+- f6e5bd53 integrou loja e Rena; consulta inicial CI 30 success/1 skipped/20 em andamento/3 queued. Acrescentados testes PostgreSQL descartável de concorrência, idempotência, saldo e rollback, sete recompensas, forja 5★ Lv.1, coleção, janela e Chromium desktop/mobile; estado closed a partir de 01/01. Não executado em produção. Falta verificar CI do novo SHA, compatibilidade com #523, artes e publicação autorizada.
+
 ## 08/12 — Natal fase 2: integração candidata (PR #524 draft)
 - Conteúdo comum confirmado no catálogo V2 por SELECT, Rena Lv.1 270 HP/400 energia/240 poder, especialidade dano 3% DEF 4% CRIT 2%, Coringa existente. Integração WA/Web, catálogo separado, compra transacional/recibo, 25–31/12 BRT, ampulheta anterior preservada. Testes anteriores 42 success/1 skipped/1 cancelled; novos testes pendentes. Falta PostgreSQL, concorrência, browser, artes e integração #523. Sem publicação/escrita no banco. Detalhes docs/natal-alpha-phase2-20261225.md.
 

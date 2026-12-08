@@ -1,5 +1,5 @@
 import {randomInt} from 'node:crypto'
-import {NATAL_PHASE2_PRODUCTS,NATAL_PHASE2_STONE_IDS,natalPhase2Open,natalPhase2Catalog,natalPhase2PurchasePlan} from './natal-alpha-phase2-policy.js'
+import {NATAL_PHASE2_END,NATAL_PHASE2_PRODUCTS,NATAL_PHASE2_STONE_IDS,natalPhase2Open,natalPhase2Catalog,natalPhase2PurchasePlan} from './natal-alpha-phase2-policy.js'
 import {prepareNatalNoelBlade,grantNatalNoelBlade} from './natal-noel-blade-v2.js'
 import {prepareNatalNoelReindeer,grantNatalNoelReindeer} from './natal-noel-reindeer-v2.js'
 import {MINING_TICK_SECONDS,modernMiningPolicy} from './mining-session-v2.js'
@@ -442,7 +442,7 @@ export async function readNatalStatus(c,jid,{now=Date.now()}={}){
  const a=(await c.query('SELECT * FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]||{stars:0,purchases:{},holdings:{},activations:[]}
  const d=(await c.query('SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
  const registered=new Set((await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[products.filter(p=>p.itemId).map(p=>p.itemId)])).rows.map(r=>r.id))
- return {phase:natalPhase2Open(now)?'second':natalPhase(now),...(natalPhase2Open(now)?{phase2Products:natalPhase2Catalog({now,enabled:true}).map(({id,name,price,limit,detail})=>({id,name,price,limit,detail}))}:{}),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,bonusToday:Math.min(1,Number(d?.progress?.weeklyBoss)||0)*10,missions:natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>!m.bonus),weeklyBoss:{...natalMissionStatus(d?.progress||{}).find(m=>m.bonus)},purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
+ return {phase:natalPhase2Open(now)?'second':now>=NATAL_PHASE2_END?'closed':natalPhase(now),...(natalPhase2Open(now)?{phase2Products:natalPhase2Catalog({now,enabled:true}).map(({id,name,price,limit,detail})=>({id,name,price,limit,detail}))}:{}),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,bonusToday:Math.min(1,Number(d?.progress?.weeklyBoss)||0)*10,missions:natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>!m.bonus),weeklyBoss:{...natalMissionStatus(d?.progress||{}).find(m=>m.bonus)},purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
 }
 export async function natalMultiplier(c,jid,effect,{now=Date.now(),enabled=false}={}){
  if(!enabled||!canonicalJid(jid))return 1

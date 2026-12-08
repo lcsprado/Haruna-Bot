@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'src/neon/natal-alpha.js'
+      - 'src/neon/natal-alpha-phase2-policy.js'
+      - 'src/neon/natal-noel-blade-v2.js'
+      - 'src/neon/natal-noel-reindeer-v2.js'
+      - 'src/neon/pet-astral-wildcard.js'
+      - 'test/natal-alpha-phase2-policy.test.mjs'
+      - 'test/natal-noel-blade-v2.test.mjs'
       - 'src/neon/natal-alpha-menu.js'
       - 'src/neon/index.js'
       - 'src/neon/web-api.js'
@@ -48,7 +54,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: node --check src/neon/index.js && node --check src/neon/natal-alpha-menu.js && node --check src/neon/db.js && node --check src/neon/games.js && node --check src/neon/web-api.js && node --check web/app.js && node --check web/sw.js
-      - run: node --test test/natal-alpha-20261201.test.mjs
+      - run: node --test test/natal-alpha-20261201.test.mjs test/natal-alpha-phase2-policy.test.mjs test/natal-noel-blade-v2.test.mjs
 
       - uses: actions/setup-python@v5
         with:

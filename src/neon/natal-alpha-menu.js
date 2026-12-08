@@ -21,7 +21,7 @@ export function formatNatalMenu(s,now=Date.now()){
   }
   lines.push('','Para comprar: *!natal comprar NÚMERO*')
  }else if(s.phase!=='first'){
-  lines.push(s.phase==='before'?'A primeira loja ainda não abriu.':'A primeira loja encerrou. Suas estrelas estão guardadas para a próxima loja.')
+  lines.push(s.phase==='before'?'A primeira loja ainda não abriu.':s.phase==='closed'?'As lojas de Natal encerraram. Seu saldo permanece registrado.':'A primeira loja encerrou. Suas estrelas estão guardadas para a próxima loja.')
  }else{
   lines.push('🎯 *MISSÕES DE NATAL — HOJE*')
   for(const m of s.missions||[]){
