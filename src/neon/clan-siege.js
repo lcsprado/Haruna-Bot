@@ -14,6 +14,7 @@ import {siegeV6ActivePlayers,siegeV6NextTurns,SIEGE_V6_MIN_PLAYERS,SIEGE_V6_MAX_
 const LIMIT_HP=2000, MAX_ROUNDS=6, ROUND_MS=5*60*1000, MAX_REPAIR=2;
 const TEAM_TACTICS_VERSION=2; // novas guerras apenas; partidas antigas preservam regras v1
 const DAILY_CREATED_BY='system:siege-daily-20h'; // Identificador histórico preservado para idempotência e premiações antigas.
+const SIEGE_NOON_FROM='2026-12-12'; // Horário semanal aprovado a partir deste sábado.
 const DAILY_OPEN_GRACE_MS=15*60*1000; // Janela de recuperação da abertura automática.
 const EXTRA_SIEGE_DATE='2026-11-08'; // Exceção única: domingo, 19h, após cancelamento técnico em 07/11.
 const RECOVERY_SIEGE_DATE='2026-11-28'; // segunda janela excepcional, sem duplicar a guerra semanal
@@ -35,7 +36,7 @@ export function siegeDailySchedule(nowMs=now()){
   const day=[parts.year,parts.month,parts.day].join('-');
   const special=day===EXTRA_SIEGE_DATE;
   const isSaturday=parts.weekday==='Sat';
-  const startsAt=Date.parse(day+'T'+(special?'19:00:00':'21:30:00')+'-03:00');
+  const startsAt=Date.parse(day+'T'+(special?'19:00:00':day>=SIEGE_NOON_FROM?'12:00:00':'21:30:00')+'-03:00');
   // Exceção de 08/11 às 19h; nenhum novo Cerco em 07/11 após cancelamento.
   const eligibleDate=special||(isSaturday&&day!==CANCELLED_SIEGE_DATE);
   const recoveryAt=day===RECOVERY_SIEGE_DATE?Date.parse(day+'T22:00:00-03:00'):0;
@@ -240,7 +241,7 @@ export async function startDailyClanSiege(nowMs=now()){
         [match.id,jid,team.id]);
     await notice(conn,chat,[
       '🏰 *CERCO AO CASTELO — GUERRA SEMANAL INICIADA!*',
-      '⏰ Início programado: *'+(schedule.recovery?'sábado 28/11 às 22h':schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':'sábado às 21h30')+'*, horário de Brasília.',
+      '⏰ Início programado: *'+(schedule.recovery?'sábado 28/11 às 22h':schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':(schedule.day>=SIEGE_NOON_FROM?'sábado às 12h':'sábado às 21h30'))+'*, horário de Brasília.',
       '🔵 '+teams[0].name+' × 🔴 '+teams[1].name,
       schedule.day===SIEGE_HELMET_REWARD_DATE?'🪖 Prêmio exclusivo de hoje: Elmo da Sentinela de Ferro (épico, +45 DEF e +120 HP) para cada campeão com no mínimo 2 rodadas.':'',
       '🏰 Fortalezas: Azul '+blueFortress.maxHp+' HP / +'+Math.round(blueFortress.attackPct*100)+'% ATK / -'+(blueFortress.defensePct*100).toFixed(1)+'% dano; Vermelho '+redFortress.maxHp+' HP / +'+Math.round(redFortress.attackPct*100)+'% ATK / -'+(redFortress.defensePct*100).toFixed(1)+'% dano.',
@@ -596,11 +597,11 @@ export async function clanSiegeFortressUpgrade(session,stat){
 }
 export async function clanSiegeChallenge(session){
   gate();group(session);
-  throw new Error('O Cerco começa automaticamente somente aos sábados, 21h30 de Brasília. Não é preciso desafiar.');
+  throw new Error('O Cerco começa automaticamente somente aos sábados, 12h de Brasília. Não é preciso desafiar.');
 }
 export async function clanSiegeAccept(session){
   gate();group(session);
-  throw new Error('Aceitação manual desativada. O Cerco começa automaticamente aos sábados, 21h30, horário de Brasília.');
+  throw new Error('Aceitação manual desativada. O Cerco começa automaticamente aos sábados, 12h, horário de Brasília.');
 }
 export async function clanSiegeMove(session,action,target='castle'){
   gate();session=await authorizedSiegeSession(session);const chat=group(session);await ensureClanSiegeSchema();
