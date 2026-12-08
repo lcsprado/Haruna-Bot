@@ -242,6 +242,13 @@ test('WhatsApp: código permanece estável se pedra não estiver cadastrada e ca
  const s={phase:'first',stars:100,earnedToday:5,dailyLimit:20,missions:natalMissionStatus({raid30:7}),products,purchases:{},limits:NATAL_GROUP_LIMITS,holdings:{},activations:[]}
  const menu=formatNatalMenu(s,now)
  assert.match(menu,/7\/15/)
+ const teaser=menu.split('EM BREVE — 25/12')[1]?.split('!ampulhetas')[0]||''
+ assert.match(teaser,/Arma especial/)
+ assert.match(teaser,/Pet especial/)
+ assert.match(teaser,/Reserve suas estrelas/)
+ assert.doesNotMatch(teaser,/Lâmina de Noel|Rena de Noel|\d+\s*⭐|⭐\s*\d+/)
+ assert.doesNotMatch(formatNatalMenu({...s,phase:'reserved'},now),/EM BREVE — 25\/12/)
+ assert.equal(Object.keys(NATAL_PRODUCTS).length,18)
  const boxCode=Object.keys(NATAL_PRODUCTS).indexOf('box')+1
  assert.ok(menu.includes('*'+boxCode+'.* Caixa Épica'))
  assert.equal(natalProductFromCode(String(boxCode)).id,'box')
