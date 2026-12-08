@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Reposição administrativa solicitada, não aplicada
+- Solicitação expressa de reposição de seis consumíveis; catálogo e destinatário único validados em leitura no Aiven V2. Operação de escrita atômica com proteção contra duplicação rejeitada pelo PG Editor por transação read-only. Reconsulta confirmou estoque e marcador inalterados; não repetir por rota alternativa para contornar restrição. Orientar uso de fluxo administrativo autorizado existente; sem deploy, concessão ou alterações de saldo.
+
 ## 08/12 — Investigação focal Raid 50
 - SHA produtivo #520 confirmado. 303 vitórias Raidlote, oito equipamentos, frequência 2,64% vs faixa teórica solo atual 0,75–1,25%; sob hipótese de rolagens independentes com p=1,25%, P(X>=8)=3,85%. Sinal estatístico, não prova de bug; amostra retrospectiva sem snapshot de chance. Hoje há 35 vitórias automáticas e um drop registrados, não há recibos automáticos que confirmem os dois drops de outro jogador relatados pelo proprietário. Histórico manual de loot insuficiente, registro de inventário não certifica origem. Recomendação: manter chances por enquanto e registrar chance efetiva e resultado da rolagem por vitória para investigar eventual divergência; sem alteração de código ou produção.
 
