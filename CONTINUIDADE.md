@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Auditoria somente leitura de drops de Raid V2
+- SHA produtivo #520 0cf62c6f live, HEAD 1953b62a anterior à anotação. Aiven: 14.193 recibos individuais de vitórias Raidlote desde 20/11; 54 equipamentos, 328 caixas; material presente em todos e quantidades dentro das faixas reduzidas a 45% arredondadas para baixo. Todos os IDs observados coerentes com nível; 48/48 equipamentos do catálogo de Raid cadastrados. Gear por faixa (vitórias/drops): 10 10631/0, 15 1333/19, 20 742/11, 25 208/1, 30 607/12, 40 278/3, 50 303/8, 60 91/0. Chance lote 25% da manual, expansão preserva chance por modelo, V1 concessões individuais condicionadas a runtime não V2. Raid50 frequência observada superior à faixa teórica atual solo sem evento, sem prova de bug; Raid60 ausência compatível com amostra reduzida. Raid65/70 sem amostra lote; 70 manual exclusiva. Estados manuais não persistem recibo histórico completo de loot; não certificar cada drop manual ou identificar origem de cada item no inventário. Nenhuma alteração de código, chances, inventário ou deploy. Recomenda-se manter regras e observar amostras maiores, considerar recibo de loot manual persistente em proposta futura.
+
 ## 08/12 — PR #520 live; análise de equipamento somente leitura
 - Render dep-dcc39tlg1s2s73b666ig SHA 0cf62c6f825b917b5992f8cb6514b0085d175a81 live 13:49:32 BRT, lock exclusivo 13:49:34, WhatsApp autenticado 13:50:09. Consulta de inventário V2 e cálculo de equipamento/classe/encantamentos para recomendar set existente, sem mudança de itens, pets ou saldo. Não registrar dados individuais. Continuidade das Raids e primeira notificação natural ainda não verificadas. Sem alterações de código nesta etapa.
 
