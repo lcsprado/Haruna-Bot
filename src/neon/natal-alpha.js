@@ -1,3 +1,7 @@
+import {randomInt} from 'node:crypto'
+import {NATAL_PHASE2_PRODUCTS,NATAL_PHASE2_STONE_IDS,natalPhase2Open,natalPhase2Catalog,natalPhase2PurchasePlan} from './natal-alpha-phase2-policy.js'
+import {prepareNatalNoelBlade,grantNatalNoelBlade} from './natal-noel-blade-v2.js'
+import {prepareNatalNoelReindeer,grantNatalNoelReindeer} from './natal-noel-reindeer-v2.js'
 import {MINING_TICK_SECONDS,modernMiningPolicy} from './mining-session-v2.js'
 // Natal Alpha 2026: núcleo transacional separado do motor de recompensas.
 // Não instalar/ativar em produção antes da homologação integral.
@@ -342,12 +346,38 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
  await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned,missionVersion:raid30Fixed(day)?5:day>='2026-12-02'?4:3,daily,bonus,completed:plan.completed,...(kind==='raid'?{raidMode:details.automatic?'lote':'manual',level:details.level}:{})})
  return earned
 }
+async function buyNatalPhase2(c,jid,id,key,now){
+ const previous=await prior(c,jid,'buy',key)
+ if(previous){if(previous.id!==id)throw Error('Identificador já utilizado.');return previous}
+ const p=NATAL_PHASE2_PRODUCTS[id]
+ if(!natalPhase2Open(now))throw Error('Segunda loja de Natal indisponível.')
+ const grants=p.kind==='stone'?[{itemId:NATAL_PHASE2_STONE_IDS[randomInt(NATAL_PHASE2_STONE_IDS.length)],quantity:1}]:p.grants||[]
+ // Lock inventory before seasonal account, in the same order as reward settlement.
+ for(const g of [...grants].sort((a,b)=>a.itemId.localeCompare(b.itemId))){
+  if(!(await c.query('SELECT 1 FROM items WHERE id=$1',[g.itemId])).rowCount)throw Error('Recompensa indisponível.')
+  await c.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,0) ON CONFLICT DO NOTHING',[jid,g.itemId])
+  await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,g.itemId])
+ }
+ if(p.kind==='weapon')await prepareNatalNoelBlade(c,jid,{now,enabled:true})
+ if(p.kind==='pet')await prepareNatalNoelReindeer(c,jid)
+ const a=await account(c,jid)
+ const plan=natalPhase2PurchasePlan(id,{now,enabled:true,balance:Number(a.stars),purchases:a.purchases})
+ const holdings={...a.holdings}
+ let reward=null
+ for(const g of grants)await c.query('UPDATE inventories SET quantity=quantity+$3 WHERE jid=$1 AND item_id=$2',[jid,g.itemId,g.quantity])
+ if(p.holdingId)holdings[p.holdingId]=Number(holdings[p.holdingId]||0)+1
+ if(p.kind==='weapon')reward=await grantNatalNoelBlade(c,jid,{now,enabled:true})
+ if(p.kind==='pet')reward=await grantNatalNoelReindeer(c,jid,{now,enabled:true})
+ await c.query('UPDATE natal_alpha_accounts SET stars=$2,purchases=$3::jsonb,holdings=$4::jsonb WHERE jid=$1',[jid,plan.balanceAfter,JSON.stringify(plan.purchasesAfter),JSON.stringify(holdings)])
+ return receipt(c,jid,'buy',key,{id,name:plan.name,spent:plan.price,balance:plan.balanceAfter,...(grants.length?{grants}:{}),...(reward?{reward}:{})})
+}
 export async function buyNatalProduct(c,jid,id,key,{now=null,enabled=false}={}){
  if(!enabled)throw Error('Natal Alpha ainda não está ativo.')
  assertKey(key)
  if(!canonicalJid(jid))throw Error('Conta inválida.')
  await c.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
  if(!await eligible(c,jid))throw Error('Escolha uma classe e vincule sua conta antes de comprar.')
+ if(Object.hasOwn(NATAL_PHASE2_PRODUCTS,id))return buyNatalPhase2(c,jid,id,key,now??Date.now())
  const p=Object.hasOwn(NATAL_PRODUCTS,id)?NATAL_PRODUCTS[id]:null
  if(!p)throw Error('Item indisponível.')
  const available=Boolean(!p.itemId||(await c.query('SELECT 1 FROM items WHERE id=$1',[p.itemId])).rowCount)
@@ -412,7 +442,7 @@ export async function readNatalStatus(c,jid,{now=Date.now()}={}){
  const a=(await c.query('SELECT * FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]||{stars:0,purchases:{},holdings:{},activations:[]}
  const d=(await c.query('SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
  const registered=new Set((await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[products.filter(p=>p.itemId).map(p=>p.itemId)])).rows.map(r=>r.id))
- return {phase:natalPhase(now),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,bonusToday:Math.min(1,Number(d?.progress?.weeklyBoss)||0)*10,missions:natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>!m.bonus),weeklyBoss:{...natalMissionStatus(d?.progress||{}).find(m=>m.bonus)},purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
+ return {phase:natalPhase2Open(now)?'second':natalPhase(now),...(natalPhase2Open(now)?{phase2Products:natalPhase2Catalog({now,enabled:true}).map(({id,name,price,limit,detail})=>({id,name,price,limit,detail}))}:{}),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,bonusToday:Math.min(1,Number(d?.progress?.weeklyBoss)||0)*10,missions:natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>!m.bonus),weeklyBoss:{...natalMissionStatus(d?.progress||{}).find(m=>m.bonus)},purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
 }
 export async function natalMultiplier(c,jid,effect,{now=Date.now(),enabled=false}={}){
  if(!enabled||!canonicalJid(jid))return 1

@@ -1,5 +1,6 @@
 import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
+import {NATAL_NOEL_REINDEER} from './natal-noel-reindeer-v2.js'
 import {natalNoelBladeEquipment} from './natal-noel-blade-v2.js'
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
@@ -5697,6 +5698,7 @@ level
 })
 }
 const PET_BASE_ENERGY={
+...(classesOnlyRebootEnabled()?{[NATAL_NOEL_REINDEER.species]:NATAL_NOEL_REINDEER.energyBase}:{}),
 manticora_eclipse_20261030:350,cerbero_0333_20261031:480,
 ...Object.fromEntries(PECADOS_HEROES.map(p=>[p.species,450])),
 ...Object.fromEntries(VITAL_PETS.map(p=>[p.species,{40:425,50:485,60:470,65:495,70:525}[p.raidLevel]])),
@@ -5752,6 +5754,7 @@ const base=PET_BASE_ENERGY[String(species||'cachorro').toLowerCase()]||100
 return base+Math.max(0,Number(level||1)-1)*2
 }
 export const PET_HP_PROFILES={
+...(classesOnlyRebootEnabled()?{[NATAL_NOEL_REINDEER.species]:{base:NATAL_NOEL_REINDEER.hpBase,growth:NATAL_NOEL_REINDEER.hpGrowth,type:'Coringa — Natal'}}:{}),
 ...Object.fromEntries(PECADOS_HEROES.map(p=>[p.species,{base:350,growth:p.style==='guardiao'?26:23,type:'Sagrado'}])),
 ...Object.fromEntries(VITAL_PETS.map(p=>[p.species,{base:p.hpBase,growth:p.hpGrowth,type:p.type}])),
 cachorro:{base:105,growth:9,type:'Equilibrado'},

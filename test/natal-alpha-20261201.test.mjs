@@ -223,7 +223,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal(await natalMultiplier(db,jid,'dinheiro',{enabled:true,now:NATAL_END+100}),2)
   assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+3600000}),1)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,195)
-  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'reserved')
+  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'second')
   const start=NATAL_END/1000-1800,end=NATAL_END/1000+5400
   await db.query("INSERT INTO alpha_xp_boosts VALUES($1,$2,1000)",[jid,NATAL_END/1000+7200])
   await assert.rejects(activate('silver_xp','act:4',NATAL_END+3600000),/ativo/)
@@ -379,7 +379,7 @@ test('API Natal: sessão obrigatória, flag, UUID e produto validados; sem ident
  assert.ok(source.indexOf('if(!session){')<start)
  const db={},session={jid:'authenticated'},calls=[],responses=[],headers=[]
  let enabled=true,body={action:'buy',id:'silver_xp',requestKey:'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA',jid:'attacker'}
- const context={db,session,NATAL_PRODUCTS,req:{method:'POST'},url:{pathname:'/api/v1/me/natal'},res:{setHeader:(...a)=>headers.push(a)},natalRuntimeEnabled:()=>enabled,enforceWebActionPolicy:async(s,name)=>calls.push(['policy',s.jid,name]),readJson:async()=>body,natalAction:async(...args)=>{calls.push(args);return {balance:65}},readNatalStatus:async(...args)=>{calls.push(args);return {stars:65}},readNatalRanking:async()=>[{position:1,name:'Líder',earned:100,balance:65}],json:(res,status,data)=>responses.push({status,data})}
+ const context={db,session,NATAL_PRODUCTS,NATAL_PHASE2_PRODUCTS:{},req:{method:'POST'},url:{pathname:'/api/v1/me/natal'},res:{setHeader:(...a)=>headers.push(a)},natalRuntimeEnabled:()=>enabled,enforceWebActionPolicy:async(s,name)=>calls.push(['policy',s.jid,name]),readJson:async()=>body,natalAction:async(...args)=>{calls.push(args);return {balance:65}},readNatalStatus:async(...args)=>{calls.push(args);return {stars:65}},readNatalRanking:async()=>[{position:1,name:'Líder',earned:100,balance:65}],json:(res,status,data)=>responses.push({status,data})}
  const run=runInNewContext('(async()=>{'+source.slice(start,end)+'})',context)
  enabled=false;await run();assert.equal(responses.at(-1).status,404);assert.equal(calls.length,0)
  enabled=true

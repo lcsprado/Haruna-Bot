@@ -1,3 +1,4 @@
+import {NATAL_PHASE2_PRODUCTS} from './natal-alpha-phase2-policy.js'
 import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
@@ -1592,7 +1593,7 @@ export async function handleWebApi(req,res){
       if(!natalRuntimeEnabled()){json(res,404,{ok:false,error:'Natal Alpha ainda não está disponível.'});return true}
       await enforceWebActionPolicy(session,'natal.purchase')
       const body=await readJson(req)
-      if(!body||!['buy','activate'].includes(body.action)||typeof body.id!=='string'||!Object.hasOwn(NATAL_PRODUCTS,body.id)||(body.action==='activate'&&!NATAL_PRODUCTS[body.id].effects)||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
+      if(!body||!['buy','activate'].includes(body.action)||typeof body.id!=='string'||(!Object.hasOwn(NATAL_PRODUCTS,body.id)&&!Object.hasOwn(NATAL_PHASE2_PRODUCTS,body.id))||(body.action==='activate'&&!NATAL_PRODUCTS[body.id]?.effects)||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
         json(res,400,{ok:false,error:'Operação de Natal inválida.'});return true
       }
       // A sessão autenticada é a única fonte de identidade. Sem relay de grupo.

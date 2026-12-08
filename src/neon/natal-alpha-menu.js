@@ -1,17 +1,26 @@
 import {NATAL_PRODUCTS,natalAction,natalRuntimeEnabled} from './natal-alpha.js'
+import {NATAL_PHASE2_PRODUCTS} from './natal-alpha-phase2-policy.js'
 const catalog=Object.values(NATAL_PRODUCTS)
+const phase2Catalog=Object.values(NATAL_PHASE2_PRODUCTS)
 const fmt=n=>Number(n).toLocaleString('pt-BR')
 const labels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Dinheiro'}
-const code=p=>String(catalog.findIndex(item=>item.id===p.id)+1)
+const code=p=>String([...catalog,...phase2Catalog].findIndex(item=>item.id===p.id)+1)
 const effects=p=>p.effects.map(e=>'2× '+labels[e]).join(' + ')
 const stamp=ms=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(ms))
 export function natalProductFromCode(value){
  const raw=String(value??'').trim()
- return /^[1-9][0-9]*$/.test(raw)?catalog[Number(raw)-1]:undefined
+ return /^[1-9][0-9]*$/.test(raw)?[...catalog,...phase2Catalog][Number(raw)-1]:undefined
 }
 export function formatNatalMenu(s,now=Date.now()){
  const lines=['🎄 *NATAL ALPHA 2026*','', '⭐ Estrelas: *'+fmt(s.stars)+'*','📅 Hoje: *'+s.earnedToday+'/'+s.dailyLimit+'* estrelas','']
- if(s.phase!=='first'){
+ if(s.phase==='second'){
+  lines.push('🎁 *LOJA ESPECIAL — 25 A 31/12*','Missões de Natal encerradas. Use as estrelas acumuladas.')
+  for(const p of s.phase2Products||[]){
+   const left=Math.max(0,p.limit-Number(s.purchases[p.id]||0))
+   lines.push('*'+code(p)+'.* '+p.name+' — ⭐ '+p.price+' (restam '+left+')','   '+p.detail)
+  }
+  lines.push('','Para comprar: *!natal comprar NÚMERO*')
+ }else if(s.phase!=='first'){
   lines.push(s.phase==='before'?'A primeira loja ainda não abriu.':'A primeira loja encerrou. Suas estrelas estão guardadas para a próxima loja.')
  }else{
   lines.push('🎯 *MISSÕES DE NATAL — HOJE*')
@@ -75,6 +84,6 @@ export async function handleNatalCommand({db,jid,cmd,args=[],requestKey,reply,ac
  }
  if(!requestKey)throw Error('Não foi possível identificar a mensagem. Envie o comando novamente.')
  const r=await action(db,jid,buy?'buy':'activate',p.id,requestKey)
- await reply(buy?'✅ *Compra concluída!*\n'+r.name+'\n⭐ Gastas: '+r.spent+' | Saldo: '+r.balance:'✅ *Ampulheta ativada!*\n'+p.name+'\n'+effects(p)+'\n⏳ Até '+stamp(r.endsAt))
+ await reply(buy?'✅ *Compra concluída!*\n'+r.name+(r.reward?.stars?' • ★★★★★ Lv.1':'')+'\n⭐ Gastas: '+r.spent+' | Saldo: '+r.balance:'✅ *Ampulheta ativada!*\n'+p.name+'\n'+effects(p)+'\n⏳ Até '+stamp(r.endsAt))
  return true
 }

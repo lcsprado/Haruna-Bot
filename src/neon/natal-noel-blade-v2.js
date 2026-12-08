@@ -21,7 +21,7 @@ export function natalNoelBladeStats(level=NATAL_NOEL_BLADE.initialLevel){
 }
 // Must be called inside the same transaction as the star debit and idempotent receipt.
 // No wallet charge, donor, paid upgrade copy or inherited enchantment is created.
-export async function grantNatalNoelBlade(c,jid,{now=Date.now(),enabled=false}={}){
+export async function prepareNatalNoelBlade(c,jid,{now=Date.now(),enabled=false}={}){
  const b=NATAL_NOEL_BLADE
  if(!enabled||!classesOnlyRebootEnabled()||!Number.isFinite(now)||now<Date.parse('2026-12-25T00:00:00-03:00')||now>=Date.parse('2027-01-01T00:00:00-03:00'))throw Error('Lâmina de Noel indisponível.')
  const user=await c.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
@@ -34,6 +34,10 @@ export async function grantNatalNoelBlade(c,jid,{now=Date.now(),enabled=false}={
  if(!inv||Number(inv.quantity)!==0)throw Error('Você já possui a Lâmina de Noel.')
  const prior=await c.query('SELECT 1 FROM equipment_star_forges WHERE jid=$1 AND item_id=$2 UNION ALL SELECT 1 FROM equipment_upgrade_copies WHERE jid=$1 AND item_id=$2 UNION ALL SELECT 1 FROM equipment_enchantments WHERE jid=$1 AND item_id=$2',[jid,b.id])
  if(prior.rowCount)throw Error('Estado anterior da Lâmina de Noel divergente.')
+}
+export async function grantNatalNoelBlade(c,jid,{now=Date.now(),enabled=false}={}){
+ const b=NATAL_NOEL_BLADE
+ await prepareNatalNoelBlade(c,jid,{now,enabled})
  const added=await c.query('UPDATE inventories SET quantity=1 WHERE jid=$1 AND item_id=$2 AND quantity=0 RETURNING quantity',[jid,b.id])
  if(!added.rowCount)throw Error('Inventário alterado durante o resgate.')
  await c.query('INSERT INTO equipment_star_forges(jid,item_id,stars,level,updated_at) VALUES($1,$2,$3,$4,EXTRACT(EPOCH FROM NOW())::BIGINT)',[jid,b.id,b.initialStars,b.initialLevel])

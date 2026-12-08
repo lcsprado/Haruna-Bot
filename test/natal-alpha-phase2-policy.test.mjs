@@ -48,3 +48,27 @@ test('Natal fase 2: Lâmina de Noel começa forjada cinco estrelas, nível 1, se
  assert.equal(p.itemId,'natal_lamina_noel_20261225')
  assert.equal(p.balanceAfter,0)
 })
+
+import {NATAL_NOEL_REINDEER} from '../src/neon/natal-noel-reindeer-v2.js'
+import {resolveAstralLynxWildcard,PET_TEAM_WILDCARD_SPECIES} from '../src/neon/pet-astral-wildcard.js'
+import {formatNatalMenu,natalProductFromCode} from '../src/neon/natal-alpha-menu.js'
+
+test('Rena de Noel é Coringa, não uma sinergia universal',()=>{
+ const r=NATAL_NOEL_REINDEER.species
+ assert.ok(PET_TEAM_WILDCARD_SPECIES.includes(r))
+ assert.equal(resolveAstralLynxWildcard(['a','b',r],['voador','voador',null]).originalCount,2)
+ assert.equal(resolveAstralLynxWildcard(['a',r,'lince_astral'],['voador',null,null]).originalCount,1)
+ assert.equal(resolveAstralLynxWildcard(['a','b',r],['voador','mistico',null]),null)
+ assert.equal(resolveAstralLynxWildcard([r,'lince_astral','raposa_astral'],[null,null,null]),null)
+ assert.equal(resolveAstralLynxWildcard(['a',r,r],['voador',null,null]),null)
+})
+test('Loja 2: códigos estáveis, catálogo não vaza antes da abertura',()=>{
+ const base={stars:500,earnedToday:0,dailyLimit:20,missions:[],products:[],purchases:{},limits:{},holdings:{},activations:[]}
+ const products=natalPhase2Catalog({now:NATAL_END,enabled:true})
+ assert.doesNotMatch(formatNatalMenu({...base,phase:'first'}),/Lâmina de Noel|Rena de Noel/)
+ const rendered=formatNatalMenu({...base,phase:'second',phase2Products:products})
+ assert.match(rendered,/Lâmina de Noel/)
+ assert.match(rendered,/Rena de Noel/)
+ assert.equal(natalProductFromCode('24').id,'phase2_noel_blade')
+ assert.equal(natalProductFromCode('25').id,'phase2_noel_reindeer')
+})

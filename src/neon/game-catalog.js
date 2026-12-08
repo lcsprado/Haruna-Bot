@@ -1,3 +1,4 @@
+import {NATAL_NOEL_REINDEER} from './natal-noel-reindeer-v2.js'
 import {v2PetSacrifice} from './reboot-pet-economy.js'
 import {PECADOS_HEROES} from './sete-pecados-catalog.js'
 import {classesOnlyRebootEnabled,REBOOT_CLASS_IDS} from './reboot-classes-policy.js'
@@ -30,6 +31,7 @@ export function getPlayerClass(id){
 }
 
 export const PET_STATUS_SPECIALTIES = {
+  ...(classesOnlyRebootEnabled()?{[NATAL_NOEL_REINDEER.species]:{label:'🦌 Rena de Noel — Coringa',stats:NATAL_NOEL_REINDEER.specialty,raid:true}}:{}),
   ...Object.fromEntries((classesOnlyRebootEnabled()?[]:PECADOS_HEROES).map(p=>[p.species,{label:'🌈 '+p.name+' — 7 Pecados',stats:p.stats,raid:true}])),
   ...Object.fromEntries(VITAL_PETS.map(p=>[p.species,{label:p.name+' — Vínculo Vital',stats:p.stats,healPct:p.healPct||0,healCooldown:p.healCooldown||0,raid:true}])),
   morcego_madrugada:{label:'🦇 Coringa da Madrugada',stats:{crit:6,dodge:5},raid:true},

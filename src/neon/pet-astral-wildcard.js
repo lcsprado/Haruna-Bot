@@ -20,7 +20,8 @@ export const PET_TEAM_WILDCARD_SPECIES=Object.freeze([
   'lince_astral',
   'raposa_astral',
   'onca_eclipse_20261026',
-  'guaxinim_errante_20261027'
+  'guaxinim_errante_20261027',
+  'rena_noel_20261225'
 ])
 
 // Sinergia exclusiva de Collab; os atributos individuais continuam separados.
