@@ -1,6 +1,9 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 08/12 — PR #522 publicado: Cerco às 13h BRT (substitui #521)
+- Horário corrigido pelo proprietário para 13:00 aos sábados, desde 12/12/2026. Candidato b6d8f8b3: Cerco 76/76; regressão 1848/1866, 18 skipped, zero falhas; CI observado {"success":25,"in_progress":1,"skipped":1}. Squash 8567cf6eb1716353b84b56eca8d1eda0410181f8, oito blobs de código/teste conferidos. Render dep-dcc4lglg1s2s73fgae6g live 15:22:39 BRT; lock exclusivo e conexão escritora V2 confirmados. Autenticação WhatsApp ainda não confirmada nos logs consultados. Vercel dpl_267fmiC8ifofJ5Z1ZHduQdpREgSN READY, mesmo SHA, alias oficial. Raid70 ativa, rodada 194 na consulta prévia e 205 após deploy. Sem alteração de regras, recompensas ou dados. Rollback #521; execução natural em 12/12 ainda pendente.
+
 ## 08/12 — Cerco às 13h BRT (correção solicitada)
 - Proprietário corrigiu horário de 12:00 para 13:00, mantendo sábados e demais regras; substitui a decisão do #521. Base oficial 888c9317, Render e Web #521 confirmados em produção. Alterados somente horário efetivo desde 12/12/2026, textos WA/Web, próxima data e cache; testes de fronteira verificam 12:00 fechado, 13:00 aberto, 13:15 fechado, UTC 16:00, demais dias e horários históricos preservados. Candidato sujeito à validação; nenhuma escrita manual no banco.
 
