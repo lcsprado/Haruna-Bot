@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Diagnóstico da segunda fase do Natal (25/12)
+- Quatro documentos e runtime #522 consultados; WhatsApp autenticado 15:23:30 BRT e runner Raid70 recuperado. Código natal-alpha.js encerra fase first em 25/12 00:00 BRT, fase reserved após, mantém saldo, ampulhetas e ranking; não existe segunda loja funcional nem evento especial de Natal definido no módulo. Primeira loja, teto 20/dia e bônus semanal de 10 preservados. Consulta somente leitura: quatro contas, 398 estrelas conquistadas (358 diárias +40 bônus), 298 disponíveis, 100 gastas em duas ampulhetas; totais conciliados, sem expor contas individuais. Planejamento proposto, não aprovado: loja especial 25–31/12, produtos exclusivos e faixas acessíveis, evento 25/12 sem duplicar recompensa semanal, definir catálogo, preços, horário e encerramento/saldo antes de codificar. Nenhuma mudança funcional, concessão, recálculo ou deploy nesta etapa.
+
 ## 08/12 — PR #522 publicado: Cerco às 13h BRT (substitui #521)
 - Horário corrigido pelo proprietário para 13:00 aos sábados, desde 12/12/2026. Candidato b6d8f8b3: Cerco 76/76; regressão 1848/1866, 18 skipped, zero falhas; CI observado {"success":25,"in_progress":1,"skipped":1}. Squash 8567cf6eb1716353b84b56eca8d1eda0410181f8, oito blobs de código/teste conferidos. Render dep-dcc4lglg1s2s73fgae6g live 15:22:39 BRT; lock exclusivo e conexão escritora V2 confirmados. Autenticação WhatsApp ainda não confirmada nos logs consultados. Vercel dpl_267fmiC8ifofJ5Z1ZHduQdpREgSN READY, mesmo SHA, alias oficial. Raid70 ativa, rodada 194 na consulta prévia e 205 após deploy. Sem alteração de regras, recompensas ou dados. Rollback #521; execução natural em 12/12 ainda pendente.
 
