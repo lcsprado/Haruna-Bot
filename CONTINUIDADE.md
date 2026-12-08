@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Cerco às 13h BRT (correção solicitada)
+- Proprietário corrigiu horário de 12:00 para 13:00, mantendo sábados e demais regras; substitui a decisão do #521. Base oficial 888c9317, Render e Web #521 confirmados em produção. Alterados somente horário efetivo desde 12/12/2026, textos WA/Web, próxima data e cache; testes de fronteira verificam 12:00 fechado, 13:00 aberto, 13:15 fechado, UTC 16:00, demais dias e horários históricos preservados. Candidato sujeito à validação; nenhuma escrita manual no banco.
+
 ## 08/12 — PR #521 publicado: Cerco aos sábados às 12h BRT
 - Proprietário autorizou validação e publicação. Candidato 147bbf3c: teste antigo de mensagem 21h30 alinhado ao horário aprovado; CI final 26 workflows success, 1 skipped, 0 falhas, Cerco 76/76, regressão 1848/1866 (18 skipped). Squash db52ef6ff41dee1bb477c42d7a1681886d1f55ea; oito blobs de código/teste conferidos. Render dep-dcc48pei0phs73c1gufg live 14:55:25 BRT, lock e conexão escritora V2 confirmados, WhatsApp autenticado 14:56:10. Vercel dpl_F69PiK4yecCAgKzf6Bpk26D5XhkW READY no mesmo SHA, alias oficial confirmado. Raid 70 manual ativa preservada: rodada 76 antes, 85 depois, runner recuperado. Primeiro Cerco no novo horário 12/12 às 12:00; sábados, duração, janela, premiações, regras e exceções anteriores preservados. Sem escrita manual no banco. Publicação iniciada após aprovação das suítes pertinentes, ainda com checagem de navegador Natal e comparação integral em execução, ambas concluídas com sucesso na verificação final. Teste de abertura real aguarda evento natural; rollback Render #520 e Web #517.
 
