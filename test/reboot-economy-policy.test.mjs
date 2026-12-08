@@ -76,7 +76,7 @@ test('Preço de chave V2 coincide entre loja, catálogo e Raid sem alterar V1',(
   assert.equal(updated[4],V2_RAID_LEVELS[level].keyPrice);
  }
 });
-test('Raid 70 exige três jogadores, nível 90 e não pode entrar no lote',()=>{
+test('Raid 70 aceita solo manual, mantém nível 90 e não pode entrar no lote',()=>{
  const old={level:70,hp:710000,atk:200,keyPrice:390000,cashPool:710000,xpPool:24000};
  const v2=candidateRaidConfig(old,{enabled:true});
  assert.equal(v2.hp,1_600_000);
@@ -85,10 +85,12 @@ test('Raid 70 exige três jogadores, nível 90 e não pode entrar no lote',()=>{
  assert.equal(v2.keyPrice,60_000);
  assert.equal(v2.cashPool,200_000);
  assert.equal(v2.xpPool,14_000);
- assert.equal(raid70V2Policy(70,{enabled:true}).minPlayers,3);
+ assert.equal(raid70V2Policy(70,{enabled:true}).minPlayers,1);
  assert.equal(raid70V2Policy(70,{enabled:true}).allowRaidLote,false);
- assert.throws(()=>assertRaid70V2Start({level:70,partySize:1,enabled:true}),/3 jogadores/);
- assert.throws(()=>assertRaid70V2Start({level:70,partySize:2,enabled:true}),/3 jogadores/);
+ assert.equal(assertRaid70V2Start({level:70,partySize:1,enabled:true}),true);
+ assert.throws(()=>assertRaid70V2Start({level:70,partySize:0,enabled:true}),/1 jogador/);
+ assert.throws(()=>assertRaid70V2Start({level:70,partySize:1,mode:'lote',enabled:true}),/RaidLote/);
+ assert.equal(assertRaid70V2Start({level:70,partySize:2,enabled:true}),true);
  assert.throws(()=>assertRaid70V2Start({level:70,partySize:3,mode:'lote',enabled:true}),/RaidLote/);
  assert.equal(assertRaid70V2Start({level:70,partySize:3,enabled:true}),true);
  assert.equal(assertRaid70V2Start({level:70,partySize:1,enabled:false}),true);
@@ -249,4 +251,13 @@ test('V2 Raid aplica estrelas de botas no início e entrada tardia e Dungeon nã
  const dungeon=db.slice(db.indexOf('export async function dungeon(jid)'),db.indexOf('export async function robPlayer'));
  assert.match(dungeon,/moneyMultiplier=classesOnlyRebootEnabled\(\)\?1:await getDoubleEventMultiplier/);
  assert.match(dungeon,/xpMultiplier=classesOnlyRebootEnabled\(\)\?1:await getDoubleEventMultiplier/);
+});
+
+test('Raid 70 solo e dupla: valida contribuição efetiva sem mudar a regra de equipes',()=>{
+ const opts={level:70,enabled:true};
+ assert.deepEqual(raid70V2Contributors({a:{jid:'a',damage:1600000}},opts),{valid:true,required:1,contributors:1});
+ assert.equal(raid70V2Contributors({a:{jid:'a',damage:0}},opts).valid,false);
+ assert.equal(raid70V2Contributors({},opts).valid,false);
+ assert.deepEqual(raid70V2Contributors({a:{jid:'a',damage:800000},b:{jid:'b',damage:800000}},opts),{valid:true,required:2,contributors:2});
+ assert.equal(raid70V2Contributors({a:{jid:'a',damage:1600000},b:{jid:'b',damage:0}},opts).valid,false);
 });
