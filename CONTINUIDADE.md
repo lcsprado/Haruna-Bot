@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Natal fase 2: regressões identificadas e tratadas
+- CI f6e5bd53: 50 success/2 failure/1 skipped/1 em andamento na leitura; Natal PostgreSQL aprovado para os testes anteriores. Duas falhas de teste comuns nas suítes gerais: lista de Coringas esperava 6, fixture de vitalidade não recebia dependência V2. Separada lista de Collabs legadas (6) e estilos V2 (7); testes de vitalidade com dependências e cobertura V1/V2. Novo CI pendente. Sem deploy, sem mutação de produção.
+
 ## 08/12 — Natal fase 2: homologação ampliada (PR #524)
 - f6e5bd53 integrou loja e Rena; consulta inicial CI 30 success/1 skipped/20 em andamento/3 queued. Acrescentados testes PostgreSQL descartável de concorrência, idempotência, saldo e rollback, sete recompensas, forja 5★ Lv.1, coleção, janela e Chromium desktop/mobile; estado closed a partir de 01/01. Não executado em produção. Falta verificar CI do novo SHA, compatibilidade com #523, artes e publicação autorizada.
 

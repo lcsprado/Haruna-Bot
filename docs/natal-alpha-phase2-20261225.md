@@ -35,3 +35,5 @@ Nesta etapa: política pura e testes unitários adicionados em branch isolada; s
 
 ## 08/12 — Homologação ampliada
 - Candidato de integração f6e5bd53: primeira consulta 30 success, 1 skipped, 20 in_progress, 3 queued. Adicionados casos PostgreSQL descartável para concessão simultânea, resgate repetido, saldo insuficiente, forja efetiva 5★ Lv.1, coleção Coringa, sete produtos, compra cruzada e janela fechada; Chromium desktop/mobile para fase 2 e encerramento. Encerramento exibe saldo preservado, sem prometer nova loja. Workflow dedicado passa a executar testes novos. Nenhum teste produtivo, deploy ou merge. Resultados do novo SHA pendentes.
+
+- CI do candidato f6e5bd53: PostgreSQL Natal anterior aprovado, 50 success, 2 failure, 1 skipped, 1 in_progress na leitura. As duas suítes gerais reportaram o mesmo par de regressões: quantidade fixa de Coringas e dependência ausente na extração do código de vitalidade. Corrigido separando a lista legada de Collabs (6) da lista de estilos (7 com Rena) e injetando dependências no teste de vitalidade, com cobertura V1/V2. Novo CI ainda pendente.
