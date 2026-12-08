@@ -1,7 +1,8 @@
 import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
-import {listAppliedStoneUpgrades,upgradeAppliedStone} from './enchantments-alpha.js'
+import {listAppliedStoneUpgrades,upgradeAppliedStone,STONES} from './enchantments-alpha.js'
+import {stoneUpgradeGroupNotice} from './stone-upgrade-policy.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
 import {buildOfficialWebLoginUrl} from './web-official-link.js'
@@ -1003,6 +1004,9 @@ async function sendWebGroupActivity(session,actionName,body,result){
     const itemName=String(result?.name||await webItemName(result?.itemId||body.itemId,'equipamento'))
     const kind={weapon:'Arma',armor:'Armadura',boots:'Botas'}[String(result?.category||'')]||'Equipamento'
     text='🗡️ *EQUIPAMENTO — '+meName+'*\n'+kind+' equipado: *'+itemName+'*.'
+    mentions=[me]
+  }else if(actionName==='stone.upgrade'){
+    text=stoneUpgradeGroupNotice(result,STONES[result.stoneId],await webItemName(result.itemId,'Equipamento'),meName)
     mentions=[me]
   }else if(actionName==='item.upgrade'){
     text='⬆️ *UPGRADE — '+meName+'*\n*'+String(result.name||await webItemName(result.itemId||body.itemId,'Equipamento'))+'*'+
