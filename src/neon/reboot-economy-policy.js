@@ -35,7 +35,7 @@ export const V2_RAID_LEVELS=Object.freeze({
   60:{keyPrice:32_000,cashPool:125_000,xpPool:8_500},
   65:{keyPrice:45_000,cashPool:160_000,xpPool:11_000},
   70:{keyPrice:60_000,cashPool:200_000,xpPool:14_000,hp:1_600_000,atk:320,
-      minLevel:90,minPlayers:3,allowRaidLote:false}
+      minLevel:90,minPlayers:1,allowRaidLote:false}
 });
 export const V2_BUSINESS_ECONOMY=Object.freeze({
   taxRate:.10,operatingCostRate:.10,levelBonus:.10,capacityExtraHoursPerLevel:0,
