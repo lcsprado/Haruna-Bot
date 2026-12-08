@@ -118,7 +118,7 @@ test('simulação candidata usa os preços V2 atuais e reinveste prêmios hipot�
  assert.equal(input.vehicles.motorcycles.find(x=>x.id==='moto_125').price,8000);
  const report=candidateEconomyReport(prog,db);
  assert.equal(report.profiles.length,16);
- assert.equal(report.soloRaid70Blocked,true);
+ assert.equal(report.soloRaid70Blocked,false);
  for(const row of report.profiles){
   for(const r of [row.invested,row.withConditionalEvents])assert.equal(r.accountingBalanced,true);
   assert.equal(row.invested.extraCash,0);

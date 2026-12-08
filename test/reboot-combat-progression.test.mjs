@@ -69,7 +69,7 @@ test('Raids de entrada mais acessíveis, dificuldade crescente e Raid70 preserva
  assert.equal(candidateRaidConfig(original,{enabled:false}),original)
  assert.equal(candidateRaidConfig(original,{enabled:true}).hp,9500)
  const end=candidateRaidConfig({level:70},{enabled:true})
- assert.equal(end.hp,1600000);assert.equal(end.minPlayers,3);assert.equal(end.minLevel,90)
+ assert.equal(end.hp,1600000);assert.equal(end.minPlayers,1);assert.equal(end.minLevel,90)
 })
 test('XP/boost e Despertar usam regras comuns sem exceções pessoais; dungeon usa classe real',()=>{
  const db=readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8')
