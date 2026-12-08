@@ -82,6 +82,7 @@ test('Raid 70 aceita solo manual, mantém nível 90 e não pode entrar no lote',
  assert.equal(v2.hp,1_600_000);
  assert.equal(v2.atk,320);
  assert.equal(v2.minLevel,90);
+ assert.equal(v2.minPlayers,1);
  assert.equal(v2.keyPrice,60_000);
  assert.equal(v2.cashPool,200_000);
  assert.equal(v2.xpPool,14_000);
