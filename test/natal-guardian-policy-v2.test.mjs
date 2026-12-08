@@ -34,3 +34,33 @@ test('Sem contribuição mínima, sem vitória simulada, sem duplicidade ou over
  assert.throws(()=>natalGuardianRewards([{jid:'a',damage:350000},{jid:'a',damage:350000}],{defeated:true}),/duplicada/)
  assert.throws(()=>natalGuardianRewards([{jid:'a',damage:-1}]),/inválida/)
 })
+
+import {natalGuardianRuntimeEnabled,natalGuardianAvailable,natalGuardianState} from '../src/neon/natal-guardian-policy-v2.js'
+import {settleNatalGuardian} from '../src/neon/natal-guardian-settlement-v2.js'
+test('Guardião exige ativação explícita V2 e não aceita estado de outro Boss',()=>{
+ assert.equal(natalGuardianRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only'}),false)
+ assert.equal(natalGuardianRuntimeEnabled({ALPHA_NATAL_GUARDIAN_2026:'enabled'}),false)
+ assert.equal(natalGuardianRuntimeEnabled({ALPHA_REBOOT_MODE:'classes_only',ALPHA_NATAL_GUARDIAN_2026:'enabled'}),true)
+ const s=natalGuardianState(G.start)
+ assert.equal(natalGuardianAvailable(s,G.start,true),true)
+ assert.equal(natalGuardianAvailable(s,G.end,true),false)
+ assert.equal(natalGuardianAvailable({...s,eventId:'eclipse'},G.start,true),false)
+})
+test('Liquidação: prêmio único e recibo, prazo sem emissão',async()=>{
+ let prior=null,credits=0,xp=0,drops=0,saved=null
+ const c={query:async(sql,args)=>{
+ if(sql.startsWith('SELECT'))return {rows:prior?[{value:prior}]:[]}
+ if(sql.includes('inventories'))drops+=args[2]
+ if(sql.includes('INSERT INTO trevo_settings'))prior=JSON.parse(args[1])
+ return {rows:[],rowCount:1}
+ }}
+ const deps={credit:async(c,jid,n)=>credits+=n,grantExp:async(c,jid,n)=>xp+=n,save:async(c,s)=>saved=s,now:G.end}
+ const state={...natalGuardianState(G.start),hp:0,participants:{fixture:{damage:G.hp,name:'Fixture'}}}
+ const r=await settleNatalGuardian(c,state,true,deps)
+ assert.equal(credits,G.cashPool);assert.equal(xp,G.xpPool);assert.equal(drops,G.fragmentPool+1);assert.equal(saved.active,false)
+ assert.deepEqual(await settleNatalGuardian(c,state,true,deps),r);assert.equal(credits,G.cashPool)
+ prior=null;credits=0;xp=0;drops=0
+ const timeout={...state,hp:G.hp-30000,participants:{fixture:{damage:30000}}}
+ assert.deepEqual((await settleNatalGuardian(c,timeout,false,deps)).rewards,[])
+ assert.equal(credits+xp+drops,0)
+})

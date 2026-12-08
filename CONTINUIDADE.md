@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Guardião de Natal (PR #525 draft)
+- Proposta 25/12 20h–20h45, 700 mil HP, ATK 180/210/240/280, mínimo 20 mil dano, vitória até R$60 mil/20 mil EXP/60 fragmentos/4 épicas coletivos. Motor WA candidato com slot de evento separado do Golem, fase persistida, transação e recibo próprios, opt-in ALPHA_NATAL_GUARDIAN_2026=enabled somente V2; não ativado. Falta Web, PostgreSQL isolado e regressão, autorização dos valores/publicação. Sem produção. Detalhes docs/natal-guardian-20261225.md.
+
 ## 08/12 — Natal fase 2: nomes e conceito dos exclusivos
 - Proprietário escolheu Lâmina de Noel (espada em formato de bengala doce) e Rena de Noel (pet Coringa de sinergia, não bônus híbrido independente). Código efetivo #522: petTeamSynergy usa lista PET_TEAM_WILDCARD_SPECIES; dois originais de mesmo estilo + um coringa ativam 2/3 do bônus, um original + dois coringas ativam 1/3; três coringas, estilos incompatíveis ou espécies repetidas não ativam. Preservar regras V2. Proprietário sugeriu spoiler na loja atual para incentivar reserva de estrelas. Proposta: prévia não comprável de ambos os exclusivos no WA/Web, nomes e conceito visíveis, atributos ocultos, preços indicativos 180 e 250 estrelas sujeitos a aprovação. Não divulgar drop/evento ou garantir compra antes da definição; confirmar obtenção, atributos, limites e preços antes de implementar. Nenhum código, banco ou deploy alterado nesta etapa.
 

@@ -1,4 +1,4 @@
-// Candidate only. No runtime import, scheduling, database mutation or activation.
+// Alpha V2: explicit opt-in, independent of weekly Golem and seasonal shop.
 export const NATAL_GUARDIAN=Object.freeze({
  id:'natal_guardiao_20261225',name:'Guardião do Natal',
  start:Date.parse('2026-12-25T20:00:00-03:00'),end:Date.parse('2026-12-25T20:45:00-03:00'),
@@ -37,4 +37,15 @@ export function natalGuardianRewards(participants,{defeated=false}={}){
     drops:[...(i<NATAL_GUARDIAN.epicBoxCap?[{id:'caixa_epica',quantity:1}]:[]),
      ...(fragments?[{id:'fragmento_universal_raid',quantity:fragments}]:[])]}
   })
+}
+
+export const NATAL_GUARDIAN_RESULT_KEY='event_result:'+NATAL_GUARDIAN.id
+export function natalGuardianRuntimeEnabled(env=process.env){
+ return env.ALPHA_REBOOT_MODE==='classes_only'&&env.ALPHA_NATAL_GUARDIAN_2026==='enabled'
+}
+export function natalGuardianAvailable(state,now=Date.now(),enabled=natalGuardianRuntimeEnabled()){
+ return natalGuardianWindow(now,{enabled})&&state?.eventId===NATAL_GUARDIAN.id&&state.mode==='event'&&state.active===true&&Number(state.hp)>0
+}
+export function natalGuardianState(now){
+ return {mode:'event',eventId:NATAL_GUARDIAN.id,scheduleKey:NATAL_GUARDIAN.id,active:true,origin:'scheduled',name:NATAL_GUARDIAN.name,hp:NATAL_GUARDIAN.hp,maxHp:NATAL_GUARDIAN.hp,atk:NATAL_GUARDIAN_PHASES[0].atk,phase:1,startedAt:now,endsAt:NATAL_GUARDIAN.end,participants:{},rebootV2:true}
 }
