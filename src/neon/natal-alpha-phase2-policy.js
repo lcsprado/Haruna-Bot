@@ -1,6 +1,7 @@
 // Segunda loja Natal Alpha 2026 — política isolada, ainda sem integração ao runtime.
 // Nenhum SKU desta etapa é exposto na primeira loja nem concede recompensas sozinho.
 import {NATAL_END} from './natal-alpha.js'
+import {NATAL_NOEL_BLADE} from './natal-noel-blade-v2.js'
 
 export const NATAL_PHASE2_START=NATAL_END
 export const NATAL_PHASE2_END=Date.parse('2027-01-01T00:00:00-03:00')
@@ -11,7 +12,7 @@ const entries=[
  {id:'phase2_fragments',name:'Pacote de fragmentos',price:50,limit:2,kind:'fragments'},
  {id:'phase2_stone',name:'Pedra lendária',price:80,limit:2,kind:'stone'},
  {id:'phase2_hourglass',name:'Ampulheta',price:100,limit:1,kind:'hourglass'},
- {id:'phase2_noel_blade',name:'Lâmina de Noel',price:180,limit:1,kind:'weapon'},
+ {id:'phase2_noel_blade',name:'Lâmina de Noel',price:180,limit:1,kind:'weapon',itemId:NATAL_NOEL_BLADE.id,initialStars:NATAL_NOEL_BLADE.initialStars,initialLevel:NATAL_NOEL_BLADE.initialLevel},
  {id:'phase2_noel_reindeer',name:'Rena de Noel',price:250,limit:1,kind:'pet',synergy:'wildcard'}
 ]
 export const NATAL_PHASE2_PRODUCTS=Object.freeze(Object.fromEntries(entries.map(p=>[p.id,Object.freeze(p)])))

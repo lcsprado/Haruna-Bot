@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Natal fase 2: Lâmina de Noel (PR #524 draft)
+- Proprietário determinou arma boa abaixo do top 10 lendário, entregue ★★★★★ Lv.1 sem upgrade. Consulta Aiven somente leitura e código V2: dez maiores ATK base das armas de Raid 140–102. Candidato 100 ATK,25 HP,1 p.p. CRIT, sem passiva multiplicativa; curva real V2 ★5 Lv.1 281 ATK/70 HP/2,81 p.p. CRIT e Lv.10 290/73/2,90. Ranking por ATK no mesmo nível/estrelas, não universal por build. Modelo e helper de concessão isolados, registro no catálogo SQL somente no futuro resgate, integração ao motor V2 e testes candidatos; compra/recibo, Rena e demais itens ainda pendentes. CI da etapa anterior 16 success/1 skipped; novos testes aguardam execução. Nenhum merge, deploy ou escrita produtiva. Detalhes em docs/natal-alpha-phase2-20261225.md; spoiler segue separado no #523.
+
 ## 08/12 — Natal fase 2: nomes e conceito dos exclusivos
 - Proprietário escolheu Lâmina de Noel (espada em formato de bengala doce) e Rena de Noel (pet Coringa de sinergia, não bônus híbrido independente). Código efetivo #522: petTeamSynergy usa lista PET_TEAM_WILDCARD_SPECIES; dois originais de mesmo estilo + um coringa ativam 2/3 do bônus, um original + dois coringas ativam 1/3; três coringas, estilos incompatíveis ou espécies repetidas não ativam. Preservar regras V2. Proprietário sugeriu spoiler na loja atual para incentivar reserva de estrelas. Proposta: prévia não comprável de ambos os exclusivos no WA/Web, nomes e conceito visíveis, atributos ocultos, preços indicativos 180 e 250 estrelas sujeitos a aprovação. Não divulgar drop/evento ou garantir compra antes da definição; confirmar obtenção, atributos, limites e preços antes de implementar. Nenhum código, banco ou deploy alterado nesta etapa.
 

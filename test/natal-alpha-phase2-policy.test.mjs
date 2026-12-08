@@ -40,3 +40,11 @@ test('Natal fase 2: bloqueia duplicidade, saldo insuficiente, estado inválido e
  assert.throws(()=>natalPhase2PurchasePlan('silver_xp',opt),/indisponível/)
  assert.throws(()=>natalPhase2PurchasePlan('__proto__',opt),/indisponível/)
 })
+
+test('Natal fase 2: Lâmina de Noel começa forjada cinco estrelas, nível 1, sem upgrade pago',()=>{
+ const p=natalPhase2PurchasePlan('phase2_noel_blade',{enabled:true,now:NATAL_END,balance:180})
+ assert.equal(p.initialStars,5)
+ assert.equal(p.initialLevel,1)
+ assert.equal(p.itemId,'natal_lamina_noel_20261225')
+ assert.equal(p.balanceAfter,0)
+})

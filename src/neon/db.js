@@ -1,5 +1,6 @@
 import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
+import {natalNoelBladeEquipment} from './natal-noel-blade-v2.js'
 import {v2RaidWeaponItemRows,v2RaidWeaponStats,v2RaidWeaponOrigins,v2RaidWeaponDisplayName} from './v2-raid-weapon-builds.js'
 import {miningActivityLock,assertNoActiveMining} from './torre-mineracao-activity.js'
 import {readGatheringOverlap,gatheringBonus} from './gathering-event-v2.js'
@@ -2258,6 +2259,7 @@ LIMIT $1
 return rows
 }
 const EQUIPMENT = {
+...natalNoelBladeEquipment(classesOnlyRebootEnabled()),
 ...v2RaidWeaponStats(classesOnlyRebootEnabled()),
 ...Object.fromEntries(ANTI_CRIT_SHIELDS.map(({id,rarity,price,description,...gear})=>[id,gear])),
 ...Object.fromEntries(PECADOS_EQUIPMENT.map(({id,...gear})=>[id,gear])),
