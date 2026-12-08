@@ -70,18 +70,19 @@ test('cerco semanal: agendamento no processo mesmo sem navegador aberto',()=>{
 });
 
 
-test('V2: sábados ao meio-dia a partir de 12/12, janela de 15 minutos e UTC',()=>{
+test('V2: sábados às 13h a partir de 12/12, janela de 15 minutos e UTC',()=>{
   for(const day of ['2026-12-12','2026-12-19','2027-01-02']){
-    const schedule=siegeDailySchedule(ms(day+'T12:00:00-03:00'));
-    assert.equal(schedule.startsAt,ms(day+'T15:00:00Z'));
+    const schedule=siegeDailySchedule(ms(day+'T13:00:00-03:00'));
+    assert.equal(schedule.startsAt,ms(day+'T16:00:00Z'));
     assert.equal(schedule.opening,true);
-    assert.equal(siegeDailySchedule(ms(day+'T11:59:59-03:00')).opening,false);
-    assert.equal(siegeDailySchedule(ms(day+'T12:14:59-03:00')).opening,true);
-    assert.equal(siegeDailySchedule(ms(day+'T12:15:00-03:00')).opening,false);
+    assert.equal(siegeDailySchedule(ms(day+'T12:00:00-03:00')).opening,false);
+    assert.equal(siegeDailySchedule(ms(day+'T12:59:59-03:00')).opening,false);
+    assert.equal(siegeDailySchedule(ms(day+'T13:14:59-03:00')).opening,true);
+    assert.equal(siegeDailySchedule(ms(day+'T13:15:00-03:00')).opening,false);
     assert.equal(siegeDailySchedule(ms(day+'T21:30:00-03:00')).opening,false);
   }
-  assert.equal(siegeDailySchedule(ms('2026-12-13T12:00:00-03:00')).opening,false);
+  assert.equal(siegeDailySchedule(ms('2026-12-13T13:00:00-03:00')).opening,false);
   const web=readFileSync(new URL('../web/clan-siege-ui.js',import.meta.url),'utf8');
-  assert.match(web,/SÁBADO ÀS 12H/);
+  assert.match(web,/SÁBADO ÀS 13H/);
   assert.doesNotMatch(web,/21h30|21H30/);
 });
