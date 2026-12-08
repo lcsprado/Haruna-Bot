@@ -1,7 +1,7 @@
 {
   "buildId": "alpha-siege-v5-20261108",
-  "assetVersion": "alpha-web-reboot-20261207-forge-catalog-v1",
+  "assetVersion": "alpha-web-reboot-20261208-siege-noon-v1",
   "siegeRulesVersion": 5,
-  "nextSiege": "2026-11-08T19:00:00-03:00",
+  "nextSiege": "2026-12-12T12:00:00-03:00",
   "generatedFor": "Alpha Web and installed PWA unified client"
 }
