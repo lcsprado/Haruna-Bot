@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Prévia da loja de Natal (candidato)
+- Proprietário corrigiu a divulgação: apenas Arma especial e Pet especial, sem nomes, preços em estrelas ou atributos. Substitui proposta anterior de spoiler nominal. WA e Web exibem prévia informativa durante fase first, sem botão de compra, sem SKU novo, sem alterar saldo, catálogo, limites, regras ou abertura. Cache Web natal-spoiler-v1; testes WA e Chromium ampliados para verificar ausência de preços/nomes e compra. Segunda loja e evento de 25/12 ainda dependem de balanceamento aprovado. Sem deploy até validação e autorização.
+
 ## 08/12 — Natal fase 2: nomes e conceito dos exclusivos
 - Proprietário escolheu Lâmina de Noel (espada em formato de bengala doce) e Rena de Noel (pet Coringa de sinergia, não bônus híbrido independente). Código efetivo #522: petTeamSynergy usa lista PET_TEAM_WILDCARD_SPECIES; dois originais de mesmo estilo + um coringa ativam 2/3 do bônus, um original + dois coringas ativam 1/3; três coringas, estilos incompatíveis ou espécies repetidas não ativam. Preservar regras V2. Proprietário sugeriu spoiler na loja atual para incentivar reserva de estrelas. Proposta: prévia não comprável de ambos os exclusivos no WA/Web, nomes e conceito visíveis, atributos ocultos, preços indicativos 180 e 250 estrelas sujeitos a aprovação. Não divulgar drop/evento ou garantir compra antes da definição; confirmar obtenção, atributos, limites e preços antes de implementar. Nenhum código, banco ou deploy alterado nesta etapa.
 
