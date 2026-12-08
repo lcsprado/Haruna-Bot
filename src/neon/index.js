@@ -5550,7 +5550,7 @@ ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do c
 *!entrar 1* / *!entrar 10* — escolhe a sala e compra a chave automaticamente se faltar
 *!entrar 30 sempet* — entra sem pet nesta Raid
 *!go 30 sempet* — host inicia sem pet
-*!go NÚMERO/NÍVEL* — host inicia sua sala; ${classesOnlyRebootEnabled()?'*Raid 70 exige 3 jogadores Lv.90+ e contribuição efetiva.*':'*todas as Raids podem ser feitas solo*'}
+*!go NÚMERO/NÍVEL* — host inicia sua sala; ${classesOnlyRebootEnabled()?'*Raid 70 aceita solo manual Lv.90+ e exige contribuição efetiva.*':'*todas as Raids podem ser feitas solo*'}
 *!cancelarraide NÚMERO/NÍVEL* — host cancela sua sala antes de começar
 *!desistir 30* — abandona Raid ativa sem receber prêmios
 ⚔️ *RAIDLOTE 2.0 — SESSÕES CONTÍNUAS*
@@ -13895,7 +13895,7 @@ if(timedRaidLote){
 const count=timedRaidLote?null:Number(durationArg)
 const cfg=getRaidCatalog().find(x=>Number(x.level)===level)
 if(classesOnlyRebootEnabled()&&level===70)
-  return await reply('⚔️ A Raid 70 é cooperativa no Alpha Bot 2.0: 3 jogadores em Raid manual. RaidLote Lv.70 indisponível.')
+  return await reply('⚔️ A Raid 70 é exclusivamente manual no Alpha Bot 2.0, inclusive solo. RaidLote Lv.70 indisponível.')
 if(!cfg||(!timedRaidLote&&(!Number.isInteger(count)||count<1||count>RAID_LOTE_V1.maxAttempts)))
   return await reply('⚔️ *RAIDLOTE V1*\nComprar: !raidlote 75 10\nConfirmar: !raidlote confirmar 75 10\nAcompanhar: !raidlote status • !raidlote painel • !raidlote recibo\nVer outro jogador no grupo: !raidlote status @jogador\nTodos os comandos funcionam no grupo e no privado.'
     .replaceAll('75',classesOnlyRebootEnabled()?'65':'75'))
