@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 09/12 — Auditoria de drops de ATK% na mineração V2
+- Quatro documentos consultados; HEAD 8271b518, Render oficial #524 2d58a1b4 live. Código publicado mining-session-v2.js: política 5 com 6% por pedra para cada família Potência, Proteção e Vitalidade; Obsidiana 13% por ciclo de 5min. Catálogo V2 contém as quatro variantes de Potência. Aiven alpha_prod_v2 somente leitura: 21 sessões resgatadas v5, 178 pedras, 8 de Potência (4,49%); uma conta com 1/57 em seis sessões, demais 7/121 em quinze. Registro de Potência Rara em sessão de 06/12 comprova ocorrência. Sessão atual v5 ainda running e stone_counts nulo; relato de 17 pedras sem Potência, não confirmado por recálculo independente. Não há evidência de bloqueio geral; amostra limitada e frequência individual abaixo da expectativa. Nenhum ajuste de chances, saldo, sementes, drops, inventário ou deploy. Próximo: manter distribuição ou propor rebalanceamento simétrico mediante autorização; preservar sessões abertas e versões anteriores.
+
 ## 08/12 — Pós-publicação Natal V2: confirmação operacional (21h10 BRT)
 - Retomada após relato de falha do aplicativo ChatGPT ao abrir conversa anterior. HEAD documental 31e8689e; Render oficial dep-dcc9nld9fdbs73f8kgq0 live e alias Vercel oficial READY, ambos SHA 2d58a1b4. Logs Render: WhatsApp conectado e autenticado às 21:09:13 BRT; sincronização offline concluída. Confirmação supera a pendência de autenticação anotada abaixo. Loja permanece programada para 25–31/12; abertura real, compra e combate natural ainda não testados em produção. Sem alteração de código/configuração, sem escrita no banco ou novo deploy manual. Próximo: conferir spoiler via !natal e validar abertura natural em 25/12.
 
