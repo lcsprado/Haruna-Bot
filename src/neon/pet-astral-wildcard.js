@@ -14,7 +14,7 @@ export function resolveAstralLynxWildcard(species=[],styles=[]){
 }
 
 // Coringas registrados: nenhuma recompensa antiga passa a ser Coringa por engano.
-export const PET_TEAM_WILDCARD_SPECIES=Object.freeze([
+export const PET_COLLAB_WILDCARD_SPECIES=Object.freeze([
   'morcego_madrugada',
   'camaleao_lendario',
   'lince_astral',
@@ -22,6 +22,8 @@ export const PET_TEAM_WILDCARD_SPECIES=Object.freeze([
   'onca_eclipse_20261026',
   'guaxinim_errante_20261027'
 ])
+// Natal V2: completa sinergias de estilo, não amplia o catálogo de Collabs antigas.
+export const PET_TEAM_WILDCARD_SPECIES=Object.freeze([...PET_COLLAB_WILDCARD_SPECIES,'rena_noel_20261225'])
 
 // Sinergia exclusiva de Collab; os atributos individuais continuam separados.
 // A formação deve ter exatamente 3 pets diferentes pertencentes à mesma collab
@@ -29,7 +31,7 @@ export const PET_TEAM_WILDCARD_SPECIES=Object.freeze([
 export function resolveCollabWildcardTeam(species=[],collabGroups=[]){
   if(!Array.isArray(species)||species.length!==3||new Set(species).size!==3)return null
   if(!Array.isArray(collabGroups))return null
-  const wildcards=new Set(PET_TEAM_WILDCARD_SPECIES)
+  const wildcards=new Set(PET_COLLAB_WILDCARD_SPECIES)
   const wildcardCount=species.filter(id=>wildcards.has(id)).length
   if(wildcardCount===3)return null // Nenhuma collab sem ao menos um herói original.
   const matches=collabGroups.filter(group=>{

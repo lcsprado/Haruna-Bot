@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261208-siege-13h-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261208-siege-13h-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261225-natal-completo-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -531,6 +531,7 @@ const PET_NATIVE_SPRITES={
 };
 
 const PET_SPECIES_EMOJI={
+  rena_noel_20261225:'🦌',
   cachorro:'🐕',gato:'🐈',coelho:'🐇',papagaio:'🦜',hamster:'🐹',tartaruga:'🐢',coruja:'🦉',
   raposa:'🦊',golfinho_celestial:'🐬',lobo:'🐺',moreia_sombria:'🐍',aguia:'🦅',gaviao:'🦅',
   panda:'🐼',tubarao_abissal:'🦈',guepardo:'🐆',tigre:'🐯',polvo_arcano:'🐙',
@@ -560,6 +561,7 @@ function signedStat(value,label){
   return (n>=0?'+':'')+num(n)+' '+label;
 }
 const PET_IMAGE_ASSETS={
+  rena_noel_20261225:'/assets/pet-portraits/rena_noel_20261225.svg',
   gato:'/assets/pets/gato.webp',
   raposa:'/assets/pets/raposa.webp',
   kitsune:'/assets/pets/kitsune.webp',
@@ -627,6 +629,7 @@ function petCroppedSprite(key,className,label){
 }
 function petSpeciesName(species){
   const s=String(species||'').toLowerCase();
+  if(s==='rena_noel_20261225')return 'Rena de Noel';
   const row=catalogPets().find(x=>String(x.species||'').toLowerCase()===s);
   const raw=String(row?.label||row?.name||titleCase(s));
   return raw.replace(/^[^\p{L}\p{N}]+/u,'').trim()||titleCase(s);
@@ -969,7 +972,10 @@ async function syncBossLive(){
       }
       if(!existing || !next) continue;
       if(ui.data?.rebootV2&&(String(existing.mode||'')!==String(next.mode||'')||String(existing.weekendKey||'')!==String(next.weekendKey||''))){await sync(true,true);return;}
+      if(key==='bossEvent'&&String(existing.eventId||'')!==String(next.eventId||'')){await sync(true,true);return;}
       existing.hp=Number(next.hp||0);
+      if(next.phase!==undefined)existing.phase=next.phase;
+      if(next.atk!==undefined)existing.atk=next.atk;
       existing.maxHp=Number(next.maxHp||0);
       existing.status=String(next.status||existing.status||'');
       existing.updatedAt=Number(next.updatedAt||0);
@@ -2027,7 +2033,7 @@ function itemCroppedSprite(key,className,label){
   return '<div class="item-cropped-art '+esc(className||'')+(final?' item-final-art':'')+'" role="img" aria-label="'+esc(label||key)+'" '+
     'style="aspect-ratio:'+w+'/'+h+';background-image:url(\''+esc(sheet)+'\');background-size:'+sizeX+'% '+sizeY+'%;background-position:'+posX+'% '+posY+'%"></div>';
 }
-const LEGACY_ITEM_ART={lootbox_std:'/assets/items/lootbox_std.svg'};
+const LEGACY_ITEM_ART={lootbox_std:'/assets/items/lootbox_std.svg',natal_lamina_noel_20261225:'/assets/items/natal_lamina_noel_20261225.svg'};
 
 function itemArtMarkup(item){
   const id=String(item?.item_id||item?.id||'').toLowerCase();
@@ -2509,24 +2515,27 @@ function renderRaids(){
     }).join('')+'</div>';
 }
 
-function activeBoss(){
-  const g=currentGroup();
-  if(!g) return null;
-  if(g.bossEvent && Number(g.bossEvent.hp)>0 && g.bossEvent.active!==false) return Object.assign({event:true},g.bossEvent);
-  if(g.boss && Number(g.boss.hp)>0 && (!ui.data?.rebootV2||g.boss.mode!=='completed')) return g.boss;
-  return null;
+function bossChoices(){
+  const g=currentGroup();if(!g)return [];
+  const choices=[];
+  if(g.bossEvent&&Number(g.bossEvent.hp)>0&&g.bossEvent.active!==false&&(!g.bossEvent.endsAt||Number(g.bossEvent.endsAt)>Date.now()))choices.push({...g.bossEvent,event:true,target:'event'});
+  if(g.boss&&Number(g.boss.hp)>0&&(!ui.data?.rebootV2||g.boss.mode!=='completed')&&(!choices.length||!ui.data?.rebootV2||g.boss.mode==='weekly'))choices.push({...g.boss,target:g.boss.mode==='weekly'?'weekly':'common'});
+  return choices;
 }
+function activeBoss(){const choices=bossChoices();return choices.find(b=>b.target===ui.bossTarget)||choices[0]||null;}
 function renderBoss(){
   const g=currentGroup();
   if(!g) return '<div class="notice warn">Vincule pelo <b>!web</b> dentro do grupo para usar o Boss compartilhado.</div>';
   const b=activeBoss();
   if(!b) return '<div class="page-head"><div><h2>Boss do grupo</h2><p>Nenhum Boss ativo neste momento.</p></div></div><div class="card boss-idle-card boss-idle-compact"><div class="boss-idle-art">'+artSprite('boss-common','boss-showcase-art','Boss comum')+'</div><div><h3>Boss disponível</h3><p>O grupo pode iniciar uma nova batalha.</p><button class="btn primary" data-boss-start>Iniciar Boss</button></div></div>';
+  const choices=bossChoices();
+  const chooser=ui.data?.rebootV2&&choices.length>1?'<div class="event-tabs" aria-label="Escolher Boss">'+choices.map(x=>'<button class="btn '+(x.target===b.target?'primary':'')+'" data-boss-target="'+x.target+'" aria-pressed="'+String(x.target===b.target)+'">'+esc(x.name)+' • '+num(x.hp)+' HP</button>').join('')+'</div>':'';
   const hp=Number(b.hp||0), max=Number(b.maxHp||1);
   const participants=Object.values(b.participants||{}).sort((a,z)=>Number(z.damage||0)-Number(a.damage||0));
   const totalDamage=participants.reduce((s,p)=>s+Number(p.damage||0),0);
   const ranking=participants.length?'<div class="boss-ranking"><div class="section-title"><h3>Ranking de dano</h3><small>'+participants.length+' participante(s)</small></div><div class="list">'+participants.slice(0,10).map((p,i)=>'<div class="list-row"><div><strong>#'+(i+1)+' '+esc(p.name||'Jogador')+'</strong><small>'+num(p.attacks||0)+' ataques'+(p.petHealing?' • 🧪 '+num(p.petHealing)+' cura pet':'')+'</small></div><strong>'+num(p.damage||0)+' dano</strong></div>').join('')+'</div></div>':'<div class="empty section">Ainda não houve ataques neste Boss.</div>';
   return '<div class="page-head"><div><h2>'+esc(b.name||'Boss')+'</h2><p>'+esc(bossModeLabel(b.mode||'common'))+' • mesma sessão do WhatsApp</p></div><span class="tag good">ATIVO</span></div>'+
-    '<div class="card">'+combatArenaMarkup(b.name||'Boss','boss',null,b.mode)+
+    chooser+'<div class="card">'+combatArenaMarkup(b.name||'Boss','boss',null,b.mode)+
     '<div class="boss-hp-line"><span>HP do Boss</span><strong>'+num(hp)+'/'+num(max)+'</strong></div><div class="progress boss-progress"><span style="width:'+pct(hp/max*100)+'%"></span></div>'+
     '<div class="grid stats section">'+statCard('DANO TOTAL',num(totalDamage),'grupo')+statCard('PARTICIPANTES',num(participants.length),'jogadores')+'</div>'+
     '<div class="hero-actions"><button class="btn primary" data-boss-attack>⚔️ Atacar</button><button class="btn good" data-boss-auto>'+(ui.bossTimer?'⏸ AUTO ON':'▶ AUTO OFF')+'</button></div>'+ranking+'</div>';
@@ -3072,6 +3081,7 @@ const natalLabels={xp:'XP',pet:'XP de pet',sorte:'Sorte nas caixas',dinheiro:'Di
 function renderNatalCard(s){
   if(!s)return '';
   const catalog=s.products||[],holdings=s.holdings||{},purchases=s.purchases||{};
+  const second=s.phase==='second'?(s.phase2Products||[]):[];
   const tab=ui.natalTab||'shop';
   const effects=p=>(p.effects||[]).map(e=>'2× '+(natalLabels[e]||e)).join(' + ');
   const row=(p,kind)=>{
@@ -3083,7 +3093,9 @@ function renderNatalCard(s){
     return '<div class="list-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.effects?effects(p)+' • '+p.minutes+' min':('Quantidade: '+p.quantity))+' • '+(kind==='buy'?'Restam '+num(left)+' compras':'Estoque ×'+num(owned))+'</small></div><button class="btn primary" data-natal-'+kind+'="'+esc(p.id)+'" '+(disabled?'disabled':'')+'>'+(kind==='buy'?'⭐ '+num(p.price):'Ativar')+'</button></div>';
   };
   const active=(s.activations||[]).filter(a=>Number(a.endsAt)>Date.now()).map(a=>'<div class="list-row"><span>'+esc(catalog.find(p=>p.id===a.id)?.name||a.id)+'</span><strong>'+Math.ceil((a.endsAt-Date.now())/60000)+' min</strong></div>').join('');
-  const shop='<h4>🎁 Loja natalina</h4>'+(s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria; guarde estrelas para 25/12.</p><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':'<p>Primeira loja indisponível. Saldo preservado.</p>');
+  const natalExclusiveArt={phase2_noel_blade:'/assets/items/natal_lamina_noel_20261225.svg',phase2_noel_reindeer:'/assets/pet-portraits/rena_noel_20261225.svg'};
+  const specialShop='<p>25 a 31/12 • Missões encerradas; use suas estrelas acumuladas.</p><div class="list">'+second.map(p=>{const left=Math.max(0,p.limit-Number(purchases[p.id]||0));const art=Object.hasOwn(natalExclusiveArt,p.id)?'<img src="'+natalExclusiveArt[p.id]+'" alt="'+esc(p.name)+'" width="56" height="56" loading="lazy" style="flex:none;border-radius:8px;object-fit:contain">':'';return '<div class="list-row"><div style="display:flex;gap:8px;align-items:center;min-width:0">'+art+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.detail)+' • Restam '+num(left)+' compras</small></div></div><button class="btn primary" data-natal-buy="'+esc(p.id)+'" '+(natalBusy||ui.eventCenterLoading||left<1||Number(s.stars)<p.price?'disabled':'')+'>⭐ '+num(p.price)+'</button></div>';}).join('')+'</div>';
+  const shop='<h4>🎁 Loja natalina</h4>'+(s.phase==='second'?specialShop:s.phase==='first'?'<p>Até 24/12. Limites compartilhados por categoria.</p><div class="natal-category" data-natal-spoiler><h4>🎄 Em breve — 25/12</h4><p>⚔️ Arma especial</p><p>🦌 Pet especial</p><p>🔒 Reserve suas estrelas para a nova loja de Natal.</p></div><div class="list">'+[['silver','Prateadas'],['gold','Douradas'],['supreme','Suprema de Natal'],['stone','Pedras épicas'],['box','Caixas'],['potion','Poções de pet']].map(([id,label])=>{const rows=catalog.filter(p=>p.group===id);return rows.length?'<div class="natal-category"><h4>'+label+'</h4>'+rows.map(p=>row(p,'buy')).join('')+'</div>':'';}).join('')+'</div>':(s.phase==='closed'?'<p>Lojas de Natal encerradas. Saldo preservado.</p>':'<p>Primeira loja indisponível. Saldo preservado.</p>'));
   const bag='<h4>⏳ Minhas ampulhetas</h4><div class="list">'+(catalog.filter(p=>p.effects&&Number(holdings[p.id])>0).map(p=>row(p,'activate')).join('')||'<small>Nenhuma ampulheta disponível.</small>')+'</div><h4>Bônus ativos</h4><div class="list">'+(active||'<small>Nenhum bônus ativo.</small>')+'</div><p>Vinculadas à conta. Efeitos iguais não acumulam.</p>';
   const ranking='<h4>🏆 Ranking de Natal</h4><p>Total de estrelas conquistadas, incluindo as gastas na loja. Até 50 jogadores.</p><div class="list">'+(Array.isArray(s.ranking)?(s.ranking.map(r=>'<div class="list-row"><div><strong>'+esc(['🥇','🥈','🥉'][Number(r.position)-1]||num(r.position)+'º')+' '+esc(r.name)+'</strong><small>Saldo disponível: '+num(r.balance)+' ⭐</small></div><strong>'+num(r.earned)+' ⭐</strong></div>').join('')||'<small>Nenhum participante registrado.</small>'):'<p>Ranking indisponível. Atualize a Central de Eventos.</p>')+'</div>';
   const missionRows=(s.missions||[]).map(m=>{
@@ -3091,12 +3103,13 @@ function renderNatalCard(s){
     const count=m.unit==='segundos'?num(Math.floor(value/60))+'/'+num(target/60)+' min':num(value)+'/'+num(target);
     return '<div class="natal-category"><div class="list-row"><div><strong>'+esc(m.title)+'</strong><small>'+esc(count)+(m.completed?' • Concluída':'')+'</small></div><strong>'+(m.completed?'Concluída':'Recompensa: '+num(m.stars)+' ⭐')+'</strong></div><div class="progress"><span style="width:'+pct(100*value/target)+'%"></span></div></div>';
   }).join('');
-  const rules='<h4>Como ganhar estrelas</h4><div class="list">'+(missionRows||'<p>Progresso indisponível. Atualize a Central de Eventos.</p>')+'</div><h4>Bônus semanal (fora do limite diário)</h4><div class="list-row"><span>Boss semanal vencido (mín. 10 mil de dano)</span><strong>'+(s.weeklyBoss?.completed?'Concluído hoje':'10 ⭐ extras')+'</strong></div><p>Bônus recebido hoje: '+num(s.bonusToday||0)+' ⭐</p><p>Complete todas as seis metas para ganhar 20 estrelas por dia. Cada recompensa é liberada somente ao concluir a meta. Raidlote conta apenas nas metas de Raid automática. Vale a modalidade do dia da vitória. Mineração: ao resgatar, os ciclos remunerados contam no dia em que você minerou (Brasília), inclusive saída antecipada. Horas futuras não contam.</p><h4>Como funcionam os bônus</h4><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p>';
+  const rules=s.phase==='closed'?'<h4>Evento encerrado</h4><p>As estrelas não podem mais ser usadas nas lojas de Natal.</p>':s.phase==='second'?'<h4>Missões encerradas</h4><p>As estrelas conquistadas até 24/12 podem ser usadas na loja especial.</p>':'<h4>Como ganhar estrelas</h4><div class="list">'+(missionRows||'<p>Progresso indisponível. Atualize a Central de Eventos.</p>')+'</div><h4>Bônus semanal (fora do limite diário)</h4><div class="list-row"><span>Boss semanal vencido (mín. 10 mil de dano)</span><strong>'+(s.weeklyBoss?.completed?'Concluído hoje':'10 ⭐ extras')+'</strong></div><p>Bônus recebido hoje: '+num(s.bonusToday||0)+' ⭐</p><p>Complete todas as seis metas para ganhar 20 estrelas por dia. Cada recompensa é liberada somente ao concluir a meta. Raidlote conta apenas nas metas de Raid automática. Vale a modalidade do dia da vitória. Mineração: ao resgatar, os ciclos remunerados contam no dia em que você minerou (Brasília), inclusive saída antecipada. Horas futuras não contam.</p><h4>Como funcionam os bônus</h4><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p>';
   return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div><div class="event-tabs">'+[['shop','🎁 Loja'],['bag','⏳ Ampulhetas'],['rules','🎯 Missões'],['ranking','🏆 Ranking']].map(([id,label])=>'<button class="btn '+(tab===id?'primary':'')+'" data-natal-tab="'+id+'" aria-pressed="'+(tab===id)+'">'+label+'</button>').join('')+'</div>'+(tab==='bag'?bag:tab==='rules'?rules:tab==='ranking'?ranking:shop)+'</section>';
 }
 async function natalWebAction(action,id){
   if(natalBusy||ui.eventCenterLoading||!ui.token)return;
-  const p=ui.eventCenter?.natal?.products?.find(p=>p.id===id);
+  const state=ui.eventCenter?.natal;
+  const p=[...(state?.products||[]),...(state?.phase==='second'?state.phase2Products||[]:[])].find(p=>p.id===id);
   if(!p)return;
   if(!confirm(action==='buy'?'Comprar '+p.name+' por '+p.price+' estrelas?':'Ativar '+p.name+' por '+p.minutes+' minutos?'))return;
   const token=ui.token,key=action+':'+id;
@@ -3903,8 +3916,10 @@ function bind(){
     doAction('raid.auto',{level},{success:'⚡ Automação da Raid confirmada no servidor.'});
   });
   document.querySelectorAll('[data-boss-start]').forEach(x=>x.onclick=()=>doAction('boss.start',{},{}));
+  document.querySelectorAll('[data-boss-target]').forEach(x=>x.onclick=()=>{stopBossAuto();ui.bossTarget=x.dataset.bossTarget;render();});
   document.querySelectorAll('[data-boss-attack]').forEach(x=>x.onclick=async()=>{
-    const result=await doAction('boss.attack',{name:ui.data.profile.push_name,usePet:true},{});
+    const b=activeBoss();if(!b)return;
+    const result=await doAction('boss.attack',{name:ui.data.profile.push_name,usePet:true,...(ui.data?.rebootV2?{target:b.target}:{})},{});
     animateCombatImpact('boss',result);
   });
   document.querySelectorAll('[data-boss-auto]').forEach(x=>x.onclick=toggleBossAuto);
@@ -4159,19 +4174,23 @@ function stopBossAuto(){
 }
 function toggleBossAuto(){
   if(ui.bossTimer){stopBossAuto();render();return;}
+  const b=activeBoss();if(!b)return;
+  const target=b.target,identity=String(b.eventId||b.weekendKey||b.startedAt||b.name||'');
+  let busy=false;
+  const matches=()=>bossChoices().some(x=>x.target===target&&String(x.eventId||x.weekendKey||x.startedAt||x.name||'')===identity);
   const tick=async()=>{
+    if(busy)return;
+    if(!matches()){stopBossAuto();render();return;}
+    busy=true;
     try{
-      const result=await doAction('boss.attack',{name:ui.data.profile.push_name,usePet:true},{quiet:true,afterSync:false});
+      const result=await doAction('boss.attack',{name:ui.data.profile.push_name,usePet:true,...(ui.data?.rebootV2?{target}:{})},{quiet:true,afterSync:false});
       await syncBossLive();
       animateCombatImpact('boss',result);
-      if(!activeBoss()) stopBossAuto();
-    }catch{stopBossAuto();render();}
+      if(result?.dead||!matches()){stopBossAuto();render();}
+    }catch{stopBossAuto();render();}finally{busy=false;}
   };
-  tick();
-  const b=activeBoss();
-  const ms=b&&b.event?8000:10000;
-  ui.bossTimer=setInterval(tick,ms);
-  render();
+  const ms=b.event&&b.eventId!=='natal_guardiao_20261225'?8000:10000;
+  ui.bossTimer=setInterval(tick,ms);tick();render();
 }
 
 $('#showCodeFormBtn').onclick=()=>showCodePanel();

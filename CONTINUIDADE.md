@@ -1,6 +1,30 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Natal consolidado: loja + Guardião (#524 + #525)
+- Loja 2c56b6dd: 51 workflows success/1 skipped; Guardião 97c8edc3: PostgreSQL isolado success, regressão geral ainda em andamento na consulta. Integração em uma árvore candidata baseada em #524, com funcionalidades #525, Web/cache unificados e documentação preservada. Não publicar PRs separados em sequência sem reconciliar. Flag do Guardião permanece opt-in, nenhuma alteração no banco/produção. CI consolidado pendente.
+
+## 08/12 — Guardião de Natal: Web e testes (PR #525)
+- Candidato com Web bootstrap/polling, seleção explícita, auto fixado à identidade, ranking sem JIDs, flag V2 e janela; testes PG isolado de liquidação/concorrência/rollback/derrota e workflow dedicado. CI anterior be67236b 65 success/3 em andamento/1 skipped na leitura. Novo CI pendente. Não publicar sem conciliar #524 e autorização. Sem produção.
+
+## 08/12 — Guardião de Natal (PR #525 draft)
+- Proposta 25/12 20h–20h45, 700 mil HP, ATK 180/210/240/280, mínimo 20 mil dano, vitória até R$60 mil/20 mil EXP/60 fragmentos/4 épicas coletivos. Motor WA candidato com slot de evento separado do Golem, fase persistida, transação e recibo próprios, opt-in ALPHA_NATAL_GUARDIAN_2026=enabled somente V2; não ativado. Falta Web, PostgreSQL isolado e regressão, autorização dos valores/publicação. Sem produção. Detalhes docs/natal-guardian-20261225.md.
+
+## 08/12 — Natal fase 2: artes e spoiler (PR #524 draft)
+- CI ecd80bc4: 51 success/1 skipped/0 falhas; Natal PostgreSQL e browser aprovados. PR #523 aberto; compatibilizado spoiler genérico na primeira fase, sem divulgar nomes/preços/atributos na UI; exclusivos com SVG dedicado e mapeamento inventário/pet/cards, cache v2, testes de arte e Chromium. Novo CI pendente. Assets estáticos inspecionáveis via código; sem promessa de segredo absoluto. Nenhum merge, deploy ou escrita produtiva.
+
+## 08/12 — Natal fase 2: regressões identificadas e tratadas
+- CI f6e5bd53: 50 success/2 failure/1 skipped/1 em andamento na leitura; Natal PostgreSQL aprovado para os testes anteriores. Duas falhas de teste comuns nas suítes gerais: lista de Coringas esperava 6, fixture de vitalidade não recebia dependência V2. Separada lista de Collabs legadas (6) e estilos V2 (7); testes de vitalidade com dependências e cobertura V1/V2. Novo CI pendente. Sem deploy, sem mutação de produção.
+
+## 08/12 — Natal fase 2: homologação ampliada (PR #524)
+- f6e5bd53 integrou loja e Rena; consulta inicial CI 30 success/1 skipped/20 em andamento/3 queued. Acrescentados testes PostgreSQL descartável de concorrência, idempotência, saldo e rollback, sete recompensas, forja 5★ Lv.1, coleção, janela e Chromium desktop/mobile; estado closed a partir de 01/01. Não executado em produção. Falta verificar CI do novo SHA, compatibilidade com #523, artes e publicação autorizada.
+
+## 08/12 — Natal fase 2: integração candidata (PR #524 draft)
+- Conteúdo comum confirmado no catálogo V2 por SELECT, Rena Lv.1 270 HP/400 energia/240 poder, especialidade dano 3% DEF 4% CRIT 2%, Coringa existente. Integração WA/Web, catálogo separado, compra transacional/recibo, 25–31/12 BRT, ampulheta anterior preservada. Testes anteriores 42 success/1 skipped/1 cancelled; novos testes pendentes. Falta PostgreSQL, concorrência, browser, artes e integração #523. Sem publicação/escrita no banco. Detalhes docs/natal-alpha-phase2-20261225.md.
+
+## 08/12 — Natal fase 2: Lâmina de Noel (PR #524 draft)
+- Proprietário determinou arma boa abaixo do top 10 lendário, entregue ★★★★★ Lv.1 sem upgrade. Consulta Aiven somente leitura e código V2: dez maiores ATK base das armas de Raid 140–102. Candidato 100 ATK,25 HP,1 p.p. CRIT, sem passiva multiplicativa; curva real V2 ★5 Lv.1 281 ATK/70 HP/2,81 p.p. CRIT e Lv.10 290/73/2,90. Ranking por ATK no mesmo nível/estrelas, não universal por build. Modelo e helper de concessão isolados, registro no catálogo SQL somente no futuro resgate, integração ao motor V2 e testes candidatos; compra/recibo, Rena e demais itens ainda pendentes. CI da etapa anterior 16 success/1 skipped; novos testes aguardam execução. Nenhum merge, deploy ou escrita produtiva. Detalhes em docs/natal-alpha-phase2-20261225.md; spoiler segue separado no #523.
+
 ## 08/12 — Natal fase 2: nomes e conceito dos exclusivos
 - Proprietário escolheu Lâmina de Noel (espada em formato de bengala doce) e Rena de Noel (pet Coringa de sinergia, não bônus híbrido independente). Código efetivo #522: petTeamSynergy usa lista PET_TEAM_WILDCARD_SPECIES; dois originais de mesmo estilo + um coringa ativam 2/3 do bônus, um original + dois coringas ativam 1/3; três coringas, estilos incompatíveis ou espécies repetidas não ativam. Preservar regras V2. Proprietário sugeriu spoiler na loja atual para incentivar reserva de estrelas. Proposta: prévia não comprável de ambos os exclusivos no WA/Web, nomes e conceito visíveis, atributos ocultos, preços indicativos 180 e 250 estrelas sujeitos a aprovação. Não divulgar drop/evento ou garantir compra antes da definição; confirmar obtenção, atributos, limites e preços antes de implementar. Nenhum código, banco ou deploy alterado nesta etapa.
 

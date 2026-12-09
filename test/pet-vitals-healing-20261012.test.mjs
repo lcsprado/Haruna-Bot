@@ -4,11 +4,13 @@ import {readFileSync} from 'node:fs'
 import {PET_STATUS_SPECIALTIES} from '../src/neon/game-catalog.js'
 import {PECADOS_HEROES} from '../src/neon/sete-pecados-catalog.js'
 import {VITAL_PETS} from '../src/neon/vital-pets.js'
+import {NATAL_NOEL_REINDEER} from '../src/neon/natal-noel-reindeer-v2.js'
+import {classesOnlyRebootEnabled} from '../src/neon/reboot-classes-policy.js'
 
 const dbText=readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8')
 const botText=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
 const vitalsCode=dbText.slice(dbText.indexOf('const PET_BASE_ENERGY='),dbText.indexOf('function normalizedPetHp(')).replace(/^export /gm,'')
-const {PET_BASE_ENERGY,PET_HP_PROFILES,petMaxEnergy,petMaxHp}=new Function('PECADOS_HEROES','VITAL_PETS',vitalsCode+';return {PET_BASE_ENERGY,PET_HP_PROFILES,petMaxEnergy,petMaxHp}')(PECADOS_HEROES,VITAL_PETS)
+const {PET_BASE_ENERGY,PET_HP_PROFILES,petMaxEnergy,petMaxHp}=new Function('PECADOS_HEROES','VITAL_PETS','classesOnlyRebootEnabled','NATAL_NOEL_REINDEER',vitalsCode+';return {PET_BASE_ENERGY,PET_HP_PROFILES,petMaxEnergy,petMaxHp}')(PECADOS_HEROES,VITAL_PETS,classesOnlyRebootEnabled,NATAL_NOEL_REINDEER)
 const statusText=botText.slice(botText.indexOf('function petStatusBonus(p){'),botText.indexOf('async function start()'))
 const petStatusBonus=new Function('PET_STATUS_SPECIALTIES','petSpeedBonus',statusText+';return petStatusBonus')(PET_STATUS_SPECIALTIES,()=>0)
 
@@ -63,4 +65,15 @@ test('Reparação do banco só executa uma vez por ficha e preserva pets derrota
   assert.match(dbText,/p\.max_hp IS DISTINCT FROM \$\{expectedHp\}/)
   assert.match(dbText,/CASE WHEN COALESCE\(p\.hp,0\)<=0 THEN 0/)
   assert.match(dbText,/for\(const table of \['pet_collection','pets'\]\)/)
+})
+
+test('Vitalidade da Rena é exclusiva V2, sem alterar espécies legadas',()=>{
+  const load=enabled=>new Function('PECADOS_HEROES','VITAL_PETS','classesOnlyRebootEnabled','NATAL_NOEL_REINDEER',vitalsCode+';return {PET_BASE_ENERGY,PET_HP_PROFILES,petMaxEnergy,petMaxHp}')(PECADOS_HEROES,VITAL_PETS,()=>enabled,NATAL_NOEL_REINDEER)
+  const species=NATAL_NOEL_REINDEER.species,legacy=load(false),v2=load(true)
+  assert.equal(Object.hasOwn(legacy.PET_HP_PROFILES,species),false)
+  assert.equal(Object.hasOwn(legacy.PET_BASE_ENERGY,species),false)
+  assert.equal(v2.petMaxHp(1,0,species),270)
+  assert.equal(v2.petMaxEnergy(1,species),400)
+  assert.equal(v2.petMaxHp(100,9900,species),2448)
+  assert.equal(v2.petMaxEnergy(100,species),598)
 })

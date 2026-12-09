@@ -36,7 +36,7 @@ async function api(path,opts){
   const body=JSON.parse(opts.body);requests.push(body);
   const {action,id,requestKey}=body;
   if(!receipts.has(requestKey)){
-    const p=products.find(p=>p.id===id);
+    const p=[...products,...(state.phase2Products||[])].find(p=>p.id===id);
     if(action==='buy'){
       state.stars-=p.price;state.purchases[id]=(state.purchases[id]||0)+1;
       state.holdings[id]=(state.holdings[id]||0)+1;
@@ -64,6 +64,12 @@ with sync_playwright() as p:
         def serve(route):
             if route.request.url=="https://natal-alpha.test/":
                 route.fulfill(content_type="text/html",body='<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+css+'</style></head><body><main id="content" style="padding:12px;max-width:1200px;margin:auto"></main><div id="feedback"></div><script>'+source+'</script></body></html>')
+            elif route.request.url.startswith("https://natal-alpha.test/assets/") and route.request.url.split("?")[0].endswith(".svg"):
+                relative=route.request.url.split("https://natal-alpha.test/",1)[1].split("?")[0]
+                if relative in ("assets/items/natal_lamina_noel_20261225.svg","assets/pet-portraits/rena_noel_20261225.svg"):
+                    route.fulfill(content_type="image/svg+xml",body=(ROOT / "web" / relative).read_text())
+                else:
+                    route.abort()
             else:
                 route.abort()
         page.route("**/*",serve)
@@ -78,6 +84,12 @@ with sync_playwright() as p:
         expect(page.locator("[data-bingo-v2-buy]")).to_have_count(0)
         page.locator('[data-event-tab="natal"]').first.click()
         expect(page.get_by_text("Loja natalina",exact=False)).to_be_visible()
+        spoiler=page.locator("[data-natal-spoiler]")
+        expect(spoiler.get_by_text("Arma especial",exact=False)).to_be_visible()
+        expect(spoiler.get_by_text("Pet especial",exact=False)).to_be_visible()
+        expect(spoiler.locator("button,img")).to_have_count(0)
+        assert not any(v in spoiler.inner_text() for v in ["Lâmina de Noel","Rena de Noel","⭐"])
+        expect(page.locator('img[src*="noel_20261225"]')).to_have_count(0)
         page.screenshot(path=str(out/f"loja-{width}.png"),full_page=True)
         page.locator('[data-natal-buy="silver_xp"]').click()
         expect(page.locator("#feedback")).to_contain_text("Resposta perdida")
@@ -101,6 +113,26 @@ with sync_playwright() as p:
         expect(page.get_by_text("Saldo disponível: 40 ⭐",exact=True)).to_be_visible()
         expect(page.get_by_text("110 ⭐",exact=True)).to_be_visible()
         page.screenshot(path=str(out/f"ranking-{width}.png"),full_page=True)
+        page.evaluate("state.phase='second';state.stars=430;state.phase2Products=[{id:'phase2_noel_blade',name:'Lâmina de Noel',price:180,limit:1,detail:'★★★★★ Lv.1'},{id:'phase2_noel_reindeer',name:'Rena de Noel',price:250,limit:1,detail:'Coringa Lv.1'}];ui.eventCenter.natal=state;ui.natalTab='shop';render()")
+        expect(page.get_by_text('Lâmina de Noel',exact=True)).to_be_visible()
+        expect(page.get_by_text('Rena de Noel',exact=True)).to_be_visible()
+        expect(page.locator('[data-natal-spoiler]')).to_have_count(0)
+        for name in ['Lâmina de Noel','Rena de Noel']:
+            portrait=page.get_by_role('img',name=name,exact=True)
+            expect(portrait).to_be_visible()
+            expect(portrait).to_have_js_property('complete',True)
+            assert portrait.evaluate('(img)=>img.naturalWidth>0')
+        expect(page.locator('[data-natal-buy="silver_xp"]')).to_have_count(0)
+        page.locator('[data-natal-buy="phase2_noel_blade"]').click()
+        expect(page.locator('#feedback')).to_contain_text('saldo ⭐ 250')
+        expect(page.locator('[data-natal-buy="phase2_noel_blade"]')).to_be_disabled()
+        page.locator('[data-natal-buy="phase2_noel_reindeer"]').click()
+        expect(page.locator('#feedback')).to_contain_text('saldo ⭐ 0')
+        expect(page.locator('[data-natal-buy="phase2_noel_reindeer"]')).to_be_disabled()
+        page.screenshot(path=str(out/f'loja2-{width}.png'),full_page=True)
+        page.evaluate("state.phase='closed';delete state.phase2Products;ui.eventCenter.natal=state;render()")
+        expect(page.locator('[data-natal-buy]')).to_have_count(0)
+        expect(page.get_by_text('Lojas de Natal encerradas.',exact=False)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), "Horizontal overflow"
         assert not errors, errors
         page.close()

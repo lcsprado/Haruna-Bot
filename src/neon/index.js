@@ -123,7 +123,8 @@ import { initAwakening, getAwakeningStatus, awakenCharacter } from './awakening.
 import {initRelics,relicStatus,selectRelic,relicCatalog} from './relics.js'
 import {ECLIPSE,ECLIPSE_NOTICE,eclipseScheduled,eclipseScheduleLabel,ECLIPSE_PHASES} from './eclipse-noturno-rules.js'
 import {seedEclipseItems,openEclipseBox} from './eclipse-noturno.js'
-import {tickEclipseNoturno} from './games.js'
+import {tickEclipseNoturno,tickNatalGuardian} from './games.js'
+import {NATAL_GUARDIAN,NATAL_GUARDIAN_PHASES,natalGuardianRuntimeEnabled} from './natal-guardian-policy-v2.js'
 import {homeCatalogText,homeBenefitsText,homeRestDescription} from './home-menu.js'
 import {startLabirintoScheduler,handleLabirintoCommand} from './labirinto-alpha.js'
 import {handlePocoCommand,startPocoPreviewScheduler} from './poco-abismo-preview.js'
@@ -464,7 +465,7 @@ await reply(`💀 *VOCÊ CAIU NO BOSS!*\n\n🧪 Nenhuma cura pôde ser usada.\n�
 return
 }
 if(r.phaseChanged){
-const eclipseStage=r.eventId===ECLIPSE.id?ECLIPSE_PHASES[r.phaseChanged-1]:null
+const eclipseStage=r.eventId===ECLIPSE.id?ECLIPSE_PHASES[r.phaseChanged-1]:r.eventId===NATAL_GUARDIAN.id?NATAL_GUARDIAN_PHASES[r.phaseChanged-1]:null
 const text=eclipseStage?'🌑 *FASE '+eclipseStage.phase+' — '+eclipseStage.name.toUpperCase()+'!* ATK '+eclipseStage.atk:{2:'🔥 *FASE 2 — FÚRIA ESTELAR!* Nharok ganhou +15% ATK.',
 3:'💀 *FASE 3 — COLAPSO!* Nharok ganhou +20% ATK e recebe +10% dano.'}[r.phaseChanged]
 if(text) await reply(text)
@@ -568,7 +569,7 @@ await reply(text); return
 }
 const eventSession=sessionMode==='event'
 if(sessionMode==='common' && i>=29) break
-const delayMs=eventSession&&r.eventId!==ECLIPSE.id?8000:10000
+const delayMs=eventSession&&r.eventId!==ECLIPSE.id&&r.eventId!==NATAL_GUARDIAN.id?8000:10000
 if((eventSession||sessionMode==='weekly')&&sessionEndsAt&&Date.now()+delayMs>=sessionEndsAt){completed=true;
 await reply(`⏰ *BOSS ENCERRADO!*\n\n🥊 Ataques automáticos: *${attacks}*\n💥 Dano causado nesta sessão: *${totalDamage.toLocaleString('pt-BR')}*\n\nO combate automático parou porque o horário do evento terminou.`)
 return
@@ -4046,6 +4047,36 @@ if(classesOnlyRebootEnabled()&&miningRuntimeEnabled()&&eclipseScheduled()){
   const timer=setTimeout(()=>void eclipseTick().catch(err=>console.error('[ECLIPSE]',err?.message||err)),t-Date.now());timer.unref?.();return timer
  })
  datedEventStops.push(()=>{stopEclipse();exactTimers.forEach(clearTimeout)})
+}
+// Explicit opt-in; no legacy event scheduler and no weekly Golem replacement.
+if(natalGuardianRuntimeEnabled()){
+ let busy=false,startDone=false,resultDone=false
+ const guardianTick=async()=>{
+  if(busy)return false
+  busy=true
+  try{
+   const r=await tickNatalGuardian()
+   if(trevoHealth.whatsapp!=='open')return false
+   if(r.status==='active'){
+    if(!startDone)startDone=await sendTrackedXpEventStart('🎄 *GUARDIÃO DO NATAL COMEÇOU!*\n❤️ 700.000 HP • até 20h45 (Brasília)\n⚔️ Use *!boss* e escolha o Guardião. Mínimo 20.000 dano; prêmios apenas na vitória.',NATAL_GUARDIAN.id+':start')
+    return startDone
+   }
+   if(r.status==='ended'){
+    if(resultDone)return true
+    const rows=r.result.rewards||[]
+    const rank=rows.map(p=>p.position+'º '+String(p.name).replace(/[\r\n*_~]/g,' ').slice(0,60)+' — '+fmt(p.damage)+' dano • R$ '+fmt(p.cash)+' • +'+fmt(p.exp)+' EXP').join('\n')
+    resultDone=await sendTrackedXpEventStart('🎄 *GUARDIÃO DO NATAL ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!\n'+(rank||'Nenhum elegível.')+'\nPrêmios creditados.':'O Guardião resistiu. Nenhum prêmio distribuído.'),NATAL_GUARDIAN.id+':result')
+    return resultDone
+   }
+   return false
+  }finally{busy=false}
+ }
+ // Avoid continuous polling until the event window. Recovery after restart also covers expiry.
+ const startTimer=setTimeout(()=>{
+  datedEventStops.push(scheduleUntil(guardianTick,NATAL_GUARDIAN.end,{intervalMs:10000,startupMs:0}))
+ },Math.max(0,NATAL_GUARDIAN.start-Date.now()));startTimer.unref?.()
+ const endTimer=setTimeout(()=>void guardianTick().catch(err=>console.error('[Natal Guardian]',err?.message||err)),Math.max(0,NATAL_GUARDIAN.end-Date.now()));endTimer.unref?.()
+ datedEventStops.push(()=>{clearTimeout(startTimer);clearTimeout(endTimer)})
 }
 let camEventBusy=false
 datedEventStops.push(scheduleUntil(async()=>{
@@ -14150,7 +14181,7 @@ const bossLabel=r.mode==='event'?'BOSS DE EVENTO':(r.mode==='weekly'?'SUPERBOSS 
 const bossCritLine='\n🛡️ Resistência CRIT: *'+critResistancePercent(BOSS_CRIT_RESISTANCE)+' p.p.*'
 const schedule=r.mode==='weekly'?`\n📅 Sexta 00:01 → sábado 23:59\n⏰ Encerra: *${r.endsLabel}* (São Paulo)`:(r.mode==='event'?'\n🌘 Evento especial em andamento.':'')
 const golemRewards=!classesOnlyRebootEnabled()&&r.mode==='weekly'&&r.weekendKey==='2026-11-13'?'\n🏆 *PRÊMIOS EXCLUSIVOS* — 🥇 e 🥈 escolhem 1 equipamento FORJADO ★★★★★ Lv.10.\n💰 Dinheiro extra: 12M / 10M / 8M / 6M / 5M; demais 3M (mínimo 10 mil dano).\n🎁 Resgate após encerramento: *!golempremio*.\n✅ Novos prêmios pagos mesmo se o Golem resistir ao prazo.':''
-const displayedSchedule=r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
+const displayedSchedule=r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
 ?'\n🌑 *INVASÃO DOS SETE PECADOS* • Fase '+(Number(r.phaseIndex||0)+1)+'/8\n⏰ Até 20:00 (Brasília)\n🎯 10.000 de dano em cada um dos 8 Bosses para obter a insígnia.\n⚜️ +2% dano e +1pp crítico Boss/Raid.'
 :r.eventId==='ruptura_estelar'
 ?'\n🌌 *RUPTURA ESTELAR ATÉ 21H* • Fase '+Number(r.phase||1)+'/3\n🥇 20 Caixas Épicas ao 1º; 5 ao 2º; 3 ao 3º.\n🏅 Insígnia Guardião da Ruptura.'
@@ -14191,7 +14222,7 @@ if(selection.error)return await reply('⚠️ '+selection.error
 const selected=targets.find(t=>t.target===selection.target)
 const started=await runBossSession(chat,sender,msg.pushName||'Jogador',reply,selection.usePet,selection.target)
 if(!started) return await reply('⚔️ Você já está atacando um Boss. Use !pararatacar para trocar de alvo.')
-await reply(`⚔️ *COMBATE AUTOMÁTICO INICIADO!*${selected?'\n🎯 Alvo: *'+String(selected.name).replace(/[\\r\\n*_~]/g,' ').slice(0,60)+'*':''}\n\n${selection.usePet?'🐾 Pet participando: bônus ativos e *2 de energia por ataque*.':'🛡️ Você foi sem o pet: energia preservada, mas sem os bônus dele.'}\n⏱️ Duração: até o Boss acabar, seu personagem cair ou você usar !pararatacar.\n🥊 Ataque automático: a cada *${selection.target==='event'&&selected?.state?.eventId!==ECLIPSE.id?8:10} segundos*\n🧪 Se você cair, o bot tentará usar uma poção automaticamente.\n\nUse *!boss* para acompanhar os alvos.`)
+await reply(`⚔️ *COMBATE AUTOMÁTICO INICIADO!*${selected?'\n🎯 Alvo: *'+String(selected.name).replace(/[\\r\\n*_~]/g,' ').slice(0,60)+'*':''}\n\n${selection.usePet?'🐾 Pet participando: bônus ativos e *2 de energia por ataque*.':'🛡️ Você foi sem o pet: energia preservada, mas sem os bônus dele.'}\n⏱️ Duração: até o Boss acabar, seu personagem cair ou você usar !pararatacar.\n🥊 Ataque automático: a cada *${selection.target==='event'&&selected?.state?.eventId!==ECLIPSE.id&&selected?.state?.eventId!==NATAL_GUARDIAN.id?8:10} segundos*\n🧪 Se você cair, o bot tentará usar uma poção automaticamente.\n\nUse *!boss* para acompanhar os alvos.`)
 } else if(['dungeon','masmorra'].includes(cmd)){
 const r=await dungeon(sender)
 if(!r.ok) return await reply(`⏳ Você poderá entrar novamente na dungeon em ${duration(r.remaining)}.`)

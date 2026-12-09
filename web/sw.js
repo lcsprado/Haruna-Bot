@@ -1,4 +1,4 @@
-const CACHE='alpha-rpg-pwa-20261208-siege-13h-v1';
+const CACHE='alpha-rpg-pwa-20261225-natal-completo-v1';
 const SHELL=[
   '/rpg','/styles.css','/app.js','/racing-ui.js','/clan-siege-ui.js','/version.json','/manifest.webmanifest',
   '/assets/icons/alpha-192.png','/assets/icons/alpha-512.png',
@@ -21,6 +21,8 @@ const SHELL=[
   '/assets/pets/raposa.webp',
   '/assets/pets/serpente-cosmica.webp',
   '/assets/pets/tigre.webp',
+  '/assets/items/natal_lamina_noel_20261225.svg',
+  '/assets/pet-portraits/rena_noel_20261225.svg',
   '/assets/pet-portraits/coelho.svg',
   '/assets/pet-portraits/papagaio.svg',
   '/assets/pet-portraits/hamster.svg',

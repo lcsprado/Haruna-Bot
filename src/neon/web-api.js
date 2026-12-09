@@ -1,3 +1,5 @@
+import {readNatalGuardianWeb,guardianWebAttackOptions} from './natal-guardian-web-v2.js'
+import {NATAL_PHASE2_PRODUCTS} from './natal-alpha-phase2-policy.js'
 import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
@@ -449,11 +451,12 @@ function sanitizeActionResult(actionName,result){
 async function groupSnapshot(chatJid){
   if(!chatJid) return null
   const scope=classesOnlyRebootEnabled()?rebootWebBossScope(chatJid,bossWeekendInfo()):null
-  const [raids,license,gameRows,baseRoster]=await Promise.all([
+  const [raids,license,gameRows,baseRoster,guardian]=await Promise.all([
     getRaidStatuses(chatJid),
     getGroupLicense(chatJid),
     scope?db.query("SELECT game_type,state,updated_at FROM trevo_games WHERE (chat_jid=$1 AND game_type NOT IN ('boss','boss_event')) OR (chat_jid=$2 AND game_type='boss' AND ($3::text IS NULL OR (state->>'weekendKey'=$3 AND state->>'rebootV2'='true'))) ORDER BY game_type",[chatJid,scope.chat,scope.weekendKey]):db.query('SELECT game_type,state,updated_at FROM trevo_games WHERE chat_jid=$1 ORDER BY game_type',[chatJid]),
-    weeklyActivityLeaderboard(chatJid,20)
+    weeklyActivityLeaderboard(chatJid,20),
+    scope?readNatalGuardianWeb(db):null
   ])
   const rosterJids=(baseRoster||[]).map(x=>x.jid).filter(Boolean)
   let roster=baseRoster||[]
@@ -535,7 +538,7 @@ async function groupSnapshot(chatJid){
   return {
     chatJid,license,raids,roster,
     boss:games.boss||null,
-    bossEvent:classesOnlyRebootEnabled()?null:games.boss_event||null,
+    bossEvent:classesOnlyRebootEnabled()?guardian:games.boss_event||null,
     games
   }
 }
@@ -1391,7 +1394,7 @@ async function runAction(session,name,body={}){
     case 'raid.auto': return startRaidServerRun(session,body.level==null?null:positiveInt(body.level,'Nível',WEB_RAID_MAX_LEVEL))
     case 'raid.round': return raidRound(requireGroup(session),body.level==null?null:positiveInt(body.level,'Nível',WEB_RAID_MAX_LEVEL))
     case 'boss.start': return startBoss(requireGroup(session))
-    case 'boss.attack': return attackBoss(requireGroup(session),jid,String(body.name||'Jogador'),body.usePet!==false)
+    case 'boss.attack': return attackBoss(requireGroup(session),jid,String(body.name||'Jogador'),body.usePet!==false,guardianWebAttackOptions(body,classesOnlyRebootEnabled()))
 
     case 'house.buy': return buyHouse(jid,String(body.id||body.input||''))
     case 'car.buy': return buyCar(jid,String(body.id||body.input||''))
@@ -1592,7 +1595,7 @@ export async function handleWebApi(req,res){
       if(!natalRuntimeEnabled()){json(res,404,{ok:false,error:'Natal Alpha ainda não está disponível.'});return true}
       await enforceWebActionPolicy(session,'natal.purchase')
       const body=await readJson(req)
-      if(!body||!['buy','activate'].includes(body.action)||typeof body.id!=='string'||!Object.hasOwn(NATAL_PRODUCTS,body.id)||(body.action==='activate'&&!NATAL_PRODUCTS[body.id].effects)||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
+      if(!body||!['buy','activate'].includes(body.action)||typeof body.id!=='string'||(!Object.hasOwn(NATAL_PRODUCTS,body.id)&&!Object.hasOwn(NATAL_PHASE2_PRODUCTS,body.id))||(body.action==='activate'&&!NATAL_PRODUCTS[body.id]?.effects)||typeof body.requestKey!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestKey)){
         json(res,400,{ok:false,error:'Operação de Natal inválida.'});return true
       }
       // A sessão autenticada é a única fonte de identidade. Sem relay de grupo.
@@ -1638,6 +1641,7 @@ export async function handleWebApi(req,res){
           status:String(r.status||''),updatedAt:Number(r.updated_at||0),...(scope?{mode:r.mode||null,weekendKey:r.weekend_key||null}:{})
         }
       }
+      if(scope){const guardian=await readNatalGuardianWeb(db);if(guardian)states.boss_event={...guardian,participants:undefined}}
       const version=sha256(JSON.stringify(states)).slice(0,20)
       const unchanged=String(url.searchParams.get('v')||'')===version
       json(res,200,{ok:true,data:unchanged?{changed:false,version}:{changed:true,version,boss:states.boss||null,bossEvent:states.boss_event||null}})
