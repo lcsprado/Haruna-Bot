@@ -2385,9 +2385,16 @@ function renderFreeStoneSales(){
   const total=selected.reduce((n,x)=>n+x.qty*Number(x.item.sell_unit||0),0);
   const units=selected.reduce((n,x)=>n+x.qty,0);
   return '<section class="card section"><div class="section-title"><h3>💎 Pedras livres</h3><small>'+rows.length+' tipos</small></div><p>Escolha a quantidade de cada pedra. As aplicadas ficam em Encantamentos e não entram nesta venda.</p>'+
-  '<div class="hero-actions">'+[['common','Comuns'],['rare','Raras'],['epic','Épicas'],['legendary','Lendárias'],['low','Comuns + raras'],['nonlegendary','Todas, exceto lendárias'],['duplicates','Repetidas'],['clear','Limpar']].map(([key,label])=>'<button type="button" class="btn" data-stone-sale-fill="'+key+'"'+busy+'>'+label+'</button>').join('')+'</div>'+
-  (rows.length?'<div class="list section">'+rows.map(i=>{const max=inventorySaleLimit(i);const qty=Math.min(max,Math.max(0,Number(draft[i.item_id]||0)));return '<div class="list-row"><div><strong>'+esc(itemDisplayName(i))+'</strong><small>'+num(max)+' disponíveis • '+money(i.sell_unit||0)+' cada</small></div><label>Qtd. <input aria-label="Quantidade de '+esc(itemDisplayName(i))+'" style="width:5.5em" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" value="'+qty+'" data-stone-sale-qty="'+esc(i.item_id)+'"'+busy+'></label></div>';}).join('')+'</div>':'<div class="empty">Nenhuma pedra livre disponível.</div>')+
+  '<div class="hero-actions">'+[['common','Comuns'],['rare','Raras'],['epic','Épicas'],['legendary','Lendárias'],['low','Comuns + raras'],['nonlegendary','Todas, exceto lendárias'],['duplicates','Repetidas não lendárias'],['clear','Limpar']].map(([key,label])=>'<button type="button" class="btn" data-stone-sale-fill="'+key+'"'+busy+'>'+label+'</button>').join('')+'</div>'+
+  (rows.length?'<div class="list section">'+rows.map(i=>{const max=inventorySaleLimit(i);const raw=Number(draft[i.item_id]||0);const qty=Number.isSafeInteger(raw)&&raw>=0&&raw<=max?raw:0;return '<div class="list-row"><div><strong>'+esc(itemDisplayName(i))+'</strong><small>'+num(max)+' disponíveis • '+money(i.sell_unit||0)+' cada</small></div><label>Qtd. <input aria-label="Quantidade de '+esc(itemDisplayName(i))+'" style="width:5.5em" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" value="'+qty+'" data-stone-sale-qty="'+esc(i.item_id)+'"'+busy+'></label></div>';}).join('')+'</div>':'<div class="empty">Nenhuma pedra livre disponível.</div>')+
   '<div class="hero-actions"><button type="button" class="btn primary" data-stone-sale-submit'+(ui.stoneSaleBusy||!units?' disabled':'')+'>Vender selecionadas ('+num(units)+') • '+money(total)+'</button></div></section>';
+}
+function updateStoneSaleSummary(){
+ const selected=stoneSaleSelection(freeStoneRows(),ui.stoneSaleDraft),button=document.querySelector('[data-stone-sale-submit]');
+ if(!button)return;
+ const units=selected.reduce((n,x)=>n+x.qty,0),total=selected.reduce((n,x)=>n+x.qty*Number(x.item.sell_unit||0),0);
+ button.disabled=ui.stoneSaleBusy||!units;
+ button.textContent='Vender selecionadas ('+num(units)+') • '+money(total);
 }
 async function submitStoneSale(){
   if(ui.stoneSaleBusy)return;
@@ -3923,12 +3930,16 @@ function bind(){
     if(confirm('Vender somente as cópias repetidas de equipamentos? Itens atualmente equipados serão preservados.')) doAction('item.sellDuplicates',{},{}); 
   });
   document.querySelectorAll('[data-stone-sale-fill]').forEach(x=>x.onclick=()=>{if(!ui.stoneSaleBusy)fillStoneSale(x.dataset.stoneSaleFill)});
-  document.querySelectorAll('[data-stone-sale-qty]').forEach(x=>x.onchange=()=>{
+  document.querySelectorAll('[data-stone-sale-qty]').forEach(x=>x.oninput=()=>{
     if(ui.stoneSaleBusy)return;
     const item=freeStoneRows().find(i=>i.item_id===x.dataset.stoneSaleQty);
     if(!item)return;
     const qty=/^\d+$/.test(x.value)?Number(x.value):0;
-    ui.stoneSaleDraft[item.item_id]=Math.min(inventorySaleLimit(item),Math.max(0,qty));render();
+    const max=inventorySaleLimit(item);
+    const safe=Number.isSafeInteger(qty)&&qty>=0&&qty<=max?qty:0;
+    ui.stoneSaleDraft[item.item_id]=safe;
+    if(x.value!==''&&safe!==qty)x.value=String(safe);
+    updateStoneSaleSummary();
   });
   document.querySelectorAll('[data-stone-sale-submit]').forEach(x=>x.onclick=()=>submitStoneSale());
   document.querySelectorAll('[data-item-sell]').forEach(x=>x.onclick=()=>sellInventoryItem(x.dataset.itemSell,1));

@@ -4843,7 +4843,7 @@ if(protectedCount) text+='   🔒 Protegidas (equipadas): *'+fmt(protectedCount)
 if(Number(i.forged_level||0)>0) text+='   🌟 Forjado: pode vender a cópia não equipada.\n'
 if(Number(i.upgrade_refund||0)>0) text+='   ♻️ Venda das cópias livres: *+R$ '+fmt(i.upgrade_refund)+'* pelos upgrades\n'
 })
-text+='\n🚀 *VENDA EM MASSA*\nDigite *T* — vender todas as unidades vendáveis de TODOS os itens desta lista\nDigite *R* — vender só os repetidos (mantém 1 de cada)\n🔒 Itens equipados ficam protegidos. A venda exige confirmação.\n'
+text+='\n🚀 *VENDA EM MASSA*\nDigite *T* — vender todas as unidades vendáveis '+(category==='stones'?'exceto lendárias':'de TODOS os itens desta lista')+'\nDigite *R* — vender só os repetidos (mantém 1 de cada)\n🔒 Itens equipados ficam protegidos. A venda exige confirmação.\n'
 if(category==='stones') text+='\n🌟 T/R excluem lendárias. Escolha explicitamente o número de uma lendária para vender.\n'
 text+='\n👉 Um item: mande só o número.\n📦 Vários: *1,3,5*\n'
 text+='\nAo selecionar vários:\n1️⃣ vender tudo\n2️⃣ vender só repetidos\n3️⃣ descartar tudo\n'
@@ -8898,7 +8898,7 @@ await reply('⚠️ *CONFIRMAR VENDA*\n\nItem: *'+flow.data.name+'*\nQuantidade:
 return true
 }
 if(flow.stage==='inventory_sell_custom'){
-const qty=/^\d+$/.test(input)?Number(input):NaN
+const qty=flow.data.category==='stones'?(/^\d+$/.test(input)?Number(input):NaN):parseInt(input,10)
 if(!Number.isInteger(qty)||qty<1||qty>Number(flow.data.sellable)){
 await reply('💰 Digite uma quantidade de *1 a '+flow.data.sellable+'*.')
 return true
