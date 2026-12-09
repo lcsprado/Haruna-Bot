@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 09/12 — Complemento auditoria temporal RaidLote
+- Relato de primeira vitória somente após uma hora. Aiven V2 leitura: pacote 50 de 09/12 criado 17:18:55 BRT; primeira tentativa 17:19:05, vitória 17:27:29 (514s desde contratação); segunda 17:27:31–17:36:20, terceira 17:36:21. Oito pacotes recentes consultados: espera inicial 2–18s e primeira vitória 182–972s. Status relatado com 471min restantes é compatível com aproximadamente 9min transcorridos. Horário da mensagem/comando original no WhatsApp não comprovado pelo banco; eventual atraso anterior à criação ou na resposta precisa de evidência da mensagem. Sem alteração de código, saldo ou deploy.
+
 ## 09/12 — Auditoria RaidLote 50 em andamento
 - Quatro documentos e Render #524 live 2d58a1b4 conferidos, Aiven V2 somente leitura. Sessão contínua 8h sob v2-relative-b1, snapshot Lv.275; 3 tentativas e 2 vitórias na consulta. Primeiras duas vitórias com HP 270.000 efetivamente zerado, 58/59 rodadas, 505/529 s, 29.600 bruto e 3.960 XP por vitória (6.000 base ×1,10 bônus pet confirmado ×0,60; fator relativo 100%), 230 XP pet no recibo, 4 núcleos cada dentro da faixa 4–5. Chave 22.000 + taxa 2.200 por tentativa; três débitos de cada espécie e dois créditos de 29.600 no razão, uma ocorrência por tentativa/vitória. Lucro por vitória 5.400 antes de consumíveis, saldo líquido da sessão até consulta -13.400 considerando terceira tentativa ainda paga e não concluída. Nenhum indício de crédito financeiro duplicado. XP pet conferido no recibo, distribuição por pet não auditada integralmente. Não alterados código, saldo, inventário ou deploy.
 
