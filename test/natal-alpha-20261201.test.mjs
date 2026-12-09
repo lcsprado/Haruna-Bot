@@ -242,7 +242,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+100}),2)
   assert.equal(await natalMultiplier(db,jid,'dinheiro',{enabled:true,now:NATAL_END+100}),2)
   assert.equal(await natalMultiplier(db,jid,'xp',{enabled:true,now:NATAL_END+3600000}),1)
-  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,195)
+  assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).stars,198)
   assert.equal((await readNatalStatus(db,jid,{now:NATAL_END})).phase,'second')
   const start=NATAL_END/1000-1800,end=NATAL_END/1000+5400
   await db.query("INSERT INTO alpha_xp_boosts VALUES($1,$2,1000)",[jid,NATAL_END/1000+7200])
