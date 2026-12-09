@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Guardião de Natal: Web e testes (PR #525)
+- Candidato com Web bootstrap/polling, seleção explícita, auto fixado à identidade, ranking sem JIDs, flag V2 e janela; testes PG isolado de liquidação/concorrência/rollback/derrota e workflow dedicado. CI anterior be67236b 65 success/3 em andamento/1 skipped na leitura. Novo CI pendente. Não publicar sem conciliar #524 e autorização. Sem produção.
+
 ## 08/12 — Guardião de Natal (PR #525 draft)
 - Proposta 25/12 20h–20h45, 700 mil HP, ATK 180/210/240/280, mínimo 20 mil dano, vitória até R$60 mil/20 mil EXP/60 fragmentos/4 épicas coletivos. Motor WA candidato com slot de evento separado do Golem, fase persistida, transação e recibo próprios, opt-in ALPHA_NATAL_GUARDIAN_2026=enabled somente V2; não ativado. Falta Web, PostgreSQL isolado e regressão, autorização dos valores/publicação. Sem produção. Detalhes docs/natal-guardian-20261225.md.
 

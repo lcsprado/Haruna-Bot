@@ -64,3 +64,18 @@ test('Liquidação: prêmio único e recibo, prazo sem emissão',async()=>{
  assert.deepEqual((await settleNatalGuardian(c,timeout,false,deps)).rewards,[])
  assert.equal(credits+xp+drops,0)
 })
+
+import {readNatalGuardianWeb,guardianWebAttackOptions} from '../src/neon/natal-guardian-web-v2.js'
+test('Web: somente janela V2, sem JIDs, sem estados antigos',async()=>{
+ let reads=0;const s=natalGuardianState(G.start);s.participants={'private-fixture':{name:'Fixture',damage:100,attacks:1}}
+ const db={query:async()=>{reads++;return {rows:[{state:s,updated_at:1}]}}}
+ assert.equal(await readNatalGuardianWeb(db,G.start,false),null)
+ assert.equal(await readNatalGuardianWeb(db,G.end,true),null)
+ assert.equal(reads,0)
+ const result=await readNatalGuardianWeb(db,G.start,true)
+ assert.equal(result.hp,G.hp);assert.equal(result.participants.length,1);assert.ok(!JSON.stringify(result).includes('private-fixture'))
+ assert.deepEqual(guardianWebAttackOptions({target:'event'},true),{target:'event'})
+ assert.deepEqual(guardianWebAttackOptions({target:'weekly'},true),{target:'weekly'})
+ assert.deepEqual(guardianWebAttackOptions({target:'event'},false),{})
+ assert.throws(()=>guardianWebAttackOptions({target:'bogus'},true),/inválido/)
+})

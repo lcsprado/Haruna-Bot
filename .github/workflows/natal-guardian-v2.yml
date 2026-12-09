@@ -1,0 +1,44 @@
+name: Guardião do Natal - PostgreSQL isolado
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/natal-guardian*.js'
+      - 'test/natal-guardian*.mjs'
+      - 'src/neon/games.js'
+      - 'src/neon/web-api.js'
+      - 'web/app.js'
+      - '.github/workflows/natal-guardian-v2.yml'
+permissions:
+  contents: read
+jobs:
+  guardian:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: alpha_guardian_ci
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_guardian_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://alpha_ci:disposable_only@127.0.0.1:5432/alpha_guardian_ci
+      ALPHA_GUARDIAN_PG_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --check src/neon/games.js && node --check src/neon/index.js && node --check src/neon/web-api.js && node --check web/app.js
+      - run: node --test test/natal-guardian-policy-v2.test.mjs test/natal-guardian-postgres.test.mjs test/boss-target-selection-20261121.test.mjs test/reboot-web-boss-scope.test.mjs

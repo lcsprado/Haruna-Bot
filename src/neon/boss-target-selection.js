@@ -1,7 +1,7 @@
 // Escolha explícita do alvo: a sessão automática NÃO pode migrar silenciosamente
 // do Eclipse para o Superboss semanal quando ambos estão ativos.
 export const BOSS_TARGETS=Object.freeze({
-  event:Object.freeze({number:1,label:'Boss de Evento',aliases:['1','evento','eclipse','imperador','60k','60000','60mil']}),
+  event:Object.freeze({number:1,label:'Boss de Evento',aliases:['1','evento','natal','guardiao','eclipse','imperador','60k','60000','60mil']}),
   weekly:Object.freeze({number:2,label:'Superboss Semanal',aliases:['2','semanal','superboss','golem','maior','150k','150000','150mil']}),
   common:Object.freeze({number:3,label:'Boss Comum',aliases:['3','comum']})
 })

@@ -10,5 +10,6 @@ test('V2 lê Boss comum do grupo e Superboss global da edição correta',()=>{
  assert.match(api,/state->>'weekendKey'=\$3 AND state->>'rebootV2'='true'/)
  assert.match(api,/state->>'weekendKey'=\$2 AND state->>'rebootV2'='true'/)
  assert.match(api,/businesses:BUSINESSES.map\(b=>candidateBusinessCatalog\(b\)\)/)
- assert.match(api,/bossEvent:classesOnlyRebootEnabled\(\)\?null:/)
+ assert.match(api,/bossEvent:classesOnlyRebootEnabled\(\)\?guardian:/)
+ assert.match(api,/guardianWebAttackOptions\(body,classesOnlyRebootEnabled\(\)\)/)
 })
