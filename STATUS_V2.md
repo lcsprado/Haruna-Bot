@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 08/12 — Pós-publicação Natal V2: confirmação operacional (21h10 BRT)
+- Retomada após relato de falha do aplicativo ChatGPT ao abrir conversa anterior. HEAD documental 31e8689e; Render oficial dep-dcc9nld9fdbs73f8kgq0 live e alias Vercel oficial READY, ambos SHA 2d58a1b4. Logs Render: WhatsApp conectado e autenticado às 21:09:13 BRT; sincronização offline concluída. Confirmação supera a pendência de autenticação anotada abaixo. Loja permanece programada para 25–31/12; abertura real, compra e combate natural ainda não testados em produção. Sem alteração de código/configuração, sem escrita no banco ou novo deploy manual. Próximo: conferir spoiler via !natal e validar abertura natural em 25/12.
+
 ## 08/12 — Natal V2 consolidado publicado (#524)
 - Autorização expressa do proprietário. CI candidato 34a5ebd2: 87 success, 1 skipped, zero falhas; Natal e Guardião PostgreSQL isolado e integridade Web aprovados. Squash 2d58a1b4010d7c12bdc980fe141a6e4efb158871, árvore idêntica ao candidato. Render dep-dcc9nld9fdbs73f8kgq0 live 21:08:25 BRT; flag ALPHA_NATAL_GUARDIAN_2026=enabled adicionada sem substituir variáveis; lock exclusivo confirmado. Vercel dpl_Hqi6mKzq68tMG7yTxcr1AuDk7KHF READY, domínio oficial e mesmo SHA. PRs #523/#525 encerrados como incorporados. Consulta de estados antes do deploy não retornou Boss/Raid ativos no filtro empregado. Sem crédito ou escrita manual no banco. Loja 25–31/12; Guardião 25/12 20h–20h45 BRT; spoiler genérico; Lâmina 5★ Lv.1 e Rena coringa. Teste real da virada/combate em produção depende da janela. Autenticação WA pós-deploy ainda não confirmada nos logs consultados; não confundir lock/HTTP live com conexão WhatsApp. Rollback #522.
 
