@@ -1,3 +1,4 @@
+import {NATAL_GUARDIAN as G,natalGuardianRuntimeEnabled} from './natal-guardian-policy-v2.js'
 import {V2_OWNER_EVENT_POLICIES,v2OwnerEventKey} from './reboot-pet-xp-event.js'
 import {PECADOS_EDITIONS,PECADOS_BOSS_PHASES,PECADOS_ESSENCES_PER_PHASE,PECADOS_FULL_CLEAR_BONUS_ESSENCES,PECADOS_MIN_BOSS_DAMAGE,pecadosEditionCompletionBonus} from './sete-pecados-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
@@ -114,7 +115,7 @@ export async function getWebEventCenter(db,jid,now=Date.now(),{reboot=classesOnl
         return policy&&Number.isFinite(start)&&Number.isFinite(end)&&start>0&&end>Math.max(now,start)&&Number.isFinite(multiplier)&&multiplier>1?[{type,startsAt:start,endsAt:end,multiplier:Math.min(multiplier,policy.max),scope:policy.scope}]:[]
       })
     }catch(err){console.warn('[Web Event Center] bônus temporários indisponíveis',err?.code||'unavailable')}
-    return {rebootV2:true,sevenSins:[],mimic:null,saturdayRaid:null,ownerEvents,weeklyBoss:{...v2WeeklyBossConfig(weekendKey),cashPool,weekendKey,startsAt,endsAt,schedule:'Sexta 00:01 a sábado 23:59 (Brasília)'},commonBoss:{...V2_COMMON_BOSS},generatedAt:now,readOnly:true}
+    return {rebootV2:true,sevenSins:[],mimic:null,saturdayRaid:null,ownerEvents,...(natalGuardianRuntimeEnabled()?{natalGuardian:{id:G.id,name:G.name,startsAt:G.start,endsAt:G.end,hp:G.hp,minDamage:G.minDamage,cashPool:G.cashPool,xpPool:G.xpPool,phase:eventPhase({startsAt:G.start,endsAt:G.end},now)}}:{}),weeklyBoss:{...v2WeeklyBossConfig(weekendKey),cashPool,weekendKey,startsAt,endsAt,schedule:'Sexta 00:01 a sábado 23:59 (Brasília)'},commonBoss:{...V2_COMMON_BOSS},generatedAt:now,readOnly:true}
   }
   const event={sevenSins:buildSevenSinsSchedule(now,{reboot}),mimic:normalizeMimicSnapshot(null,now),saturdayRaid:{
     id:SATURDAY_WEB_EVENT.id,name:SATURDAY_WEB_EVENT.name,

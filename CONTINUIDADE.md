@@ -1,6 +1,15 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 08/12 — Natal consolidado: loja + Guardião (#524 + #525)
+- Loja 2c56b6dd: 51 workflows success/1 skipped; Guardião 97c8edc3: PostgreSQL isolado success, regressão geral ainda em andamento na consulta. Integração em uma árvore candidata baseada em #524, com funcionalidades #525, Web/cache unificados e documentação preservada. Não publicar PRs separados em sequência sem reconciliar. Flag do Guardião permanece opt-in, nenhuma alteração no banco/produção. CI consolidado pendente.
+
+## 08/12 — Guardião de Natal: Web e testes (PR #525)
+- Candidato com Web bootstrap/polling, seleção explícita, auto fixado à identidade, ranking sem JIDs, flag V2 e janela; testes PG isolado de liquidação/concorrência/rollback/derrota e workflow dedicado. CI anterior be67236b 65 success/3 em andamento/1 skipped na leitura. Novo CI pendente. Não publicar sem conciliar #524 e autorização. Sem produção.
+
+## 08/12 — Guardião de Natal (PR #525 draft)
+- Proposta 25/12 20h–20h45, 700 mil HP, ATK 180/210/240/280, mínimo 20 mil dano, vitória até R$60 mil/20 mil EXP/60 fragmentos/4 épicas coletivos. Motor WA candidato com slot de evento separado do Golem, fase persistida, transação e recibo próprios, opt-in ALPHA_NATAL_GUARDIAN_2026=enabled somente V2; não ativado. Falta Web, PostgreSQL isolado e regressão, autorização dos valores/publicação. Sem produção. Detalhes docs/natal-guardian-20261225.md.
+
 ## 08/12 — Natal fase 2: artes e spoiler (PR #524 draft)
 - CI ecd80bc4: 51 success/1 skipped/0 falhas; Natal PostgreSQL e browser aprovados. PR #523 aberto; compatibilizado spoiler genérico na primeira fase, sem divulgar nomes/preços/atributos na UI; exclusivos com SVG dedicado e mapeamento inventário/pet/cards, cache v2, testes de arte e Chromium. Novo CI pendente. Assets estáticos inspecionáveis via código; sem promessa de segredo absoluto. Nenhum merge, deploy ou escrita produtiva.
 

@@ -1,4 +1,6 @@
 import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
+import {NATAL_GUARDIAN,NATAL_GUARDIAN_RESULT_KEY,natalGuardianAvailable,natalGuardianPhase,natalGuardianRuntimeEnabled,natalGuardianState,natalGuardianWindow} from './natal-guardian-policy-v2.js'
+import {settleNatalGuardian} from './natal-guardian-settlement-v2.js'
 import {ECLIPSE,eclipseAvailable,eclipseStats,eclipseScheduled,eclipsePhase} from './eclipse-noturno-rules.js'
 import {ECLIPSE_RESULT_KEY,settleEclipseRewards} from './eclipse-noturno.js'
 import {progressGroupMission} from './progression.js'
@@ -186,6 +188,7 @@ async function saveBossAttackProgress(client,chat,type,state,jid){
   const patch={hp:Number(state.hp)}
   if(state.maxHp!==undefined) patch.maxHp=Number(state.maxHp)
   if(state.phase!==undefined) patch.phase=state.phase
+  if(state.eventId===NATAL_GUARDIAN.id)patch.atk=Number(state.atk)
   if(state.mode!==undefined) patch.mode=state.mode
   if(state.weeklyCompleted!==undefined) patch.weeklyCompleted=state.weeklyCompleted
   const updated=await client.query(`
@@ -2402,6 +2405,31 @@ async function giveBossDrops(c,jid,position,extraChance=0,sourceKey=null,placeme
 // Todo Boss de evento é universal: um único HP/ranking/cooldown compartilhado entre todos os grupos.
 // Isso impede o mesmo jogador de ganhar ataques extras só por estar em vários grupos.
 const GLOBAL_BOSS_EVENT_CHAT='__alpha_global_boss_event__'
+const v2SpecialBossAvailable=(s,now=Date.now())=>eclipseAvailable(s,now)||natalGuardianAvailable(s,now)
+async function settleGuardian(c,s,defeated,now=Date.now()){
+ return settleNatalGuardian(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
+}
+export async function tickNatalGuardian(now=Date.now()){
+ if(!rebootEconomyEnabled()||!natalGuardianRuntimeEnabled())return {status:'disabled'}
+ if(now<NATAL_GUARDIAN.start)return {status:'scheduled'}
+ return tx(async c=>{
+  const s=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
+  const prior=(await c.query('SELECT value FROM trevo_settings WHERE key=$1',[NATAL_GUARDIAN_RESULT_KEY])).rows[0]?.value
+  if(prior)return {status:'ended',result:prior}
+  if(s?.eventId===NATAL_GUARDIAN.id){
+   if(s.mode!=='event')return {status:'blocked'}
+   if(now>=NATAL_GUARDIAN.end||Number(s.hp)===0)return {status:'ended',result:await settleGuardian(c,s,Number(s.hp)===0,now)}
+   return {status:'active'}
+  }
+  if(!natalGuardianWindow(now,{enabled:true}))return {status:'missed'}
+  if(s?.active!==false&&s?.mode==='event'&&Number(s.hp)>0&&(!s.endsAt||Number(s.endsAt)>now))return {status:'blocked'}
+  // Validate actual reward catalog before creating a live event.
+  const items=await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[['caixa_epica','fragmento_universal_raid']])
+  if(items.rowCount!==2)throw Error('Catálogo de recompensas do Guardião incompleto.')
+  await saveGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event',natalGuardianState(now))
+  return {status:'active'}
+ })
+}
 async function settleEclipse(c,s,defeated,now=Date.now()){
  return settleEclipseRewards(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
 }
@@ -3610,7 +3638,7 @@ export async function getAttackableBossTargets(chat){
     const now=Date.now()
     const eventAvailable=event&&event.mode==='event'&&event.active!==false
       &&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>now)
-      &&(!rebootEconomyEnabled()||eclipseAvailable(event,now))
+      &&(!rebootEconomyEnabled()||v2SpecialBossAvailable(event,now))
     const weeklyAvailable=weekend.open&&weekly?.mode==='weekly'
       &&Number(weekly.hp)>0&&Number(weekly.endsAt||0)>now
     const commonAvailable=common?.mode==='common'&&Number(common.hp)>0&&!weeklyAvailable&&!eventAvailable
@@ -3627,7 +3655,7 @@ export async function startBoss(chat){
   const weekend=bossWeekendInfo()
   return tx(async c=>{
     const event=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
-    if((!rebootEconomyEnabled()||eclipseAvailable(event))&&event&&event.active!==false&&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())) return {already:true,...event}
+    if((!rebootEconomyEnabled()||v2SpecialBossAvailable(event))&&event&&event.active!==false&&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())) return {already:true,...event}
     if(weekend.open){
       const weekly=await loadWeeklyBoss(c,weekend,{create:true})
       if(weekly&&(!rebootEconomyEnabled()||(weekly.mode==='weekly'&&Number(weekly.hp)>0&&Number(weekly.endsAt||0)>Date.now()))) return {already:true,...weekly,endsLabel:weekend.endsLabel,finished:weekly.mode==='completed'&&weekly.weeklyCompleted===true&&Array.isArray(weekly.result?.rewards)}
@@ -3705,7 +3733,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const event=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
     const eventAvailable=Boolean(event&&event.mode==='event'&&event.active!==false
       &&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())
-      &&(!rebootEconomyEnabled()||eclipseAvailable(event)))
+      &&(!rebootEconomyEnabled()||v2SpecialBossAvailable(event)))
     const weeklyState=weekend.open&&(rebootEconomyEnabled()||!eventAvailable)?await loadWeeklyBoss(c,weekend,{create:true}):null
     const weeklyAvailable=Boolean(weekend.open&&weeklyState?.mode==='weekly'&&Number(weeklyState.hp)>0&&Number(weeklyState.endsAt||0)>Date.now())
     if(requestedTarget==='event'&&!eventAvailable)
@@ -3781,7 +3809,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     if(s.eventId===COLLAB_FARM_ID && collabRemainingPersonalDamage(s.maxHp,existingParticipant.damage||0)<=0){
       return {cooldown:true,remainingMs:15000,mode:'event',hp:Number(s.hp),maxHp:Number(s.maxHp),endsAt:s.endsAt}
     }
-    const bossCadenceMs=gameType==='boss_event'&&s.eventId!==ECLIPSE.id?8000:10000
+    const bossCadenceMs=gameType==='boss_event'&&s.eventId!==ECLIPSE.id&&s.eventId!==NATAL_GUARDIAN.id?8000:10000
     const bossLastAttackAt=Number(existingParticipant.lastAttackAt||0)
     const bossNow=Date.now()
     if(bossLastAttackAt && bossNow-bossLastAttackAt<bossCadenceMs-250){
@@ -3940,12 +3968,15 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const petDamage=pet?Math.max(0,baseDamage-baselineWithGearCrit-oilBonus):0
     s.hp=Math.max(0,Number(s.hp)-damage)
     const eclipseCombat=s.eventId===ECLIPSE.id
-    const previousPhase=eclipseCombat?eclipsePhase(Number(s.hp)+damage,s.maxHp).phase:faseAnterior
+    const guardianCombat=s.eventId===NATAL_GUARDIAN.id
+    const previousPhase=guardianCombat?natalGuardianPhase(Number(s.hp)+damage).phase:eclipseCombat?eclipsePhase(Number(s.hp)+damage,s.maxHp).phase:faseAnterior
     const eclipseStage=eclipseCombat?eclipsePhase(s.hp,s.maxHp):null
-    const nextPhase=eclipseStage?eclipseStage.phase:ruptura?(s.hp<=s.maxHp/3?3:(s.hp<=s.maxHp*2/3?2:1)):faseAnterior
-    const phaseChanged=(ruptura||eclipseCombat)&&nextPhase>previousPhase?nextPhase:0
-    if(ruptura||eclipseCombat)s.phase=nextPhase
+    const guardianStage=guardianCombat?natalGuardianPhase(s.hp):null
+    const nextPhase=guardianStage?guardianStage.phase:eclipseStage?eclipseStage.phase:ruptura?(s.hp<=s.maxHp/3?3:(s.hp<=s.maxHp*2/3?2:1)):faseAnterior
+    const phaseChanged=(ruptura||eclipseCombat||guardianCombat)&&nextPhase>previousPhase?nextPhase:0
+    if(ruptura||eclipseCombat||guardianCombat)s.phase=nextPhase
     if(eclipseStage)s.atk=eclipseStage.atk
+    if(guardianStage)s.atk=guardianStage.atk
     const old=existingParticipant
     const attackCount=Number(old.attacks||0)+1
     s.participants[jid]={
@@ -4121,6 +4152,10 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
         autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
+    }
+    if(s.hp<=0&&s.eventId===NATAL_GUARDIAN.id){
+      const result=await settleGuardian(c,s,true)
+      return {dead:true,mode:s.mode,eventId:s.eventId,damage,missionSourceKey,bossDamage,bossCritical,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable}
     }
     if(s.hp<=0&&s.eventId===ECLIPSE.id){
       const result=await settleEclipse(c,s,true)
