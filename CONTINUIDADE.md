@@ -1,6 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+
+## 08/12 — Natal V2 consolidado publicado (#524)
+- Autorização expressa do proprietário. CI candidato 34a5ebd2: 87 success, 1 skipped, zero falhas; Natal e Guardião PostgreSQL isolado e integridade Web aprovados. Squash 2d58a1b4010d7c12bdc980fe141a6e4efb158871, árvore idêntica ao candidato. Render dep-dcc9nld9fdbs73f8kgq0 live 21:08:25 BRT; flag ALPHA_NATAL_GUARDIAN_2026=enabled adicionada sem substituir variáveis; lock exclusivo confirmado. Vercel dpl_Hqi6mKzq68tMG7yTxcr1AuDk7KHF READY, domínio oficial e mesmo SHA. PRs #523/#525 encerrados como incorporados. Consulta de estados antes do deploy não retornou Boss/Raid ativos no filtro empregado. Sem crédito ou escrita manual no banco. Loja 25–31/12; Guardião 25/12 20h–20h45 BRT; spoiler genérico; Lâmina 5★ Lv.1 e Rena coringa. Teste real da virada/combate em produção depende da janela. Autenticação WA pós-deploy ainda não confirmada nos logs consultados; não confundir lock/HTTP live com conexão WhatsApp. Rollback #522.
+
 ## 08/12 — Natal consolidado: loja + Guardião (#524 + #525)
 - Loja 2c56b6dd: 51 workflows success/1 skipped; Guardião 97c8edc3: PostgreSQL isolado success, regressão geral ainda em andamento na consulta. Integração em uma árvore candidata baseada em #524, com funcionalidades #525, Web/cache unificados e documentação preservada. Não publicar PRs separados em sequência sem reconciliar. Flag do Guardião permanece opt-in, nenhuma alteração no banco/produção. CI consolidado pendente.
 
