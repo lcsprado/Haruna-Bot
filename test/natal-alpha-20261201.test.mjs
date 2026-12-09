@@ -6,7 +6,7 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,formatNatalRanking,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
 import {NATAL_PHASE2_END,NATAL_PHASE2_STONE_IDS} from '../src/neon/natal-alpha-phase2-policy.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
@@ -218,6 +218,20 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.ok(leaderboard.some(x=>x.name==='Jogador'&&x.earned===80&&x.balance===0))
   assert.doesNotMatch(JSON.stringify(leaderboard),/@s\.whatsapp\.net|"jid"/)
   assert.deepEqual(await readNatalRanking(db,{now:NATAL_START-1}),[])
+  const bonusDate=Date.parse('2026-12-10T12:00:00-03:00'),bonusStart=bonusDate/1000-1800
+  assert.equal(await tx(c=>awardNatalTimedActivity(c,jid,'sleepBonus',bonusStart,bonusDate/1000-1,{enabled:true,settledAt:bonusDate})),0)
+  assert.equal(await tx(c=>awardNatalTimedActivity(c,jid,'sleepBonus',bonusStart,bonusDate/1000,{enabled:true,settledAt:bonusDate-1})),0)
+  const sleepCredits=await Promise.all([1,2].map(()=>tx(c=>awardNatalTimedActivity(c,jid,'sleepBonus',bonusStart,bonusDate/1000,{enabled:true,settledAt:bonusDate}))))
+  assert.equal(sleepCredits.reduce((x,y)=>x+y,0),1)
+  assert.equal(await earn(jid,'bonus:carp','carpinarBonus',{seconds:1800},bonusDate),1)
+  assert.equal(await earn(jid,'bonus:gt','gtBonus',{},bonusDate),1)
+  assert.equal(await earn(jid,'bonus:gt2','gtBonus',{},bonusDate),0)
+  const bonusStatus=await readNatalStatus(db,jid,{now:bonusDate})
+  assert.equal(bonusStatus.earnedToday,20)
+  assert.equal(bonusStatus.activityBonusToday,3)
+  assert.equal(bonusStatus.bonusToday,3)
+  assert.equal((await readNatalRanking(db,{now:last}))[0].earned,493)
+  assert.equal((await readNatalRanking(db,{now:last}))[0].balance,198)
   assert.equal((await db.query("SELECT SUM(quantity)::int AS qty FROM inventories WHERE jid=$1 AND item_id IN ('pedra_potencia_epica_alpha','pedra_protecao_epica_alpha')",[other])).rows[0].qty,2)
   await assert.rejects(buy('box','buy:10',NATAL_END),/fechada/)
   const activate=(id,key,date=NATAL_END)=>tx(c=>activateNatalProduct(c,jid,id,key,{enabled:true,now:date}))
@@ -634,3 +648,23 @@ test('Natal: transição não retira estrela já ganha nem duplica recompensa',(
 
 // Reuse the existing disposable PostgreSQL CI service, with a separate schema.
 if(process.env.ALPHA_NATAL_TEST_PG==='1')await import('./admin-v2-pets.test.mjs')
+
+test('bônus de atividades: 1 estrela por tipo por dia, sem reduzir as 20 principais',()=>{
+ const day='2026-12-10';let progress={};let total=0
+ for(const kind of ['carpinarBonus','sleepBonus','gtBonus']){
+  assert.equal(natalMissionEvent(kind,{completed:true,seconds:1800},'2026-12-09'),null)
+  assert.equal(natalMissionEvent(kind,{completed:false,seconds:1800},day),null)
+  if(kind!=='gtBonus')assert.equal(natalMissionEvent(kind,{completed:true,seconds:1799},day),null)
+  const e=natalMissionEvent(kind,{completed:true,seconds:1800},day)
+  const p=natalMissionAdvance(progress,e,day);assert.equal(p.base,1);progress=p.progress;total+=p.base
+  assert.equal(natalMissionAdvance(progress,e,day).base,0)
+  assert.equal(natalMissionEvent(kind,{completed:true,seconds:1800},'2026-12-25'),null)
+ }
+ assert.equal(total,3)
+ assert.equal(natalMissionStatus(progress,day).filter(m=>m.activityBonus&&m.completed).length,3)
+ assert.equal(natalMissionStatus(progress,day).filter(m=>!m.bonus).reduce((sum,m)=>sum+m.stars,0),20)
+ const cut=Date.parse('2026-12-10T00:00:00-03:00')/1000
+ assert.equal(natalActivitySeconds(cut-1800,cut+1799),1799)
+ assert.equal(natalActivitySeconds(cut-1800,cut+1800),1800)
+ assert.equal(natalActivitySeconds(cut+100,cut),0)
+})

@@ -28,6 +28,11 @@ export function formatNatalMenu(s,now=Date.now()){
    const progress=m.unit==='segundos'?fmt(Math.floor(m.value/60))+'/'+fmt(m.target/60)+' min':fmt(m.value)+'/'+fmt(m.target)
    lines.push((m.completed?'✅':'▫️')+' '+m.title+' — '+progress+' • '+(m.completed?'Concluída':'Recompensa: '+m.stars+' ⭐'))
   }
+  if(s.activityBonuses?.length){
+   lines.push('','✨ *MISSÕES BÔNUS DIÁRIAS (+3 ⭐)*')
+   for(const m of s.activityBonuses)lines.push((m.completed?'✅':'▫️')+' '+m.title+' — '+(m.completed?'Concluída':'1 ⭐'))
+   lines.push('Bônus de atividades: '+fmt(s.activityBonusToday||0)+'/3 ⭐ • 1 por atividade/dia. Sono e carpina contam ao finalizar/resgatar; GT oficial conta pela prova concluída.')
+  }
   lines.push('','🎁 *BÔNUS SEMANAL (FORA DO LIMITE DIÁRIO)*', (s.weeklyBoss?.completed?'✅ Boss semanal concluído hoje':'▫️ Boss semanal vencido (mín. 10 mil de dano)')+' — 10 ⭐ extras','Bônus recebido hoje: '+fmt(s.bonusToday||0)+' ⭐','Progresso diário; complete todas as metas para receber 20 estrelas. Recompensas somente ao atingir a meta.','Mineração: ao resgatar, os ciclos remunerados contam nos dias em que você minerou (Brasília), inclusive saída antecipada. Horas futuras não contam.','', '🎁 *LOJA — 01 A 24/12*')
   for(const p of s.products){
    const used=Object.entries(s.purchases).reduce((n,[id,q])=>n+(NATAL_PRODUCTS[id]?.group===p.group?Number(q):0),0)

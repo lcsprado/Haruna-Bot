@@ -1,4 +1,4 @@
-import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus} from './natal-alpha.js'
+import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus,awardNatalTimedActivity} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
 import {NATAL_NOEL_REINDEER} from './natal-noel-reindeer-v2.js'
 import {natalNoelBladeEquipment} from './natal-noel-blade-v2.js'
@@ -5409,6 +5409,7 @@ const now=Math.floor(Date.now()/1000)
 if(Number(row.ends_at)>now) return {active:true,...row,remaining:Number(row.ends_at)-now}
 const reward=await awardSleepXp(client,jid,row,Number(row.ends_at))
 const petEnergy=await recoverPetEnergyFromSleep(client,jid,row.started_at,row.ends_at)
+await awardNatalTimedActivity(client,jid,'sleepBonus',Number(row.started_at),Number(row.ends_at),{enabled:natalRuntimeEnabled()})
 await client.query('DELETE FROM player_sleep WHERE jid=$1',[jid])
 return {active:false,woke:true,...row,xp_reward:reward.xp,level:reward.level,petEnergy}
 })
@@ -5423,6 +5424,7 @@ const remaining=Math.max(0,Number(row.ends_at)-now)
 if(remaining<=0){
 const reward=await awardSleepXp(client,jid,row,Number(row.ends_at))
 const petEnergy=await recoverPetEnergyFromSleep(client,jid,row.started_at,row.ends_at)
+await awardNatalTimedActivity(client,jid,'sleepBonus',Number(row.started_at),Number(row.ends_at),{enabled:natalRuntimeEnabled()})
 await client.query('DELETE FROM player_sleep WHERE jid=$1',[jid])
 return {natural:true,fee:0,xp:reward.xp,level:reward.level,place:row.place,petEnergy}
 }
@@ -5439,6 +5441,7 @@ const reward=await awardSleepXp(client,jid,row,now)
 const xp=reward.xp
 const level=reward.level
 const petEnergy=await recoverPetEnergyFromSleep(client,jid,row.started_at,now)
+await awardNatalTimedActivity(client,jid,'sleepBonus',Number(row.started_at),Math.min(now,Number(row.ends_at)),{enabled:natalRuntimeEnabled()})
 await client.query('DELETE FROM player_sleep WHERE jid=$1',[jid])
 await client.query(`INSERT INTO transactions(from_jid,to_jid,amount,type,note)
 VALUES($1,'system',$2,'wake_early',$3)`,[jid,fee,`Acordou antes: ${remaining}s restantes`])
@@ -5460,6 +5463,7 @@ if(existing&&Number(existing.ends_at)>now) return {active:true,...existing,remai
 if(existing){
 const reward=await awardSleepXp(client,jid,existing,Number(existing.ends_at))
 const petEnergy=await recoverPetEnergyFromSleep(client,jid,existing.started_at,existing.ends_at)
+await awardNatalTimedActivity(client,jid,'sleepBonus',Number(existing.started_at),Number(existing.ends_at),{enabled:natalRuntimeEnabled()})
 await client.query('DELETE FROM player_sleep WHERE jid=$1',[jid])
 return {active:false,woke:true,...existing,xp_reward:reward.xp,level:reward.level,petEnergy}
 }
@@ -5560,6 +5564,7 @@ await client.query(
 found={type:'cash',label:'Dinheiro encontrado',cash:bonusCash}
 }
 }
+await awardNatalTimedActivity(client,jid,'carpinarBonus',Number(row.started_at),Number(row.ends_at),{enabled:natalRuntimeEnabled()})
 await client.query('DELETE FROM player_carpinar WHERE jid=$1',[jid])
 return {active:false,completed:true,...row,xp,cash,rareBoxDrop,rareBoxChance:Number(plan.rareBoxChance||0),found,level}
 }
@@ -5679,6 +5684,7 @@ await client.query(
 [jid,cashReward,'Carpinar interrompido após '+elapsed+'s']
 )
 }
+await awardNatalTimedActivity(client,jid,'carpinarBonus',Number(row.started_at),Math.min(now,Number(row.ends_at)),{enabled:natalRuntimeEnabled()})
 await client.query('DELETE FROM player_carpinar WHERE jid=$1',[jid])
 await client.query(
 "INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'system',$2,'carpinar_early_exit',$3)",

@@ -1,5 +1,6 @@
 // GT Alpha Bot: somente o carro equipado às 20h30 entra nas três provas automáticas.
 import {db,grantExpInTransaction} from './db.js'
+import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {racingDriverLevel,racingTuning,racingModel,RACING_MIN_CONDITION} from './racing-rules.js'
 import {
  GT_GROUP,GT_MIN_DRIVERS,GT_DAILY_WEAR,GT_WEEKLY_PRIZES,
@@ -187,6 +188,7 @@ async function runDay(day){
     })
     await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'gt_alpha_heat',$3)",
      [position.jid,reward.cash,dayKey(day)+':heat:'+(s.stage+1)+':place:'+position.place])
+    await awardNatalStars(c,position.jid,'gt-natal:'+day,'gtBonus',{completed:true},{enabled:natalRuntimeEnabled()})
     position.reward={...reward,levelUps:exp.levels||0}
    }
    s.stage++;s.nextAt+=3*60000
