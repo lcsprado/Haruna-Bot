@@ -7,6 +7,7 @@ on:
       - 'test/reboot-economy-policy.test.mjs'
       - 'src/neon/index.js'
       - 'test/gt-alpha.test.mjs'
+      - 'test/gt-alpha-monthly-postgres.test.mjs'
       - 'test/gt-alpha-weather-sponsor.test.mjs'
       - 'test/gt-alpha-sponsor-numeric.test.mjs'
       - 'src/neon/racing-alpha.js'
@@ -44,3 +45,33 @@ jobs:
           node --check src/neon/index.js
       - name: Racing physics, payouts and safety
         run: node --test test/gt-alpha.test.mjs test/gt-alpha-weather-sponsor.test.mjs test/gt-alpha-sponsor-numeric.test.mjs test/racing-alpha.test.mjs test/reboot-economy-policy.test.mjs
+
+  monthly-postgres:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: alpha_gt_month_ci
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_gt_month_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://alpha_ci:disposable_only@127.0.0.1:5432/alpha_gt_month_ci
+      ALPHA_GT_MONTHLY_PG_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --check src/neon/gt-alpha-financial.js && node --test test/gt-alpha-monthly-postgres.test.mjs

@@ -213,3 +213,21 @@ export function gtRunHeats(participants,random=Math.random,day=null){
  })
  return {heats,standings:gtLeaderboard([...board.values()])}
 }
+
+export const GT_MONTHLY_START='2026-12-01'
+export const GT_MONTHLY_PRIZES=Object.freeze([250000,150000,75000,35000])
+export function gtMonthStart(day){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day)))throw Error('Dia inválido')
+ return day.slice(0,7)+'-01'
+}
+export function gtMonthEnd(day){
+ const dt=new Date(gtMonthStart(day)+'T12:00:00Z')
+ dt.setUTCMonth(dt.getUTCMonth()+1,0)
+ return dt.toISOString().slice(0,10)
+}
+export function gtMonthlyPenalty(jid,priorDays){
+ const occurrences=new Set()
+ for(const d of priorDays)if((d.fairness||[]).some(a=>a.jid===jid&&['warning','penalty'].includes(a.kind)))occurrences.add(d.day)
+ const occurrence=occurrences.size+1, tier=Math.min(occurrence,5)
+ return {occurrence,points:-5*tier,fine:10000*tier}
+}

@@ -1,11 +1,13 @@
 // GT Alpha Bot: somente o carro equipado às 20h30 entra nas três provas automáticas.
 import {db,grantExpInTransaction} from './db.js'
+import {rebootEconomyEnabled} from './reboot-economy-policy.js'
+import {debitGtFine,creditGtMonthlyPrizes} from './gt-alpha-financial.js'
 import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {racingDriverLevel,racingTuning,racingModel,RACING_MIN_CONDITION} from './racing-rules.js'
 import {
  GT_GROUP,GT_MIN_DRIVERS,GT_DAILY_WEAR,GT_WEEKLY_PRIZES,
  gtBrazilDay,gtWeekStart,gtWeekEnd,gtDayStartMs,gtDayIsSunday,GT_FIRST_SEASON_END,gtEffectiveWeeklyPrizes,
- gtRunHeats,gtReplayWithEntrant,gtRetractPlayerXp,gtCleanName,gtFormatCash,gtLeaderboard,gtTrackProgram,GT_WEATHER_LABELS,gtPartialStandings,gtRaceReward
+ gtRunHeats,gtReplayWithEntrant,gtRetractPlayerXp,gtCleanName,gtFormatCash,gtLeaderboard,gtTrackProgram,GT_WEATHER_LABELS,gtPartialStandings,gtRaceReward,GT_MONTHLY_START,GT_MONTHLY_PRIZES,gtMonthStart,gtMonthEnd,gtMonthlyPenalty
 } from './gt-alpha-rules.js'
 import {initGtSponsors,gtSponsorProgressInTx,gtSponsorChoose,gtSponsorText,gtSponsorConfirmedText} from './gt-alpha-sponsors.js'
 
@@ -13,6 +15,9 @@ const FIRST_DAY='2026-11-15',DAY_PREFIX='gt_alpha_day:',WEEK_PREFIX='gt_alpha_we
 let socket=null,connected=()=>true,timer=null,busy=false,lastIdleSweep=0,starting=false
 const dayKey=day=>DAY_PREFIX+day
 const weekKey=week=>WEEK_PREFIX+week
+const monthKey=month=>'gt_alpha_month:'+month
+const monthlyOn=day=>rebootEconomyEnabled()&&day>=GT_MONTHLY_START
+const monthlyPrizesText=()=>GT_MONTHLY_PRIZES.map((amount,i)=>(i+1)+'º '+money(amount)).join(', ')
 const nowSec=()=>Math.floor(Date.now()/1000)
 const money=gtFormatCash
 function addNotice(s,id,text,{mentions=[],expiresAt=0}={}){
@@ -100,7 +105,8 @@ async function prepNotice(day){
    '🎁 Cada prova: dinheiro, XP do piloto e XP do personagem ('+gtXpSummary()+' do necessário ao próximo nível, conforme posição).\n'+
    '🏆 Prêmios semanais: '+gtPrizeSummary()+'.\n'+
    '✅ Não precisa se inscrever. Tudo é automático.\n'+
-   '📋 Use *!gttabela* e *!gttabela semana*.\n\n*VERIFICAÇÃO DOS CARROS*\n'+readiness.text,{mentions:readiness.mentions,expiresAt:gtDayStartMs(day)})
+   (monthlyOn(day)?'🏆 Prêmios mensais: '+monthlyPrizesText()+'.\n⚖️ Carro inapto: multa e perda progressiva de pontos, desde a primeira ocorrência do mês.\n':'')+
+    '📋 Use *!gttabela*, *!gttabela semana*'+(monthlyOn(day)?' e *!gttabela mes*':'')+'.\n\n*VERIFICAÇÃO DOS CARROS*\n'+readiness.text,{mentions:readiness.mentions,expiresAt:gtDayStartMs(day)})
  })
 }
 async function finalReadinessNotice(day){
@@ -117,14 +123,14 @@ async function finalReadinessNotice(day){
 }
 // Effective only after approval; no retroactive discipline or points.
 const GT_FAIRNESS_START='2026-11-28'
-function gtFairnessAdjustments({participants,ineligible,priorDays,notified,cancelled}){
+function gtFairnessAdjustments({participants,ineligible,priorDays,notified,cancelled,monthly=false}){
  const prior=new Set(priorDays.flatMap(d=>(d.fairness||[]).filter(x=>x.kind==='warning'||x.kind==='penalty').map(x=>x.jid)))
  const notices=new Set(notified)
  const out=[]
  for(const p of ineligible){
   if(!notices.has(p.jid))continue
   const repeat=prior.has(p.jid)
-  out.push({jid:p.jid,name:p.name,kind:repeat?'penalty':'warning',points:repeat?-5:0,reason:p.condition<RACING_MIN_CONDITION?'condição abaixo de 35%':'carro na oficina'})
+  out.push({jid:p.jid,name:p.name,kind:monthly?'penalty':repeat?'penalty':'warning',points:repeat?-5:0,...(monthly?gtMonthlyPenalty(p.jid,priorDays):{}),reason:p.condition<RACING_MIN_CONDITION?'condição abaixo de 35%':'carro na oficina'})
  }
  if(cancelled&&ineligible.length>0)for(const p of participants)
   out.push({jid:p.jid,name:p.name,kind:'compensation',points:5,reason:'cancelamento por carro inapto'})
@@ -132,7 +138,28 @@ function gtFairnessAdjustments({participants,ineligible,priorDays,notified,cance
 }
 function gtFairnessText(rows){
  return rows.length?'\n\n⚖️ *AJUSTES DO GT*\n'+rows.map(p=>
-  (p.kind==='warning'?'⚠️ '+p.name+' — advertência':p.kind==='penalty'?'🔻 '+p.name+' — -5 pts (reincidência)':'✅ '+p.name+' — +5 pts de compensação')+' • '+p.reason).join('\n'):''
+  (p.kind==='warning'?'⚠️ '+p.name+' — advertência':p.kind==='penalty'?'🔻 '+p.name+' — '+p.points+' pts'+(p.fine?' • multa '+money(p.cashDebited??0)+(p.cashDebited<p.fine?' de '+money(p.fine):'')+' • '+p.occurrence+'ª ocorrência do mês':' (reincidência)'):'✅ '+p.name+' — +5 pts de compensação')+' • '+p.reason).join('\n'):''
+}
+
+let decemberReconciled=false
+async function reconcileDecemberDiscipline(){
+ if(decemberReconciled||!monthlyOn(gtBrazilDay()))return
+ const days=(await db.query("SELECT key FROM trevo_settings WHERE key BETWEEN $1 AND $2 AND value->>'phase' IN ('completed','cancelled') ORDER BY key",[dayKey(GT_MONTHLY_START),dayKey('2026-12-10')])).rows
+ for(const row of days){
+  const day=row.key.slice(DAY_PREFIX.length)
+  const found=await read(row.key)
+  if(!(found?.fairness||[]).some(a=>['warning','penalty'].includes(a.kind)&&a.policy!=='monthly-v1'))continue
+  await mutate(row.key,async(s,c)=>{
+   const prior=(await c.query('SELECT value FROM trevo_settings WHERE key >= $1 AND key < $2 ORDER BY key',[dayKey(gtMonthStart(day)),dayKey(day)])).rows.map(r=>r.value)
+   for(const a of s.fairness||[]){
+    if(!['warning','penalty'].includes(a.kind)||a.policy==='monthly-v1')continue
+    a.legacyKind=a.kind;a.legacyPoints=a.points
+    Object.assign(a,gtMonthlyPenalty(a.jid,prior),{kind:'penalty'})
+    await debitGtFine(c,day,a)
+   }
+  })
+ }
+ decemberReconciled=true
 }
 async function runDay(day){
  const start=gtDayStartMs(day)
@@ -152,9 +179,10 @@ async function runDay(day){
    s.day=day;s.startedAt=Date.now()
    s.participants=participants.map(p=>({jid:p.jid,name:p.name,carId:p.carId,modelId:p.modelId,playerLevel:p.playerLevel}))
    if(day>=GT_FAIRNESS_START){
-    const prior=(await c.query("SELECT value FROM trevo_settings WHERE key >= $1 AND key < $2 ORDER BY key",[dayKey(gtWeekStart(day)),dayKey(day)])).rows.map(r=>r.value)
+    const prior=(await c.query("SELECT value FROM trevo_settings WHERE key >= $1 AND key < $2 ORDER BY key",[dayKey(monthlyOn(day)?gtMonthStart(day):gtWeekStart(day)),dayKey(day)])).rows.map(r=>r.value)
     const notified=(s.noticeQueue||[]).filter(n=>['preparation','final-readiness'].includes(n.id)&&Number(n.deliveredAt)>0&&Number(n.deliveredAt)<start).flatMap(n=>n.mentions||[])
-    s.fairness=gtFairnessAdjustments({participants,ineligible,priorDays:prior,notified,cancelled:participants.length<GT_MIN_DRIVERS})
+    s.fairness=gtFairnessAdjustments({participants,ineligible,priorDays:prior,notified,cancelled:participants.length<GT_MIN_DRIVERS,monthly:monthlyOn(day)})
+    if(monthlyOn(day))for(const a of s.fairness)await debitGtFine(c,day,a)
    }
    if(participants.length<GT_MIN_DRIVERS){
     s.phase='cancelled'
@@ -204,7 +232,7 @@ async function runDay(day){
    const sponsors=await gtSponsorProgressInTx(c,{day,heats:s.results.heats,participants:s.participants,startedAt:s.startedAt})
    s.phase='completed';s.completedAt=Date.now()
    addNotice(s,'final',rankText(s.results.standings,'🏆 *GT ALPHA BOT — CLASSIFICAÇÃO DO DIA*')+
-    '\n\n📌 Pontuação somada ao ranking semanal.\n🔧 Desgaste nos carros: -'+(GT_DAILY_WEAR*3)+' de condição.'+
+    '\n\n📌 Pontuação somada ao ranking semanal'+(monthlyOn(day)?' e mensal':'')+'.\n🔧 Desgaste nos carros: -'+(GT_DAILY_WEAR*3)+' de condição.'+
     (sponsors.length?'\n\n🤝 *Patrocínios concluídos:*\n'+sponsors.map(p=>'• '+p.name+' — '+p.text).join('\n'):''))
   }
  })
@@ -589,6 +617,29 @@ function sumWeek(days){
  for(const row of m.values())row.points=Math.max(0,row.points)
  return gtLeaderboard([...m.values()])
 }
+async function completedMonthDays(month,c=db){
+ const r=(await c.query('SELECT key,value FROM trevo_settings WHERE key BETWEEN $1 AND $2 ORDER BY key',[dayKey(month),dayKey(gtMonthEnd(month))])).rows
+ return r.filter(x=>x.value?.phase==='completed'||(x.value?.phase==='cancelled'&&x.value?.fairness?.length)).map(x=>x.value)
+}
+async function settleMonth(month,today){
+ if(!monthlyOn(month))return
+ const end=gtMonthEnd(month)
+ if(today<end)return
+ const last=await read(dayKey(end))
+ if(last&&!['completed','cancelled'].includes(last.phase))return
+ if(today===end&&!last)return
+ const existing=await read(monthKey(month))
+ if(existing?.phase==='completed')return
+ await mutate(monthKey(month),async(s,c)=>{
+  if(s.phase==='completed')return
+  const pending=(await c.query("SELECT key FROM trevo_settings WHERE key BETWEEN $1 AND $2 AND value->>'phase'='running' LIMIT 1",[dayKey(month),dayKey(end)])).rows
+  if(pending.length)return
+  const table=sumWeek(await completedMonthDays(month,c)),paid=[]
+  paid.push(...await creditGtMonthlyPrizes(c,month,table))
+  s.phase='completed';s.month=month;s.closedAt=Date.now();s.standings=table;s.payouts=paid
+  addNotice(s,'monthly-result',paid.length?'🏆 *GT ALPHA — RESULTADO MENSAL*\n\n'+paid.map((p,i)=>(i+1)+'º '+gtCleanName(p.name)+' — '+money(p.amount)).join('\n')+'\n\nPrêmios depositados.':'🏁 *GT ALPHA — MÊS ENCERRADO*\nSem dois pilotos com corrida válida.')
+ })
+}
 async function settleWeek(sunday){
  // A estreia em 15/11 só inaugura o ranking; primeiro fechamento em 22/11.
  if(!gtDayIsSunday(sunday)||sunday<GT_FIRST_SEASON_END)return
@@ -644,6 +695,7 @@ async function tick(){
   const inWindow=now>=start-20*60000&&now<=start+40*60000
   if(!inWindow&&now-lastIdleSweep<30*60000)return
   if(!inWindow)lastIdleSweep=now
+   await reconcileDecemberDiscipline()
   if(now>=start-20*60000&&now<start)await prepNotice(day)
   if(now>=start-5*60000&&now<start)await finalReadinessNotice(day)
   if(now>=start){
@@ -660,6 +712,12 @@ async function tick(){
   // Após reiniciar na segunda, recuperar liquidação dominical pendente.
   const prev=new Date(day+'T12:00:00Z');prev.setUTCDate(prev.getUTCDate()-1)
   const yesterday=prev.toISOString().slice(0,10)
+   if(monthlyOn(day)){
+    const month=gtMonthStart(day)
+    if(day===gtMonthEnd(day)&&now>=start){await settleMonth(month,day);await flush(monthKey(month))}
+    const previousMonth=gtMonthStart(new Date(Date.parse(month+'T12:00:00Z')-86400000).toISOString().slice(0,10))
+    if(previousMonth>=GT_MONTHLY_START){await settleMonth(previousMonth,day);await flush(monthKey(previousMonth))}
+   }
   if(gtDayIsSunday(yesterday)){
    const key=weekKey(gtWeekStart(yesterday))
    const s=await read(key)
@@ -685,6 +743,11 @@ export function startGtAlphaScheduler(sock,{isConnected=()=>true}={}){
 }
 export async function getGtAlphaTable(scope='dia',now=Date.now()){
  const day=gtBrazilDay(now)
+ if(scope==='mes'&&monthlyOn(day)){
+  const month=gtMonthStart(day),closed=await read(monthKey(month))
+  const table=closed?.standings||sumWeek(await completedMonthDays(month))
+  return rankText(table,'🏆 *GT ALPHA BOT — RANKING MENSAL*')+'\n📅 '+month+' a '+gtMonthEnd(month)+'\n🎁 '+monthlyPrizesText()+(closed?.phase==='completed'?'\n✅ Mês encerrado.':'\n⏰ Próxima etapa: 20h30.')
+ }
  if(scope==='semana'){
   const week=gtWeekStart(day),closed=await read(weekKey(week))
   const table=closed?.standings||sumWeek(await completedDays(week))
@@ -704,7 +767,7 @@ export async function getGtAlphaTable(scope='dia',now=Date.now()){
    return rankText(previous.value.results.standings,'🏎️ *GT ALPHA BOT — ÚLTIMO RANKING DIÁRIO*')+
     '\n📅 Etapa de '+previousDay+' (última concluída).'+
     '\n📅 Hoje: '+day+' • '+(now<gtDayStartMs(day)?'largada às 20h30.':'etapa ainda sem resultado registrado.')+
-    '\n📊 Ranking acumulado: *!gttabela semana*.'
+    '\n📊 Ranking acumulado: *!gttabela semana*'+(monthlyOn(day)?' • *!gttabela mes*':'')+'.'
   }
  }
  const table=s?.phase==='completed'?s.results?.standings||[]:gtPartialStandings(s)
@@ -749,8 +812,9 @@ export async function handleGtAlphaCommand({cmd,args=[],sender,reply,openSponsor
     '\n\n🔧 Pneus, freios e suspensão melhorados aumentam desempenho em condições difíceis.')
    return true
   }
-  if(cmd==='gt'){await reply('🏎️ *GT ALPHA BOT*\n🕣 Corridas automáticas todos os dias às 20h30.\n🚘 Só o carro equipado e fora da oficina participa.\n🏁 3 provas diárias, melhorias reais, pontos por colocação.\n📊 *!gttabela* • *!gttabela semana* • *!gtcarro*\n🌦️ *!gtclima* • 🤝 *!gtpatrocinio*\n🏆 Semanal: '+gtPrizeSummary()+'.');return true}
-  await reply(await getGtAlphaTable(String(args[0]||'').toLowerCase()==='semana'?'semana':'dia'))
+  if(cmd==='gt'){await reply('🏎️ *GT ALPHA BOT*\n🕣 Corridas automáticas todos os dias às 20h30.\n🚘 Só o carro equipado e fora da oficina participa.\n🏁 3 provas diárias, melhorias reais, pontos por colocação.\n📊 *!gttabela* • *!gttabela semana* • *!gtcarro*\n🌦️ *!gtclima* • 🤝 *!gtpatrocinio*\n🏆 Semanal: '+gtPrizeSummary()+'.'+(monthlyOn(gtBrazilDay())?'\n🏆 Mensal: '+monthlyPrizesText()+' • *!gttabela mes*':''));return true}
+  const scope=String(args[0]||'').toLowerCase()
+   await reply(await getGtAlphaTable(scope==='semana'?'semana':['mes','mês','mensal'].includes(scope)?'mes':'dia'))
  }catch(e){console.error('[GT] comando',e?.message||e);await reply('⚠️ GT Alpha indisponível. Tente novamente.')}
  return true
 }
