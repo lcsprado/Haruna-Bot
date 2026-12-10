@@ -188,6 +188,7 @@ import {createRoubaRoubaEngine,ROUBA_GROUP_JID} from './rouba-rouba-alpha.js'
 import {createGlobalCommandAntispam,commandAntispamNotice} from './command-antispam.js'
 import {stoneLevels,stoneLevelLabel} from './stone-upgrade-policy.js'
 import {STONES,initEnchantments,handleEnchantCommand,handleEnchantFlow} from './enchantments-alpha.js'
+import {isSaleStone,freeStoneSales} from './stone-sale-v2.js'
 import {miningRuntimeEnabled} from './torre-mineracao-activity.js'
 import {initMiningStore,getMiningStatus} from './torre-mineracao-store.js'
 import {handleMiningCommand,handleMiningDurationFlow} from './torre-mineracao-whatsapp.js'
@@ -4772,8 +4773,9 @@ const equippedIds=new Set([p.weapon_id,p.armor_id,p.boot_id,p.helmet_id,p.shield
 const equipment=items.filter(i=>['weapon','armor','boots','helmet','shield'].includes(i.category)&&Number(i.sellable_quantity||0)>0)
 const potions=items.filter(i=>POTION_SELL_IDS.includes(i.item_id))
 const raid=items.filter(i=>RAID_SELL_IDS.includes(i.item_id)&&Number(i.sellable_quantity||0)>0)
-const others=items.filter(i=>!['weapon','armor','boots','helmet','shield'].includes(i.category)&&!POTION_SELL_IDS.includes(i.item_id)&&!RAID_SELL_IDS.includes(i.item_id)&&Number(i.sellable_quantity||0)>0)
-if(!equipment.length&&!potions.length&&!raid.length&&!others.length){
+const others=items.filter(i=>!['weapon','armor','boots','helmet','shield'].includes(i.category)&&!POTION_SELL_IDS.includes(i.item_id)&&!RAID_SELL_IDS.includes(i.item_id)&&(!classesOnlyRebootEnabled()||!isSaleStone(i.item_id))&&Number(i.sellable_quantity||0)>0)
+const stones=classesOnlyRebootEnabled()?freeStoneSales(items):[]
+if(!equipment.length&&!potions.length&&!raid.length&&!others.length&&!stones.length){
 clearQuickFlow(chat,sender)
 await reply('💰 Você não possui itens vendáveis agora.')
 return
@@ -4785,12 +4787,20 @@ Escolha o que deseja vender:
 1️⃣ ⚔️ *Equipamentos* — inclusive lendários e forjados livres
 2️⃣ 🧪 *Poções e cura* — jogador e pet
 3️⃣ 🧩 *Itens de Raid* — materiais e chaves
-4️⃣ 🎁 *Outros* — eventos, insígnias reservas e materiais especiais
+4️⃣ 🎁 *Outros* — eventos, insígnias reservas e materiais especiais${classesOnlyRebootEnabled()?'\n5️⃣ 💎 *Pedras* — vender em quantidade ou por raridade':''}
 🔒 Apenas a cópia equipada/insígnia ativa fica protegida.
 ⚠️ Venda de forjados e itens exclusivos é definitiva.
 9️⃣ Voltar ao inventário
 0️⃣ Sair`
 )
+}
+async function showStoneSaleMenu(chat,sender,reply){
+ if(!classesOnlyRebootEnabled())return showSellMenu(chat,sender,reply)
+ const rows=freeStoneSales(await getInventory(sender))
+ if(!rows.length){clearQuickFlow(chat,sender);return reply('💎 Nenhuma pedra livre vendável. Pedras aplicadas ficam protegidas.')}
+ const count=r=>rows.filter(i=>i.rarity===r).reduce((n,i)=>n+i.maxAll,0)
+ setQuickFlow(chat,sender,'inventory_stone_sale_menu',{},5*60*1000)
+ await reply('💎 *VENDER PEDRAS*\n\n1️⃣ Comuns ('+fmt(count('common'))+')\n2️⃣ Raras ('+fmt(count('rare'))+')\n3️⃣ Épicas ('+fmt(count('epic'))+')\n4️⃣ Lendárias ('+fmt(count('legendary'))+')\n5️⃣ Comuns + raras\n6️⃣ Todas, exceto lendárias\n7️⃣ Escolher pedra e quantidade\n8️⃣ Repetidas (mantém 1 de cada; exclui lendárias)\n9️⃣ Voltar\n0️⃣ Sair\n\n🔒 Apenas pedras livres. Toda venda exige confirmação.')
 }
 async function showSellItemsMenu(chat,sender,reply,category){
 const items=(await getInventory(sender)).filter(i=>i.sellable!==false)
@@ -4807,9 +4817,12 @@ filtered=items.filter(i=>POTION_SELL_IDS.includes(i.item_id)&&Number(i.sellable_
 }else if(category==='raid'){
 title='🧩 *VENDER ITENS DE RAID*'
 filtered=items.filter(i=>RAID_SELL_IDS.includes(i.item_id)&&Number(i.sellable_quantity||0)>0)
+}else if(category==='stones'&&classesOnlyRebootEnabled()){
+title='💎 *VENDER PEDRAS LIVRES*'
+filtered=freeStoneSales(items)
 }else if(category==='other'){
 title='🎁 *VENDER OUTROS ITENS*'
-filtered=items.filter(i=>!['weapon','armor','boots','helmet','shield'].includes(i.category)&&!POTION_SELL_IDS.includes(i.item_id)&&!RAID_SELL_IDS.includes(i.item_id)&&Number(i.sellable_quantity||0)>0)
+filtered=items.filter(i=>!['weapon','armor','boots','helmet','shield'].includes(i.category)&&!POTION_SELL_IDS.includes(i.item_id)&&!RAID_SELL_IDS.includes(i.item_id)&&(!classesOnlyRebootEnabled()||!isSaleStone(i.item_id))&&Number(i.sellable_quantity||0)>0)
 }else{
 return showSellMenu(chat,sender,reply)
 }
@@ -4830,7 +4843,8 @@ if(protectedCount) text+='   🔒 Protegidas (equipadas): *'+fmt(protectedCount)
 if(Number(i.forged_level||0)>0) text+='   🌟 Forjado: pode vender a cópia não equipada.\n'
 if(Number(i.upgrade_refund||0)>0) text+='   ♻️ Venda das cópias livres: *+R$ '+fmt(i.upgrade_refund)+'* pelos upgrades\n'
 })
-text+='\n🚀 *VENDA EM MASSA*\nDigite *T* — vender todas as unidades vendáveis de TODOS os itens desta lista\nDigite *R* — vender só os repetidos (mantém 1 de cada)\n🔒 Itens equipados ficam protegidos. A venda exige confirmação.\n'
+text+='\n🚀 *VENDA EM MASSA*\nDigite *T* — vender todas as unidades vendáveis '+(category==='stones'?'exceto lendárias':'de TODOS os itens desta lista')+'\nDigite *R* — vender só os repetidos (mantém 1 de cada)\n🔒 Itens equipados ficam protegidos. A venda exige confirmação.\n'
+if(category==='stones') text+='\n🌟 T/R excluem lendárias. Escolha explicitamente o número de uma lendária para vender.\n'
 text+='\n👉 Um item: mande só o número.\n📦 Vários: *1,3,5*\n'
 text+='\nAo selecionar vários:\n1️⃣ vender tudo\n2️⃣ vender só repetidos\n3️⃣ descartar tudo\n'
 text+='\n99️⃣ Voltar às categorias\n0️⃣ Sair'
@@ -4887,7 +4901,7 @@ text+='\n'
 })
 text+='\n🧮 Unidades: *'+batch.reduce((s,i)=>s+i.qty,0)+'*'
 text+='\n💵 Total estimado: *R$ '+fmt(total)+'*'
-if(batch.some(i=>i.rarity==='legendary')) text+='\n🌟 Atenção: inclui equipamentos lendários.'
+if(batch.some(i=>i.rarity==='legendary')) text+='\n🌟 Atenção: inclui itens lendários.'
 if(skipped.length) text+='\n⏭️ Sem unidades para vender: '+skipped.join(', ')
 text+='\n🔒 Equipados permanecem protegidos.'
 text+='\n\n1️⃣ Confirmar venda\n2️⃣ Cancelar'
@@ -5534,7 +5548,7 @@ ${classesOnlyRebootEnabled()?'*!uparencanto* — aprimora pedras aplicadas do Lv
 *!atalhos* — exemplos de comandos rápidos com explicações\n*!atalhos loja* — lista dos números fixos para !comprar
 *!inventario* — abre seu inventário
 *!vender* — abre a venda por categoria\n*!venderequipamentos* — armas/armaduras não equipadas\n*!venderpocoes* — poções e cura\n*!venderraid* — materiais e chaves de Raid
-*!venderrepetidos* — vende equipamentos repetidos e mantém 1 de cada
+${classesOnlyRebootEnabled()?'*!venderpedras* — venda de pedras livres por raridade ou quantidade\n':''}*!venderrepetidos* — vende equipamentos repetidos e mantém 1 de cada
 *!equipar* — equipa arma ou armadura
 *!uparitem* — melhora arma/armadura do Lv.1 ao Lv.10
 *!forjar* — Forja Estelar de armas, armaduras e escudos (até 5 estrelas)\n*!autoforja* — evolui cópias existentes, funde até onde alcançar e cobra taxa extra após confirmar
@@ -8714,16 +8728,30 @@ await inventoryMenu()
 return true
 }
 const category={1:'equipment',2:'potions',3:'raid',4:'other'}[input]
+if(input==='5'&&classesOnlyRebootEnabled()){await showStoneSaleMenu(chat,sender,reply);return true}
 if(!category){
-await reply('💰 Escolha *1 Equipamentos*, *2 Poções e cura*, *3 Itens de Raid* ou *4 Outros*.')
+await reply('💰 Escolha *1 Equipamentos*, *2 Poções e cura*, *3 Itens de Raid* ou *4 Outros*'+(classesOnlyRebootEnabled()?' ou *5 Pedras*':'')+'.')
 return true
 }
 await sellItemsMenu(category)
 return true
 }
+if(flow.stage==='inventory_stone_sale_menu'){
+ if(!classesOnlyRebootEnabled()){clearQuickFlow(chat,sender);return true}
+ if(input==='0'){clearQuickFlow(chat,sender);await reply('✅ Venda de pedras encerrada.');return true}
+ if(input==='9'){await sellMenu();return true}
+ if(input==='7'){await sellItemsMenu('stones');return true}
+ const mode={1:'common',2:'rare',3:'epic',4:'legendary',5:'low',6:'nonlegendary',8:'duplicates'}[input]
+ if(!mode){await reply('💎 Escolha de 1 a 8, 9 para voltar ou 0 para sair.');return true}
+ const prepared=freeStoneSales(await getInventory(sender),mode)
+ if(!prepared.length){await reply('💎 Nenhuma pedra livre disponível nessa seleção. Escolha outra opção.');return true}
+ await showSellBatchConfirmation(chat,sender,reply,prepared,mode==='duplicates'?'sell_duplicates':'sell_all')
+ return true
+}
 if(flow.stage==='inventory_sell_select'){
 if(input==='99'){
-await sellMenu()
+if(flow.data.category==='stones')await showStoneSaleMenu(chat,sender,reply)
+else await sellMenu()
 return true
 }
 const sellAll=['t','tudo','vender tudo'].includes(input)
@@ -8733,7 +8761,7 @@ if(input.includes(',')||selectAll){
 const indexes=selectAll
 ? (flow.data.items||[]).map((_,i)=>i)
 : [...new Set(input.split(',').map(x=>Number(x.trim())-1).filter(Number.isInteger))]
-const selected=indexes.map(i=>flow.data.items?.[i]).filter(Boolean)
+const selected=indexes.map(i=>flow.data.items?.[i]).filter(i=>i&&(!(selectAll&&flow.data.category==='stones')||i.rarity!=='legendary'))
 if(selected.length<(selectAll?1:2)){
 await reply('📦 Para gerenciar vários itens, mande pelo menos dois números (ex.: *1,3,5*) ou *T* para todos.')
 return true
@@ -8870,7 +8898,7 @@ await reply('⚠️ *CONFIRMAR VENDA*\n\nItem: *'+flow.data.name+'*\nQuantidade:
 return true
 }
 if(flow.stage==='inventory_sell_custom'){
-const qty=parseInt(input,10)
+const qty=flow.data.category==='stones'?(/^\d+$/.test(input)?Number(input):NaN):parseInt(input,10)
 if(!Number.isInteger(qty)||qty<1||qty>Number(flow.data.sellable)){
 await reply('💰 Digite uma quantidade de *1 a '+flow.data.sellable+'*.')
 return true
@@ -13026,6 +13054,8 @@ await reply(text)
 await showInventoryMenu(chat,sender,reply)
 } else if(['vender','sell'].includes(cmd)){
 await showSellMenu(chat,sender,reply)
+} else if(classesOnlyRebootEnabled()&&['venderpedras','sellstones'].includes(cmd)){
+await showStoneSaleMenu(chat,sender,reply)
 } else if(['venderraid','sellraid'].includes(cmd)){
 await showSellItemsMenu(chat,sender,reply,'raid')
 } else if(['venderpocoes','venderpocoes','sellpotions'].includes(cmd)){

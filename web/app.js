@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261208-siege-13h-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261225-natal-completo-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261210-natal-stones-mining-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -61,6 +61,8 @@ const ui = {
   inventoryTab: 'weapons',
   inventorySection: 'equipment',
   inventoryStoneItem: '',
+  stoneSaleDraft: {},
+  stoneSaleBusy: false,
   forgeOptions: null,
   forgeLoading: false,
   forgeBusy: false,
@@ -900,7 +902,7 @@ async function openWebCode(code){
 async function finishWebLogin(session){
   if(!session?.token)throw new Error('O servidor não confirmou a sessão.');
   natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.eventTab='active';ui.natalTab='shop';ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;
-  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';
+  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;
   ui.token=session.token;
   localStorage.setItem(TOKEN_KEY,ui.token);
   pendingWebCode='';
@@ -1242,7 +1244,7 @@ async function logout(remote){
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
   natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;ui.eventTab='active';ui.natalTab='shop';
-  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';
+  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2092,6 +2094,7 @@ function inventoryBucket(item){
   const cat=String(item?.category||'').toLowerCase();
   const description=String(item?.description||'').toLowerCase();
   const text=(id+' '+name+' '+description).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(ui.data?.rebootV2&&isFreeStoneId(id)) return 'freeStones';
   if(cat==='weapon') return 'weapons';
   if(cat==='armor') return 'armors';
   if(cat==='boots') return 'boots';
@@ -2118,6 +2121,7 @@ const INVENTORY_GROUPS=[
   ['boots','🥾 Botas'],
   ['helmets','🪖 Elmos'],
   ['shields','🛡️ Escudos'],
+  ['freeStones','💎 Pedras livres'],
   ['consumables','🧪 Consumíveis'],
   ['pets','🐾 Pets / Itens de Pet'],
   ['boxes','📦 Caixas'],
@@ -2356,10 +2360,61 @@ async function forgeFromInventory(id){
   }catch(e){if(ui.token===token)toast(e.message);}
   finally{if(ui.token===token){ui.forgeBusy=false;await loadForgeOptions();}}
 }
+function isFreeStoneId(id){
+  return /^pedra_(forca|fortaleza|agilidade|precisao|furia|potencia|protecao|vitalidade)(?:_rara|_epica|_lendaria)?_alpha$/.test(String(id||''));
+}
+function freeStoneRows(){
+  return (ui.data?.inventory||[]).filter(i=>ui.data?.rebootV2&&isFreeStoneId(i.item_id)&&i.sellable!==false&&inventorySaleLimit(i)>0);
+}
+function stoneSaleSelection(rows,draft){
+  return rows.map(i=>({item:i,itemId:i.item_id,qty:Number(draft[i.item_id]||0)})).filter(x=>Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=inventorySaleLimit(x.item));
+}
+function fillStoneSale(mode){
+  const allowed={common:['common'],rare:['rare'],epic:['epic'],legendary:['legendary'],low:['common','rare'],nonlegendary:['common','rare','epic'],duplicates:['common','rare','epic']}[mode]||[];
+  ui.stoneSaleDraft={};
+  for(const i of freeStoneRows()){
+    if(!allowed.includes(i.rarity))continue;
+    const qty=mode==='duplicates'?Math.min(inventorySaleLimit(i),Math.max(0,Number(i.quantity)-1)):inventorySaleLimit(i);
+    if(qty>0)ui.stoneSaleDraft[i.item_id]=qty;
+  }
+  render();
+}
+function renderFreeStoneSales(){
+  const rows=freeStoneRows(),busy=ui.stoneSaleBusy?' disabled':'';
+  const draft=ui.stoneSaleDraft||{},selected=stoneSaleSelection(rows,draft);
+  const total=selected.reduce((n,x)=>n+x.qty*Number(x.item.sell_unit||0),0);
+  const units=selected.reduce((n,x)=>n+x.qty,0);
+  return '<section class="card section"><div class="section-title"><h3>💎 Pedras livres</h3><small>'+rows.length+' tipos</small></div><p>Escolha a quantidade de cada pedra. As aplicadas ficam em Encantamentos e não entram nesta venda.</p>'+
+  '<div class="hero-actions">'+[['common','Comuns'],['rare','Raras'],['epic','Épicas'],['legendary','Lendárias'],['low','Comuns + raras'],['nonlegendary','Todas, exceto lendárias'],['duplicates','Repetidas não lendárias'],['clear','Limpar']].map(([key,label])=>'<button type="button" class="btn" data-stone-sale-fill="'+key+'"'+busy+'>'+label+'</button>').join('')+'</div>'+
+  (rows.length?'<div class="list section">'+rows.map(i=>{const max=inventorySaleLimit(i);const raw=Number(draft[i.item_id]||0);const qty=Number.isSafeInteger(raw)&&raw>=0&&raw<=max?raw:0;return '<div class="list-row"><div><strong>'+esc(itemDisplayName(i))+'</strong><small>'+num(max)+' disponíveis • '+money(i.sell_unit||0)+' cada</small></div><label>Qtd. <input aria-label="Quantidade de '+esc(itemDisplayName(i))+'" style="width:5.5em" type="number" inputmode="numeric" min="0" max="'+max+'" step="1" value="'+qty+'" data-stone-sale-qty="'+esc(i.item_id)+'"'+busy+'></label></div>';}).join('')+'</div>':'<div class="empty">Nenhuma pedra livre disponível.</div>')+
+  '<div class="hero-actions"><button type="button" class="btn primary" data-stone-sale-submit'+(ui.stoneSaleBusy||!units?' disabled':'')+'>Vender selecionadas ('+num(units)+') • '+money(total)+'</button></div></section>';
+}
+function updateStoneSaleSummary(){
+ const selected=stoneSaleSelection(freeStoneRows(),ui.stoneSaleDraft),button=document.querySelector('[data-stone-sale-submit]');
+ if(!button)return;
+ const units=selected.reduce((n,x)=>n+x.qty,0),total=selected.reduce((n,x)=>n+x.qty*Number(x.item.sell_unit||0),0);
+ button.disabled=ui.stoneSaleBusy||!units;
+ button.textContent='Vender selecionadas ('+num(units)+') • '+money(total);
+}
+async function submitStoneSale(){
+  if(ui.stoneSaleBusy)return;
+  const rows=freeStoneRows(),selected=stoneSaleSelection(rows,ui.stoneSaleDraft);
+  if(!selected.length)return toast('Selecione as quantidades que deseja vender.');
+  const total=selected.reduce((n,x)=>n+x.qty*Number(x.item.sell_unit||0),0);
+  const detail=selected.map(x=>x.qty+'× '+itemDisplayName(x.item)).join('\n');
+  if(!confirm('Confirmar venda de pedras?\n'+detail+'\nTotal estimado: '+money(total)+(selected.some(x=>x.item.rarity==='legendary')?'\n⚠️ Inclui pedras lendárias.':'')+'\nPedras aplicadas não entram nesta venda.'))return;
+  const token=ui.token;
+  ui.stoneSaleBusy=true;render();
+  try{
+    const result=await doAction('item.sellBatch',{selections:selected.map(({itemId,qty})=>({itemId,qty}))},{quiet:true});
+    if(ui.token===token){ui.stoneSaleDraft={};toast('💰 '+num(result.totalUnits)+' pedras vendidas • '+money(result.total));}
+  }catch(err){if(ui.token===token){toast('Venda não concluída: '+err.message);await sync(true,true).catch(()=>null);}}
+  finally{if(ui.token===token){ui.stoneSaleBusy=false;render();}}
+}
 function renderInventory(){
   const inv=ui.data.inventory||[];
   const query=String(ui.inventorySearch||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const groups=INVENTORY_GROUPS.map(([key,label])=>{
+  const groups=INVENTORY_GROUPS.filter(([key])=>key!=='freeStones'||ui.data?.rebootV2).map(([key,label])=>{
     const all=inv.filter(i=>inventoryBucket(i)===key&&(!query||String(i.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(query)))
       .map(i=>({...i,equipped:Boolean(i.equipped||ui.relicStatus?.active?.id===i.item_id)}));
     const copies=all.map(inventoryEquipmentCopies);
@@ -2386,7 +2441,7 @@ function renderInventory(){
       groups.filter(g=>!EQUIPMENT_GROUP_KEYS.has(g.key)).map(g=>'<button type="button" role="tab" aria-selected="'+(ui.inventorySection===g.key)+'" class="tab '+(ui.inventorySection===g.key?'active':'')+'" data-inventory-section="'+g.key+'">'+g.label+' ('+g.all.length+')</button>').join('')+'</div>'+
     (isEquipment?equipmentPanel()+'<div class="tabs equipment-tabs" role="tablist" aria-label="Tipos de equipamentos">'+
       groups.filter(g=>EQUIPMENT_GROUP_KEYS.has(g.key)).map(g=>'<button type="button" role="tab" aria-selected="'+(g.key===ui.inventoryTab)+'" class="tab '+(g.key===ui.inventoryTab?'active':'')+'" data-inventory-tab="'+g.key+'">'+g.label+' ('+g.all.length+')</button>').join('')+'</div>':'')+
-    (isStones?renderStoneUpgrades():isForge?renderForgeOptions():('<div class="section inventory-group">'+
+    (isStones?renderStoneUpgrades():isForge?renderForgeOptions():ui.inventorySection==='freeStones'?renderFreeStoneSales():('<div class="section inventory-group">'+
       '<div class="section-title"><h3>'+selected.label+'</h3><small>'+selected.all.length+' tipo(s)</small></div>'+
       (selected.equipped.length?
         '<div class="inventory-subsection inventory-equipped-section"><div class="section-title"><h4>🔒 Equipados nesta categoria</h4><small>Protegidos contra venda</small></div><div class="grid cards">'+
@@ -3103,7 +3158,9 @@ function renderNatalCard(s){
     const count=m.unit==='segundos'?num(Math.floor(value/60))+'/'+num(target/60)+' min':num(value)+'/'+num(target);
     return '<div class="natal-category"><div class="list-row"><div><strong>'+esc(m.title)+'</strong><small>'+esc(count)+(m.completed?' • Concluída':'')+'</small></div><strong>'+(m.completed?'Concluída':'Recompensa: '+num(m.stars)+' ⭐')+'</strong></div><div class="progress"><span style="width:'+pct(100*value/target)+'%"></span></div></div>';
   }).join('');
-  const rules=s.phase==='closed'?'<h4>Evento encerrado</h4><p>As estrelas não podem mais ser usadas nas lojas de Natal.</p>':s.phase==='second'?'<h4>Missões encerradas</h4><p>As estrelas conquistadas até 24/12 podem ser usadas na loja especial.</p>':'<h4>Como ganhar estrelas</h4><div class="list">'+(missionRows||'<p>Progresso indisponível. Atualize a Central de Eventos.</p>')+'</div><h4>Bônus semanal (fora do limite diário)</h4><div class="list-row"><span>Boss semanal vencido (mín. 10 mil de dano)</span><strong>'+(s.weeklyBoss?.completed?'Concluído hoje':'10 ⭐ extras')+'</strong></div><p>Bônus recebido hoje: '+num(s.bonusToday||0)+' ⭐</p><p>Complete todas as seis metas para ganhar 20 estrelas por dia. Cada recompensa é liberada somente ao concluir a meta. Raidlote conta apenas nas metas de Raid automática. Vale a modalidade do dia da vitória. Mineração: ao resgatar, os ciclos remunerados contam no dia em que você minerou (Brasília), inclusive saída antecipada. Horas futuras não contam.</p><h4>Como funcionam os bônus</h4><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p>';
+  const activityBonusRows=(s.activityBonuses||[]).map(m=>'<div class="list-row"><span>'+esc(m.title)+'</span><strong>'+(m.completed?'Concluída':'1 ⭐ extra')+'</strong></div>').join('');
+  const activityBonusPanel=activityBonusRows?'<h4>Missões bônus diárias (+3 ⭐)</h4><div class="list">'+activityBonusRows+'</div><p>'+num(s.activityBonusToday||0)+'/3 ⭐ • uma por atividade/dia. Sono e carpina contam ao finalizar/resgatar; GT oficial pela prova concluída.</p>':'';
+  const rules=s.phase==='closed'?'<h4>Evento encerrado</h4><p>As estrelas não podem mais ser usadas nas lojas de Natal.</p>':s.phase==='second'?'<h4>Missões encerradas</h4><p>As estrelas conquistadas até 24/12 podem ser usadas na loja especial.</p>':'<h4>Como ganhar estrelas</h4><div class="list">'+(missionRows||'<p>Progresso indisponível. Atualize a Central de Eventos.</p>')+'</div>'+activityBonusPanel+'<h4>Bônus semanal (fora do limite diário)</h4><div class="list-row"><span>Boss semanal vencido (mín. 10 mil de dano)</span><strong>'+(s.weeklyBoss?.completed?'Concluído hoje':'10 ⭐ extras')+'</strong></div><p>Bônus recebido hoje: '+num(s.bonusToday||0)+' ⭐</p><p>Complete todas as seis metas para ganhar 20 estrelas por dia. Cada recompensa é liberada somente ao concluir a meta. Raidlote conta apenas nas metas de Raid automática. Vale a modalidade do dia da vitória. Mineração: ao resgatar, os ciclos remunerados contam no dia em que você minerou (Brasília), inclusive saída antecipada. Horas futuras não contam.</p><h4>Como funcionam os bônus</h4><p>XP: Dungeon, Raids/Boss, Raidlote reduzido e coleta proporcional. Pet: atividades manuais, Raids/Boss manuais. Sorte: raridade das caixas. Dinheiro: atividades elegíveis, lucro de Raid manual e coleta proporcional.</p>';
   return '<section class="section card"><div class="section-title"><h3>🎄 Natal Alpha 2026</h3><strong>⭐ '+num(s.stars)+'</strong></div><p>Estrelas hoje: '+num(s.earnedToday)+'/'+num(s.dailyLimit)+' • horário de Brasília</p><div class="progress"><span style="width:'+pct(100*s.earnedToday/Math.max(1,s.dailyLimit))+'%"></span></div><div class="event-tabs">'+[['shop','🎁 Loja'],['bag','⏳ Ampulhetas'],['rules','🎯 Missões'],['ranking','🏆 Ranking']].map(([id,label])=>'<button class="btn '+(tab===id?'primary':'')+'" data-natal-tab="'+id+'" aria-pressed="'+(tab===id)+'">'+label+'</button>').join('')+'</div>'+(tab==='bag'?bag:tab==='rules'?rules:tab==='ranking'?ranking:shop)+'</section>';
 }
 async function natalWebAction(action,id){
@@ -3874,6 +3931,19 @@ function bind(){
   document.querySelectorAll('[data-sell-duplicates]').forEach(x=>x.onclick=()=>{
     if(confirm('Vender somente as cópias repetidas de equipamentos? Itens atualmente equipados serão preservados.')) doAction('item.sellDuplicates',{},{}); 
   });
+  document.querySelectorAll('[data-stone-sale-fill]').forEach(x=>x.onclick=()=>{if(!ui.stoneSaleBusy)fillStoneSale(x.dataset.stoneSaleFill)});
+  document.querySelectorAll('[data-stone-sale-qty]').forEach(x=>x.oninput=()=>{
+    if(ui.stoneSaleBusy)return;
+    const item=freeStoneRows().find(i=>i.item_id===x.dataset.stoneSaleQty);
+    if(!item)return;
+    const qty=/^\d+$/.test(x.value)?Number(x.value):0;
+    const max=inventorySaleLimit(item);
+    const safe=Number.isSafeInteger(qty)&&qty>=0&&qty<=max?qty:0;
+    ui.stoneSaleDraft[item.item_id]=safe;
+    if(x.value!==''&&safe!==qty)x.value=String(safe);
+    updateStoneSaleSummary();
+  });
+  document.querySelectorAll('[data-stone-sale-submit]').forEach(x=>x.onclick=()=>submitStoneSale());
   document.querySelectorAll('[data-item-sell]').forEach(x=>x.onclick=()=>sellInventoryItem(x.dataset.itemSell,1));
   document.querySelectorAll('[data-item-sell-custom]').forEach(x=>x.onclick=()=>{
     const item=(ui.data?.inventory||[]).find(i=>String(i.item_id)===x.dataset.itemSellCustom);

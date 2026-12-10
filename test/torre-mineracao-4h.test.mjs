@@ -216,7 +216,7 @@ test('12h disponíveis com resistência e opções limitadas ao saldo',()=>{
 
 import {enchantedAttack,enchantedDefense,enchantedMaxHp,limitStoneAttributePercent} from '../src/neon/enchantment-stones-catalog.js'
 import {stoneLevelLabel,stoneLevelValue} from '../src/neon/stone-upgrade-policy.js'
-import {MINING_POLICY_VERSION,PERCENT_STONE_TABLE,VITALITY_STONE_TABLE,modernMiningPolicy,miningSessionCash} from '../src/neon/mining-session-v2.js'
+import {MINING_POLICY_VERSION,PERCENT_STONE_TABLE,VITALITY_STONE_TABLE,REBALANCED_STONE_TABLE,modernMiningPolicy,miningSessionCash} from '../src/neon/mining-session-v2.js'
 test('Potência e Proteção: valores, compatibilidade, níveis e limite percentual compartilhado',()=>{
  for(const [family,stat,categories] of [['potencia','atkPct',['weapon']],['protecao','defPct',['armor','helmet']]]){
   const stones=['','_rara','_epica','_lendaria'].map(s=>STONES['pedra_'+family+s+'_alpha'])
@@ -236,8 +236,8 @@ test('Potência e Proteção: valores, compatibilidade, níveis e limite percent
  assert.equal(limitStoneAttributePercent(.28),.14)
 })
 test('mineração v4: novas famílias sem alterar renda, frequência ou sementes de versões antigas',()=>{
- assert.equal(MINING_POLICY_VERSION,5)
- assert.ok([2,3,4,5].every(modernMiningPolicy))
+ assert.equal(MINING_POLICY_VERSION,6)
+ assert.ok([2,3,4,5,6].every(modernMiningPolicy))
  assert.equal(PERCENT_STONE_TABLE.reduce((sum,s)=>sum+s.weight,0),100)
  const row={pickaxe_id:'obsidiana',started_at:100,ends_at:43300,roll_seed:'ab'.repeat(32)}
  const old=miningSessionOutcome({...row,policy_version:3},43300)
@@ -284,4 +284,25 @@ test('mineração v5: chance total e renda iguais; v4 mantém sorteios sem Vital
   if(Object.keys(b.stones).some(id=>id.includes('vitalidade')))found=true
  }
  assert.ok(found);assert.equal(miningSessionCash('aco',43200,5),75000)
+})
+
+test('mineração v6: 9%, sorteios v5 preservados e mesma emissão',()=>{
+ const weights=Object.fromEntries(REBALANCED_STONE_TABLE.map(s=>[s.id,s.weight]))
+ assert.deepEqual(weights,{pedra_forca_alpha:19,pedra_fortaleza_alpha:14,pedra_agilidade_alpha:18,pedra_precisao_alpha:13,pedra_furia_alpha:9,pedra_potencia_alpha:9,pedra_protecao_alpha:9,pedra_vitalidade_alpha:9})
+ assert.equal(Object.values(weights).reduce((a,b)=>a+b,0),100)
+ const row={pickaxe_id:'obsidiana',started_at:100,ends_at:43300,roll_seed:'ab'.repeat(32)}
+ assert.deepEqual(miningSessionOutcome({...row,policy_version:5},43300).stones,{pedra_furia_alpha:3,pedra_precisao_alpha:1,pedra_forca_alpha:1,pedra_agilidade_alpha:4,pedra_precisao_epica_alpha:1,pedra_fortaleza_rara_alpha:3,pedra_forca_rara_alpha:1,pedra_protecao_rara_alpha:1,pedra_furia_epica_alpha:1,pedra_potencia_rara_alpha:2,pedra_fortaleza_alpha:1,pedra_fortaleza_epica_alpha:1})
+ const totals=r=>Object.values(r.stones).reduce((a,b)=>a+b,0)
+ const families=new Set()
+ for(let i=0;i<32;i++){
+  const seeded={...row,roll_seed:i.toString(16).padStart(64,'0')}
+  for(const at of [100,1900,28900,43300]){
+   const prev=miningSessionOutcome({...seeded,policy_version:5},at),next=miningSessionOutcome({...seeded,policy_version:6},at)
+   assert.equal(prev.cash,next.cash);assert.equal(prev.xp,next.xp);assert.equal(totals(prev),totals(next));assert.equal(prev.ticks,next.ticks)
+   assert.deepEqual(next,miningSessionOutcome({...seeded,policy_version:6},at))
+   for(const id of Object.keys(next.stones))families.add(STONES[id].family)
+  }
+ }
+ for(const family of ['potencia','protecao','vitalidade'])assert.ok(families.has(family))
+ assert.equal(miningSessionCash('aco',43200,6),75000)
 })
