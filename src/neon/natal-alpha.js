@@ -47,12 +47,30 @@ export const NATAL_MISSIONS=Object.freeze([
 // Rotação histórica de 02 a 06/12; a partir de 07/12, Raid 30–40 é fixa no lote.
 const NATAL_RAID30_AUTO_START='2026-12-07'
 const raid30Fixed=day=>day>=NATAL_RAID30_AUTO_START&&day<'2026-12-25'
+export const NATAL_ACTIVITY_BONUS_START='2026-12-10'
+const NATAL_ACTIVITY_BONUS_START_SEC=Date.parse('2026-12-10T00:00:00-03:00')/1000
+const ACTIVITY_BONUS_MISSIONS=Object.freeze([
+ {id:'carpinarBonus',counter:'carpinarBonus',title:'Carpinar — 30 min',target:1,stars:1,unit:'sessão',bonus:true,activityBonus:true},
+ {id:'sleepBonus',counter:'sleepBonus',title:'Dormir — 30 min',target:1,stars:1,unit:'sessão',bonus:true,activityBonus:true},
+ {id:'gtBonus',counter:'gtBonus',title:'GT Racing — participar de 1 prova oficial',target:1,stars:1,unit:'prova',bonus:true,activityBonus:true}
+].map(Object.freeze))
+const activityBonusOpen=day=>day>=NATAL_ACTIVITY_BONUS_START&&day<'2026-12-25'
+const activityBonusKind=kind=>ACTIVITY_BONUS_MISSIONS.some(m=>m.counter===kind)
+export function natalActivitySeconds(start,end){
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start)return 0
+ return Math.max(0,Math.min(end,NATAL_END/1000)-Math.max(start,NATAL_ACTIVITY_BONUS_START_SEC))
+}
+export async function awardNatalTimedActivity(c,jid,kind,start,end,{enabled=false,settledAt=Date.now()}={}){
+ if(!enabled||!['carpinarBonus','sleepBonus'].includes(kind)||!Number.isSafeInteger(settledAt)||end*1000>settledAt||natalActivitySeconds(start,end)<1800)return 0
+ return awardNatalStars(c,jid,'activity:'+kind+':'+start,kind,{completed:true,seconds:natalActivitySeconds(start,end)},{enabled:true,now:end*1000})
+}
 // Em 07/12, preservar a meta manual já concluída antes da publicação.
 const raid30Grandfathered=(day,progress)=>day===NATAL_RAID30_AUTO_START&&!progress.raid30AutoV5&&Number(progress.raid30)>=15
 function missionsForDay(day,progress={}){
- return raid30Fixed(day)&&!raid30Grandfathered(day,progress)
+ const base=raid30Fixed(day)&&!raid30Grandfathered(day,progress)
   ?NATAL_MISSIONS.map(m=>m.id==='raid30'?{...m,target:25}:m)
   :NATAL_MISSIONS
+ return activityBonusOpen(day)?[...base,...ACTIVITY_BONUS_MISSIONS]:base
 }
 export function natalRaidMode(counter,day='2026-12-01'){
  // Exceção aprovada exclusivamente para 04/12: as duas modalidades compartilham a meta.
@@ -64,6 +82,11 @@ export function natalRaidMode(counter,day='2026-12-01'){
 }
 export function natalMissionEvent(kind,{level=0,seconds=0,manual=false,automatic=false,won=false,completed=false}={},day='2026-12-01'){
  if(!completed)return null
+ if(activityBonusKind(kind)){
+  if(!activityBonusOpen(day))return null
+  if(kind!=='gtBonus'&&(!Number.isSafeInteger(seconds)||seconds<1800))return null
+  return {counter:kind,amount:1}
+ }
  if(kind==='daily')return {counter:'daily',amount:1}
  if(kind==='raid'&&won&&Number.isSafeInteger(level)&&manual!==automatic){
   const counter=level>=30&&level<=40?'raid30':level>=50&&level<=55?'raid50':level>=60?'raid60':null
@@ -336,14 +359,15 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
  await c.query("INSERT INTO natal_alpha_days(jid,day_key) VALUES($1,$2) ON CONFLICT DO NOTHING",[jid,day])
  const row=(await c.query("SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2 FOR UPDATE",[jid,day])).rows[0]
  const plan=natalMissionAdvance(row.progress||{},event,day)
- const bonus=kind==='weeklyBoss'?plan.base:0
- const daily=kind==='weeklyBoss'?0:Math.max(0,Math.min(plan.base,NATAL_DAILY_LIMIT-Number(row.earned)))
+ const extra=kind==='weeklyBoss'||activityBonusKind(kind)
+ const bonus=extra?plan.base:0
+ const daily=extra?0:Math.max(0,Math.min(plan.base,NATAL_DAILY_LIMIT-Number(row.earned)))
  const earned=daily+bonus
  await c.query('UPDATE natal_alpha_days SET earned=earned+$3,progress=$4::jsonb WHERE jid=$1 AND day_key=$2',[jid,day,daily,JSON.stringify(plan.progress)])
  if(earned){
   await c.query("UPDATE natal_alpha_accounts SET stars=stars+$2 WHERE jid=$1",[jid,earned])
  }
- await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned,missionVersion:raid30Fixed(day)?5:day>='2026-12-02'?4:3,daily,bonus,completed:plan.completed,...(kind==='raid'?{raidMode:details.automatic?'lote':'manual',level:details.level}:{})})
+ await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned,missionVersion:activityBonusKind(kind)?6:raid30Fixed(day)?5:day>='2026-12-02'?4:3,daily,bonus,completed:plan.completed,...(kind==='raid'?{raidMode:details.automatic?'lote':'manual',level:details.level}:{})})
  return earned
 }
 async function buyNatalPhase2(c,jid,id,key,now){
@@ -423,7 +447,7 @@ export async function readNatalRanking(c,{now=Date.now()}={}){
  const {rows}=await c.query(`SELECT RANK() OVER (ORDER BY earned DESC) AS position,name,earned,balance
    FROM (
     SELECT a.jid,COALESCE(NULLIF(trim(u.push_name),''),'Jogador') AS name,a.stars AS balance,
-           COALESCE(SUM(d.earned + CASE WHEN d.progress->>'weeklyBoss'='1' THEN $3::int ELSE 0 END),0) AS earned
+           COALESCE(SUM(d.earned + CASE WHEN d.progress->>'weeklyBoss'='1' THEN $3::int ELSE 0 END + CASE WHEN d.day_key>=$4 THEN (CASE WHEN d.progress->>'carpinarBonus'='1' THEN 1 ELSE 0 END + CASE WHEN d.progress->>'sleepBonus'='1' THEN 1 ELSE 0 END + CASE WHEN d.progress->>'gtBonus'='1' THEN 1 ELSE 0 END) ELSE 0 END),0) AS earned
     FROM natal_alpha_accounts a
     JOIN users u ON u.jid=a.jid
     JOIN stats s ON s.jid=a.jid AND s.class_applied=TRUE
@@ -432,7 +456,7 @@ export async function readNatalRanking(c,{now=Date.now()}={}){
     GROUP BY a.jid,u.push_name,a.stars
    ) totals
    ORDER BY earned DESC,name ASC,jid ASC
-   LIMIT 50`,[natalDay(NATAL_START),natalDay(Math.min(now,NATAL_END-1)),NATAL_MISSIONS.find(m=>m.bonus).stars])
+   LIMIT 50`,[natalDay(NATAL_START),natalDay(Math.min(now,NATAL_END-1)),NATAL_MISSIONS.find(m=>m.id==='weeklyBoss').stars,NATAL_ACTIVITY_BONUS_START])
  return rows.map(r=>{
   const name=String(r.name||'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,80)
   return {position:Number(r.position),name:!name||/\d{8,}|@(?:s\.whatsapp\.net|lid|g\.us)|^\+?[\d\s().-]{8,}$/i.test(name)?'Jogador':name,earned:Number(r.earned),balance:Number(r.balance)}
@@ -442,7 +466,9 @@ export async function readNatalStatus(c,jid,{now=Date.now()}={}){
  const a=(await c.query('SELECT * FROM natal_alpha_accounts WHERE jid=$1',[jid])).rows[0]||{stars:0,purchases:{},holdings:{},activations:[]}
  const d=(await c.query('SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2',[jid,natalDay(now)])).rows[0]
  const registered=new Set((await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[products.filter(p=>p.itemId).map(p=>p.itemId)])).rows.map(r=>r.id))
- return {phase:natalPhase2Open(now)?'second':now>=NATAL_PHASE2_END?'closed':natalPhase(now),...(natalPhase2Open(now)?{phase2Products:natalPhase2Catalog({now,enabled:true}).map(({id,name,price,limit,detail})=>({id,name,price,limit,detail}))}:{}),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,bonusToday:Math.min(1,Number(d?.progress?.weeklyBoss)||0)*10,missions:natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>!m.bonus),weeklyBoss:{...natalMissionStatus(d?.progress||{}).find(m=>m.bonus)},purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
+ const activityBonuses=natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>m.activityBonus)
+ const activityBonusToday=activityBonuses.filter(m=>m.completed).reduce((sum,m)=>sum+m.stars,0)
+ return {phase:natalPhase2Open(now)?'second':now>=NATAL_PHASE2_END?'closed':natalPhase(now),...(natalPhase2Open(now)?{phase2Products:natalPhase2Catalog({now,enabled:true}).map(({id,name,price,limit,detail})=>({id,name,price,limit,detail}))}:{}),stars:Number(a.stars),earnedToday:Number(d?.earned||0),dailyLimit:NATAL_DAILY_LIMIT,bonusToday:Math.min(1,Number(d?.progress?.weeklyBoss)||0)*10+activityBonusToday,activityBonusToday,activityBonuses,missions:natalMissionStatus(d?.progress||{},natalDay(now)).filter(m=>!m.bonus),weeklyBoss:{...natalMissionStatus(d?.progress||{}).find(m=>m.bonus)},purchases:a.purchases,holdings:a.holdings,activations:a.activations.filter(x=>Number(x.endsAt)>now),products:products.filter(p=>!p.itemId||registered.has(p.itemId)),limits:NATAL_GROUP_LIMITS}
 }
 export async function natalMultiplier(c,jid,effect,{now=Date.now(),enabled=false}={}){
  if(!enabled||!canonicalJid(jid))return 1

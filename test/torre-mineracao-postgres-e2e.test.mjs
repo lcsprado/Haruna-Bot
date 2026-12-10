@@ -97,6 +97,7 @@ test('mineração: PostgreSQL REAL em banco efêmero e privado', {skip:!enabled}
    await t.test('Raidade, Carpinar, Dormir não podem coexistir com mineração',async()=>{
      const started=await store.startMiningExpedition(db,{jid,pickaxeId:'madeira',key:'test-start-00000001'})
      assert.ok(started.id)
+      assert.equal(Number((await store.getMiningStatus(db,jid)).policy_version),6)
      assert.equal(await uses('madeira'),11)
      const status=await store.getMiningStatus(db,jid)
      assert.equal(status.ready,false)
