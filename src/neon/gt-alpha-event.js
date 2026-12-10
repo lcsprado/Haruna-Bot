@@ -1,6 +1,7 @@
 // GT Alpha Bot: somente o carro equipado às 20h30 entra nas três provas automáticas.
 import {db,grantExpInTransaction} from './db.js'
 import {rebootEconomyEnabled} from './reboot-economy-policy.js'
+import {debitGtFine,creditGtMonthlyPrizes} from './gt-alpha-financial.js'
 import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {racingDriverLevel,racingTuning,racingModel,RACING_MIN_CONDITION} from './racing-rules.js'
 import {
@@ -139,21 +140,7 @@ function gtFairnessText(rows){
  return rows.length?'\n\n⚖️ *AJUSTES DO GT*\n'+rows.map(p=>
   (p.kind==='warning'?'⚠️ '+p.name+' — advertência':p.kind==='penalty'?'🔻 '+p.name+' — '+p.points+' pts'+(p.fine?' • multa '+money(p.cashDebited??0)+(p.cashDebited<p.fine?' de '+money(p.fine):'')+' • '+p.occurrence+'ª ocorrência do mês':' (reincidência)'):'✅ '+p.name+' — +5 pts de compensação')+' • '+p.reason).join('\n'):''
 }
-async function debitGtFine(c,day,a){
- // The day receipt and wallet debit commit or roll back together.
- if(a.kind!=='penalty'||!a.fine||a.policy==='monthly-v1')return
- const wallet=(await c.query('SELECT cash FROM wallets WHERE jid=$1 FOR UPDATE',[a.jid])).rows[0]
- if(!wallet)throw Error('Carteira ausente na multa GT')
- const cash=Number(wallet.cash)
- if(!Number.isSafeInteger(cash))throw Error('Saldo inválido na multa GT')
- const debit=Math.max(0,Math.min(cash,a.fine))
- if(debit>0){
-  const r=await c.query('UPDATE wallets SET cash=cash-$1,updated_at=$2 WHERE jid=$3 AND cash >= $1',[debit,nowSec(),a.jid])
-  if(r.rowCount!==1)throw Error('Falha no débito GT')
-  await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'system',$2,'gt_alpha_fine',$3)",[a.jid,debit,dayKey(day)+':monthly-fine'])
- }
- a.cashDebited=debit;a.uncollected=a.fine-debit;a.policy='monthly-v1'
-}
+
 let decemberReconciled=false
 async function reconcileDecemberDiscipline(){
  if(decemberReconciled||!monthlyOn(gtBrazilDay()))return
@@ -648,14 +635,7 @@ async function settleMonth(month,today){
   const pending=(await c.query("SELECT key FROM trevo_settings WHERE key BETWEEN $1 AND $2 AND value->>'phase'='running' LIMIT 1",[dayKey(month),dayKey(end)])).rows
   if(pending.length)return
   const table=sumWeek(await completedMonthDays(month,c)),paid=[]
-  const raced=table.filter(p=>p.days>0)
-  if(raced.length>=GT_MIN_DRIVERS)for(const [i,p] of raced.slice(0,4).entries()){
-   const amount=GT_MONTHLY_PRIZES[i]
-   const r=await c.query('UPDATE wallets SET cash=cash+$1,updated_at=$2 WHERE jid=$3',[amount,nowSec(),p.jid])
-   if(r.rowCount!==1)throw Error('Carteira ausente na premiação mensal GT')
-   await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'gt_alpha_monthly',$3)",[p.jid,amount,monthKey(month)+':place:'+String(i+1)])
-   paid.push({jid:p.jid,name:p.name,amount})
-  }
+  paid.push(...await creditGtMonthlyPrizes(c,month,table))
   s.phase='completed';s.month=month;s.closedAt=Date.now();s.standings=table;s.payouts=paid
   addNotice(s,'monthly-result',paid.length?'🏆 *GT ALPHA — RESULTADO MENSAL*\n\n'+paid.map((p,i)=>(i+1)+'º '+gtCleanName(p.name)+' — '+money(p.amount)).join('\n')+'\n\nPrêmios depositados.':'🏁 *GT ALPHA — MÊS ENCERRADO*\nSem dois pilotos com corrida válida.')
  })
