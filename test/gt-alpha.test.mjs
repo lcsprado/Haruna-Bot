@@ -5,7 +5,7 @@ import {
  GT_TRACK_IDS,GT_TIME,GT_GROUP,GT_WEEKLY_PRIZES,GT_MIN_DRIVERS,
  gtBrazilDay,gtWeekStart,gtWeekEnd,gtDayStartMs,gtDayIsSunday,
  gtPoints,gtLeaderboard,gtRunHeats,gtReplayWithEntrant,gtRetractPlayerXp,gtPartialStandings,gtRaceReward,
- GT_RACE_XP_PERCENTS,GT_RACE_CASH_PRIZES,GT_RACE_PILOT_XP
+ GT_RACE_XP_PERCENTS,GT_RACE_CASH_PRIZES,GT_RACE_PILOT_XP,GT_MONTHLY_PRIZES,gtMonthStart,gtMonthEnd,gtMonthlyPenalty
 } from '../src/neon/gt-alpha-rules.js'
 
 const source=path=>readFileSync(new URL('../src/neon/'+path,import.meta.url),'utf8')
@@ -219,4 +219,26 @@ test('reversão pontual de 16/11 é transacional, idempotente e recupera a tabel
  assert.match(src,/await c\.query\('ROLLBACK'\)/)
  // Não altera a rotina do GT das novas datas nem anula a semana já disputada.
  assert.match(src,/const table=closed\?\.standings\|\|sumWeek\(await completedDays\(week\)\)/)
+})
+
+test('GT V2 mensal: calendário, escala de multas e recibos históricos',()=>{
+ assert.equal(gtMonthStart('2026-12-31'),'2026-12-01')
+ assert.equal(gtMonthEnd('2026-12-01'),'2026-12-31')
+ assert.equal(gtMonthEnd('2028-02-01'),'2028-02-29')
+ assert.equal(gtMonthEnd('2027-02-01'),'2027-02-28')
+ assert.deepEqual(GT_MONTHLY_PRIZES,[250000,150000,75000,35000])
+ const prior=[]
+ for(let n=1;n<=7;n++){
+  assert.deepEqual(gtMonthlyPenalty('x',prior),{occurrence:n,points:-5*Math.min(n,5),fine:10000*Math.min(n,5)})
+  prior.push({day:'2026-12-0'+n,fairness:[{jid:'x',kind:n===1?'warning':'penalty'},{jid:'x',kind:'compensation'}]})
+ }
+ assert.deepEqual(gtMonthlyPenalty('other',prior),{occurrence:1,points:-5,fine:10000})
+ assert.deepEqual(gtMonthlyPenalty('x',[]),{occurrence:1,points:-5,fine:10000})
+ const src=source('gt-alpha-event.js')
+ assert.match(src,/await debitGtFine\(c,day,a\)/)
+ assert.match(src,/gt_alpha_fine/)
+ assert.match(src,/gt_alpha_monthly/)
+ assert.match(src,/monthly-v1/)
+ assert.match(src,/await mutate\(monthKey\(month\)/)
+ assert.match(src,/!gttabela mes/)
 })
