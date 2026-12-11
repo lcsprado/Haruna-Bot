@@ -273,10 +273,12 @@ async function consumeRouletteAttemptV2(client,jid,now=Date.now()){
   const key='roulette-hourly-v2';
   const state=await loadGame(client,jid,key);
   const attempts=(Array.isArray(state?.attempts)?state.attempts:[])
-    .map(Number).filter(ts=>Number.isFinite(ts)&&ts<=now&&ts>now-V2_ROULETTE.rollingWindowMs);
+    .map(Number).filter(ts=>Number.isFinite(ts)&&ts<=now&&ts>now-V2_ROULETTE.rollingWindowMs).sort((a,b)=>a-b);
   if(attempts.length>=V2_ROULETTE.maxRoundsPerHour){
-    const minutes=Math.max(1,Math.ceil((attempts[0]+V2_ROULETTE.rollingWindowMs-now)/60000));
-    throw new Error('Roleta V2: limite de 20 apostas em 60 minutos. Tente novamente em '+minutes+' min.');
+    // Keep existing timestamps at cutover, including usage over the new quota.
+    const nextSlot=attempts[attempts.length-V2_ROULETTE.maxRoundsPerHour];
+    const minutes=Math.max(1,Math.ceil((nextSlot+V2_ROULETTE.rollingWindowMs-now)/60000));
+    throw new Error('Roleta V2: limite de '+V2_ROULETTE.maxRoundsPerHour+' apostas em 60 minutos. Tente novamente em '+minutes+' min.');
   }
   attempts.push(now);
   await saveGame(client,jid,key,{attempts});

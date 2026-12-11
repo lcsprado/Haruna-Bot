@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 10/12 — Limite de roleta V2: correção atualizada para 5/60min (candidato)
+- Proprietário solicitou correção. SHA live #532 ainda usa 20/60min. Reaplicado somente o patch de política e relógio do #509 sobre HEAD atual, preservando alterações intermediárias em games.js e política. Cota móvel compartilhada individual/coletiva, inclusive Web pelo mesmo backend; histórico de tentativas preservado, próxima vaga correta quando já acima do limite, sem alterar probabilidades, pagamentos ou valores apostados. Testes do #509 transplantados (arquivo base idêntico). Nova CI pendente. Proposta de moeda fictícia analisada separadamente, não implementada nem creditada; avaliar isolamento, ausência de conversão e proteção contra aposta compulsiva. Sem alteração produtiva nesta etapa.
+
 ## 10/12 — Painel geral #532 live e primeira consulta confirmada
 - Render dep-dcdkrnvlot8c738r403g live às 22h12m32s BRT, SHA 01f3c937548c25fbadd27adf68d3c294d8752daf. Proprietário apresentou resposta real da opção de missões diárias, com seis linhas e uma incompleta. Confirmação funcional de leitura do menu, não de escrita. Escopo atual limitado ao quadro daily_missions; Natal possui armazenamento separado e não está integrado ao admin. Proposta de opção separada para missões sazonais, ainda sem alteração nem autorização expressa para publicação. Não fabricar vitórias reais nem duplicar resgates. Sem ajuste individual efetuado nesta etapa.
 
