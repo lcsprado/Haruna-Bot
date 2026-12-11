@@ -5,6 +5,9 @@ on:
     paths:
       - 'src/neon/db.js'
       - 'src/neon/index.js'
+      - 'src/neon/web-api.js'
+      - 'src/neon/v2-web-summon-award.js'
+      - 'test/v2-web-summon-award.test.mjs'
       - 'test/bulk-raid-pet-summons-20261105.test.mjs'
       - '.github/workflows/raid-pet-bulk-validation.yml'
   push:
@@ -32,3 +35,33 @@ jobs:
           node --check test/bulk-raid-pet-summons-20261105.test.mjs
       - name: Verify bulk summon transaction and reward invariants
         run: node --test test/bulk-raid-pet-summons-20261105.test.mjs
+
+  web-summon-postgres:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: alpha_web_summon_ci
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_web_summon_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://alpha_ci:disposable_only@127.0.0.1:5432/alpha_web_summon_ci
+      ALPHA_WEB_SUMMON_PG_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --check src/neon/web-api.js && node --test test/v2-web-summon-award.test.mjs

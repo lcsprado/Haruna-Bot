@@ -11,6 +11,7 @@ import {runInventoryTransaction} from './inventory-transaction.js'
 import {assertV2MarketListing,v2MarketQuantityLimit} from './reboot-assets-policy.js'
 import {PET_COLLARS,MYTHIC_COLLAR,MYTHIC_COLLAR_FEE,MYTHIC_COLLAR_MATERIALS,petCollar,seedPetCollars} from './pet-collars.js'
 import {nextScheduledSummon} from './pet-summon-schedule.js'
+import {claimV2WebSummonAward} from './v2-web-summon-award.js'
 import {requireVerifiedAdminWalletJid} from './admin-wallet-identity.js'
 import {claimFirst500Title,transferFirst500Title} from './first-level-500-title.js'
 import {VITAL_PETS,resolveVitalTeam,applyVitalCombatHp,restoreVitalPersistentHp,vitalPulseHeal,VITAL_TEAM_BONUS} from './vital-pets.js'
@@ -6059,7 +6060,7 @@ db.query("SELECT 1 FROM pet_collection WHERE jid=$1 AND species='dragao_corrompi
 return {active:used.rowCount===0,alreadyOwned:existing.rowCount>0}
 }
 
-async function summonLegendaryPetTx(client,jid,altar){
+async function summonLegendaryPetTx(client,jid,altar,{source='native'}={}){
 if(classesOnlyRebootEnabled()){
  const player=(await client.query('SELECT level FROM users WHERE jid=$1 FOR UPDATE',[jid])).rows[0]
  const wins=(await client.query("SELECT COUNT(*)::int AS n FROM transactions WHERE to_jid=$1 AND type='minigame' AND note=$2",[jid,'raid_'+altar.raidLevel])).rows[0]
@@ -6107,7 +6108,8 @@ const v2Award=classesOnlyRebootEnabled()&&altar.materialId==='nucleo_alpha_corro
   :null
 const v2AwardSpecies=v2Award?.state==='pending'&&v2Award?.species==='guardiao_nucleo_vital'
   ?'guardiao_nucleo_vital':null
-const forcedSpecies=v2AwardSpecies||scheduled?.forcedSpecies||(sphinxActive?'esfinge_mares':(specialGuaranteeActive?'dragao_corrompido':String(forcedRow?.value?.species||'')))
+const webAwardSpecies=await claimV2WebSummonAward(client,{enabled:classesOnlyRebootEnabled(),source,jid,altar})
+const forcedSpecies=webAwardSpecies||v2AwardSpecies||scheduled?.forcedSpecies||(sphinxActive?'esfinge_mares':(specialGuaranteeActive?'dragao_corrompido':String(forcedRow?.value?.species||'')))
 let chosen=altar.pets.find(p=>p.species===forcedSpecies)||null
 if(v2AwardSpecies&&chosen?.species===v2AwardSpecies){
  await client.query("UPDATE trevo_settings SET value=value||$2::jsonb,updated_at=EXTRACT(EPOCH FROM NOW())::bigint WHERE key=$1",
@@ -6188,6 +6190,15 @@ return summonLegendaryPetTx(client,jid,altar)
 })
 }
 
+export async function summonLegendaryPetWeb(jid,materialId){
+ await ensureUser(jid)
+ const altar=LEGENDARY_PET_SUMMONS.find(x=>x.materialId===String(materialId||''))
+ if(!altar)throw new Error('Material de invocação inválido.')
+ return transaction(async client=>{
+  await client.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
+  return summonLegendaryPetTx(client,jid,altar,{source:'web'})
+ })
+}
 export const LEGENDARY_PET_BULK_LIMIT=30
 export async function summonLegendaryPetsBulk(jid,materialId,requested='todos'){
 await ensureUser(jid)

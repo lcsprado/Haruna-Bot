@@ -21,7 +21,7 @@ import {
   petStyleLabel, getEquipmentInfo, equipmentStatsAtLevel, getDoubleRewardEvent, getLuckyBoxEvent,
   claimDaily, work, deposit, withdraw, buyItem, sellItem, equipItem, upgradeEquipment, listStarForgeWeapons, forgeWeaponStar,
   usePotion, usePetPotion, usePetEnergyItem, adoptPet, selectPet, renamePet, petAction,
-  setPetTeam, summonLegendaryPet, getPetCollarCatalog,buyPetCollar,craftPetCollar,equipPetCollar,getCombatProfile,calculateCombatEquipment, setPlayerClass, getGroupSettings, resolvePlayerSleep, petTeamSynergy,
+  setPetTeam, summonLegendaryPetWeb, getPetCollarCatalog,buyPetCollar,craftPetCollar,equipPetCollar,getCombatProfile,calculateCombatEquipment, setPlayerClass, getGroupSettings, resolvePlayerSleep, petTeamSynergy,
   transfer, battle, petDuel, dungeon, robPlayer,
   createMarketListing, listMarket, buyMarketListing, cancelMarketListing,
   openLootBoxes, openLuckyBoxes, sellDuplicateEquipment, sellItemsBatch,
@@ -1378,7 +1378,7 @@ async function runAction(session,name,body={}){
     case 'pet.collar.equip': return equipPetCollar(jid,positiveInt(body.petId,'Pet'),String(body.itemId||''))
     case 'pet.collar.remove': return equipPetCollar(jid,positiveInt(body.petId,'Pet'),null)
     case 'pet.team': return setPetTeam(jid,Array.isArray(body.petIds)?body.petIds:[],body.replaceAll!==false)
-    case 'pet.summon': return summonLegendaryPet(jid,String(body.materialId||''))
+    case 'pet.summon': return summonLegendaryPetWeb(jid,String(body.materialId||''))
 
     case 'raid.create': return createRaid(requireGroup(session),jid,String(body.name||'Jogador'),positiveInt(body.level,'Nível',WEB_RAID_MAX_LEVEL))
     case 'raid.join': return joinRaid(requireGroup(session),jid,String(body.name||'Jogador'),body.level==null?null:positiveInt(body.level,'Nível',WEB_RAID_MAX_LEVEL))
