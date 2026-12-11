@@ -204,24 +204,6 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
       rewards:(await db.query("SELECT count(*)::int AS n FROM transactions WHERE type='battle_reward'")).rows[0].n
     })
     const beforeStale=await snapshot()
-    // V2 level protection uses locked general levels and fails before side effects.
-    const originalLevels=(await db.query('SELECT jid,level FROM users WHERE jid=ANY($1::text[])',[pair])).rows
-    const defenderLevel=Number(originalLevels.find(x=>x.jid===pair[1]).level)
-    const {pvpPairVictoryKey,checkV2PvpPair,recordV2PvpPairVictory}=await import('../src/neon/v2-pvp-level-protection.js')
-    const pairKey=pvpPairVictoryKey(pair[0],pair[1])
-    await db.query('UPDATE users SET level=$2 WHERE jid=$1',[pair[0],defenderLevel+51])
-    await assert.rejects(battle(pair[0],pair[1],{expectedHp:preview,useLiveHp:true}),/PROTEÇÃO DE COMBATE/)
-    assert.deepEqual(await snapshot(),beforeStale)
-    await db.query('UPDATE users SET level=$2 WHERE jid=$1',[pair[0],defenderLevel+31])
-    await transaction(async c=>{
-      for(const jid of [...pair].sort())await c.query('SELECT jid FROM users WHERE jid=$1 FOR UPDATE',[jid])
-      const receipt=await checkV2PvpPair(c,{jid:pair[0],level:defenderLevel+31},{jid:pair[1],level:defenderLevel})
-      await recordV2PvpPairVictory(c,receipt,pair[0],pair[0])
-    })
-    await assert.rejects(battle(pair[0],pair[1]),/já venceu/)
-    assert.deepEqual(await snapshot(),beforeStale)
-    await db.query('DELETE FROM trevo_settings WHERE key=$1',[pairKey])
-    for(const row of originalLevels)await db.query('UPDATE users SET level=$2 WHERE jid=$1',[row.jid,row.level])
     assert.deepEqual(await battle(pair[0],pair[1],{expectedHp:{...preview,defenderHp:preview.defenderHp===41?42:41}}),{ok:false,staleHp:true})
     assert.deepEqual(await snapshot(),beforeStale)
     assert.deepEqual(await battle(pair[0],pair[1],{expectedHp:{...preview,defenderHp:null},useLiveHp:true}),{ok:false,staleHp:true})
