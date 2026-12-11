@@ -376,10 +376,19 @@ new Promise(resolve=>{const timer=setTimeout(resolve,2500);timer.unref?.()})
 ;(async()=>{
 let completed=false
 let pendingFirst=first
-let totalDamage=0,petDamage=0,petSkillHealing=0,petSkillUses=0,vitalHealing=0,vitalUses=0,bossCrits=0,attacks=0,heals=[],petHeals=[],petName=null,petBonus=null,petExitWarned=false,petFaintWarned=false,lastPetHealNoticeAt=0
+let totalDamage=0,petDamage=0,petSkillHealing=0,petSkillUses=0,vitalHealing=0,vitalUses=0,bossCrits=0,attacks=0,heals=[],petHeals=[],petName=null,petBonus=null,petExitWarned=false,petFaintWarned=false,petReportSent=false,petEnergyUses=0
 let sessionMode=null,sessionEndsAt=0
 const petHealTally=new Map()
+const petEnergyTally=new Map()
 const petHealSummary=()=>[...petHealTally].map(([pet,v])=>`\n🐾 *${pet}*: autocuras: *${v.count}* • ${[...v.potions].map(([p,n])=>`${p} ×${n}`).join(', ')}`).join('')
+const petCareReport=()=>{
+if(petReportSent||(!petHeals.length&&!petEnergyUses))return ''
+petReportSent=true
+return '\n\n🐾🧪 *BOLETIM FINAL DOS PETS — '+String(name||'Jogador')+'*'+
+(petHeals.length?'\n🧪 Poções usadas: *'+petHeals.length+'*'+petHealSummary():'')+
+(petEnergyUses?'\n⚡ Energéticos usados: *'+petEnergyUses+'*'+[...petEnergyTally].map(([pet,count])=>'\n🐾 '+pet+': '+count+' energético(s)').join(''):'')
+}
+
 try{
 for(let i=0;;i++){
 if(!runner.active||bossSessions.get(key)!==runner){completed=true;return}
@@ -428,26 +437,22 @@ tally.count++
 tally.potions.set(potion,(tally.potions.get(potion)||0)+1)
 petHealTally.set(pet,tally)
 petFaintWarned=false
-// Mostra que a cura realmente ocorreu, sem disparar aviso a cada golpe.
-if(Date.now()-lastPetHealNoticeAt>=45000){
-lastPetHealNoticeAt=Date.now()
-await reply('🐾🧪 *AUTOCURA DO PET!*\n\n🐾 '+pet+
-'\n💚 +'+Number(r.autoPetHeal.heal||0).toLocaleString('pt-BR')+' HP'+
-'\n❤️ HP atual: *'+Number(r.autoPetHeal.hp).toLocaleString('pt-BR')+'/'+Number(r.autoPetHeal.maxHp).toLocaleString('pt-BR')+'*'+
-'\n🧪 '+potion+
-(Number.isFinite(Number(r.autoPetHeal.remaining))?' • Restam: '+r.autoPetHeal.remaining:'')+
-'\n⚔️ Combate automático continua.')
+// Autocuras preventivas são silenciosas. Só uma queda real com retorno merece aviso.
+if(Number(r.autoPetHeal.before)===0){
+await reply('💔 *'+pet+' caiu no Boss!*\n🧪 Foi recuperado automaticamente e voltou ao combate.')
 }
 }
 if(r.autoPetEnergy){
 petExitWarned=false
-await reply(`⚡ *ENERGIA DO PET RECARREGADA AUTOMATICAMENTE!*\n\n🐾 ${r.autoPetEnergy.petName}\n🔋 Energia: *${r.autoPetEnergy.before} → ${r.autoPetEnergy.max}*\n📦 Energéticos restantes: *${r.autoPetEnergy.remaining}*\n⚔️ Combate automático continua.`)
+petEnergyUses++
+const energyPet=String(r.autoPetEnergy.petName||r.pet?.name||'Pet')
+petEnergyTally.set(energyPet,(petEnergyTally.get(energyPet)||0)+1)
 }
 if(r.petUnavailableReason==='energy'&&!petExitWarned){
 petExitWarned=true
 await reply('⚡ Seu pet ficou sem energia e saiu do combate. Você continuará atacando sozinho, sem o bônus dele.')
 }
-if((r.petUnavailableReason==='hp'||r.petFainted)&&!r.autoPetHeal&&!petFaintWarned){
+if((r.petUnavailableReason==='hp'||r.petFainted)&&!r.autoPetHeal&&!r.petSwitch&&!petFaintWarned){
 petFaintWarned=true
 await reply('💔 Seu pet ficou sem HP e saiu do combate. Você continuará atacando sozinho. Use *!descansar* depois para recuperar a vida dele.')
 }
@@ -578,7 +583,7 @@ return
 await new Promise(resolve=>setTimeout(resolve,delayMs))
 }
 completed=true
-await reply(`⚔️ *SESSÃO DE BOSS CONCLUÍDA!*\n\n🥊 Ataques: *${attacks}*\n💥 Dano causado: *${totalDamage.toLocaleString('pt-BR')}*${petName?`\n🐾 Bônus de ${petName}: *(+${petDamage.toLocaleString('pt-BR')} bônus pet)* — ${petBonus}`:''}${petExitWarned?'\n⚡ O pet saiu ao ficar sem energia; o combate continuou sem bônus.':''}${petFaintWarned?'\n💔 O pet ficou sem HP; o combate continuou sem ele.':''}${petSkillUses?`\n💚 Skill de cura do pet: *${petSkillUses}x* • *+${petSkillHealing.toLocaleString('pt-BR')} HP*`:''}${vitalUses?`\n🧬 Coração Eterno: *${vitalUses}x* • *+${vitalHealing.toLocaleString('pt-BR')} HP*`:''}${bossCrits?`\n💢 Críticos recebidos do Boss: *${bossCrits}*`:''}${heals.length?`\n🧪 Curas automáticas usadas: *${heals.length}*`:''}${petHeals.length?`\n🐾🧪 *Boletim de autocura (${petHeals.length} uso(s))*:${petHealSummary()}`:''}\n\nUse *!boss* para ver a situação atual.`)
+await reply(`⚔️ *SESSÃO DE BOSS CONCLUÍDA!*\n\n🥊 Ataques: *${attacks}*\n💥 Dano causado: *${totalDamage.toLocaleString('pt-BR')}*${petName?`\n🐾 Bônus de ${petName}: *(+${petDamage.toLocaleString('pt-BR')} bônus pet)* — ${petBonus}`:''}${petExitWarned?'\n⚡ O pet saiu ao ficar sem energia; o combate continuou sem bônus.':''}${petFaintWarned?'\n💔 O pet ficou sem HP; o combate continuou sem ele.':''}${petSkillUses?`\n💚 Skill de cura do pet: *${petSkillUses}x* • *+${petSkillHealing.toLocaleString('pt-BR')} HP*`:''}${vitalUses?`\n🧬 Coração Eterno: *${vitalUses}x* • *+${vitalHealing.toLocaleString('pt-BR')} HP*`:''}${bossCrits?`\n💢 Críticos recebidos do Boss: *${bossCrits}*`:''}${heals.length?`\n🧪 Curas automáticas usadas: *${heals.length}*`:''}${petCareReport()}\n\nUse *!boss* para ver a situação atual.`)
 }catch(err){
   // Outro jogador pode ter derrotado o Boss entre dois ataques automáticos.
   // O resultado é lido do snapshot liquidado; nunca pagamos novamente aqui.
@@ -617,6 +622,9 @@ await reply(`⚔️ *SESSÃO DE BOSS CONCLUÍDA!*\n\n🥊 Ataques: *${attacks}*\
   await reply('⚠️ Sua sessão de Boss foi interrompida: '+String(err?.message||err))
 }
 finally{
+// All normal exits, manual stop, victory by another player, deadline and interruption.
+// A watchdog replacement is not a completed player session.
+if(!runner.replaced){const report=petCareReport();if(report)await reply(report.trimStart())}
 if(completed&&bossSessions.get(key)===runner){
 await db.query("UPDATE boss_auto_sessions SET status='stopped',updated_at=EXTRACT(EPOCH FROM NOW())::BIGINT WHERE jid=$1 AND boss_id=$2",[jid,bossId])
 .catch(err=>console.error('[Boss Auto] falha ao encerrar sessão persistida',err?.message||err))
@@ -739,6 +747,7 @@ if(!chat.endsWith('@g.us')) continue
 const current=bossSessions.get(jid)
 if(current && current.chat===chat && Date.now()-current.lastProgressAt<60000) continue
 if(current){
+current.replaced=true
 current.active=false
 bossSessions.delete(jid)
 console.warn('[Boss Auto] runner travado/substituído',jid)
@@ -1034,7 +1043,7 @@ const vitalHeals=(r.events||[]).filter(e=>e.type==='vital_pulse')
 const petSwitches=bossEvents.filter(e=>e.petSwitch)
 const deaths=bossEvents.filter(e=>!e.alive)
 const petFalls=bossEvents.filter(e=>e.petFainted)
-if(r.round===1 || r.round%10===0 || deaths.length || revives.length || petSwitches.length || vitalHeals.length){
+if(r.round===1 || r.round%10===0 || deaths.length || revives.length || petSwitches.length || petFalls.length || vitalHeals.length){
 const groupDamage=hitEvents.reduce((a,e)=>a+Number(e.damage||0),0)
 const bossDamage=bossEvents.reduce((a,e)=>a+Number(e.damage||0),0)
 let text=`⚔️ *RAID — RODADA ${r.round}*

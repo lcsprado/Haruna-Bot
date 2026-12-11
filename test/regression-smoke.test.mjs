@@ -126,7 +126,11 @@ test('boss and event combat auto-heal pets like raids',()=>{
   const policy=readFileSync(new URL('../src/neon/pet-potion-auto-policy.js',import.meta.url),'utf8')
   assert.ok(policy.includes('UPDATE inventories SET quantity=quantity-1'),'Boss policy must debit potion in same transaction')
   assert.ok(helper.includes('await persistPet(client,jid,pet)'),'Boss must persist healed pet health')
-  assert.ok(index.includes("🐾🧪 *Boletim de autocura"),'Boss session must announce pet auto-heal')
+  const runner=index.slice(index.indexOf('async function runBossSession('),index.indexOf('let bossAutoWatchdog=null'))
+  assert.ok(runner.includes('BOLETIM FINAL DOS PETS'),'Boss session must report consumed potions at completion')
+  assert.ok(runner.includes('petHealTally.set(pet,tally)'),'Boss must tally actual automatic healing')
+  assert.ok(runner.includes('if(Number(r.autoPetHeal.before)===0)'),'Boss must announce actual falls with recovery')
+  assert.ok(!runner.includes('AUTOCURA DO PET!'),'preventive heals must not flood chat')
 })
 
 
