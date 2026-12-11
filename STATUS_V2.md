@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 10/12 — Painel geral administrativo V2 (candidato #532 ampliado)
+- Proprietário solicitou ampliar painel geral. Mantidas opções existentes saldo, XP, nível, cura, concessão de itens, ajustes e pets; adicionadas consulta paginada de inventário, histórico recente de operações admin e conclusão individual de missão diária vigente mediante prévia e confirmação. Não altera metas, prêmios, claimed ou regras gerais, não fabrica eventos naturais, não reabre dias anteriores; recibo idempotente e auditoria transacional, resgate normal pelo jogador. Integra autorização de invocação Web já preparada. Exclusivo proprietário no privado, identidade canônica validada, sem SQL arbitrário. Conector Aiven confirmou primário, privilégios de tabela existentes, mas default_transaction_read_only=on; nenhuma alteração de permissão. CI anterior do #532 17 success/1 skipped; nova CI pendente. Nenhuma alteração produtiva nesta etapa.
+
 ## 10/12 — Ativação legítima de invocação Web pelo painel privado (candidato)
 - Após recusa read-only do PG Editor, criada opção explícita de autorização no menu privado existente do proprietário, apenas para a própria identidade autenticada. Requer confirmação, nível e vitória manual Raid 60, 100 fragmentos e ausência do pet; não consome materiais nem concede pet. Recibo único e auditoria em transação, sem rearmar após consumo, sem alterar permissões. Proprietário precisará confirmar no WhatsApp privado após publicação. Testes de autorização/isolamento e PostgreSQL adicionados; CI e deploy pendentes. Nenhuma autorização criada em produção.
 

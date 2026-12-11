@@ -11,7 +11,7 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
  const player=async(target)=>{
   const p=await ops.getPlayer(ctx,target)
   set('admin_players',{target:p.jid})
-  await reply('👤 *ADMIN — '+adminName(p.push_name)+' (Nv. '+p.level+')*\n\n1️⃣ Adicionar saldo\n2️⃣ Remover saldo\n3️⃣ Adicionar EXP\n4️⃣ Alterar nível do personagem\n5️⃣ Curar jogador\n6️⃣ Dar item\n7️⃣ Resetar / ajustar jogador\n8️⃣ Gerenciar pets\n9️⃣ Voltar à lista\n0️⃣ Sair')
+  await reply('👤 *ADMIN — '+adminName(p.push_name)+' (Nv. '+p.level+')*\n\n1️⃣ Adicionar saldo\n2️⃣ Remover saldo\n3️⃣ Adicionar EXP\n4️⃣ Alterar nível do personagem\n5️⃣ Curar jogador\n6️⃣ Dar item\n7️⃣ Resetar / ajustar jogador\n8️⃣ Gerenciar pets\n9️⃣ Voltar à lista\n🔟 Missões diárias\n11 — Consultar inventário\n12 — Histórico administrativo\n0️⃣ Sair')
  }
  const pet=async(target)=>{
   const p=await ops.getPlayer(ctx,target)
@@ -31,6 +31,22 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
   const lines=expected.map(x=>x.next?x.name+': Nv. '+x.level+' → '+x.next.level+' | XP '+x.xp+' → '+x.next.xp+' | HP '+x.hp+' → '+x.next.hp+' | Energia '+x.energy+' → '+x.next.energy:x.name+' — novo pet Nv. '+x.level)
   await reply('⚠️ *CONFIRMAR AJUSTE DE PETS*\nJogador: *'+adminName(p.push_name)+'*\n\n'+lines.join('\n')+'\n\n1️⃣ Confirmar\n2️⃣ Cancelar')
  }
+ const missions=async(target)=>{
+  const r=await ops.missions(ctx,target)
+  const eligible=r.rows.filter(m=>!m.claimed&&m.progress<m.target)
+  set('admin_v2_mission_select',{target,today:r.today,eligible})
+  await reply('📋 *MISSÕES — '+r.today+'*\n'+r.rows.map(m=>adminName(m.title)+' — '+m.progress+'/'+m.target+(m.claimed?' (resgatada)':'')).join('\n')+'\n\n*Disponíveis para ajuste:*\n'+(eligible.map((m,i)=>(i+1)+'. '+adminName(m.title)).join('\n')||'Nenhuma missão incompleta.')+'\nVOLTAR — jogador')
+ }
+ const inventory=async(target,offset=0)=>{
+  const r=await ops.inventory(ctx,target,offset)
+  set('admin_v2_inventory',{target,offset,more:r.more})
+  await reply('🎒 *INVENTÁRIO*\n'+(r.rows.map(x=>adminName(x.name)+' — '+x.quantity).join('\n')||'Sem itens.')+(offset?'\nANT — anterior':'')+(r.more?'\nPROX — próxima':'')+'\nVOLTAR — jogador')
+ }
+ const audit=async(target)=>{
+  const rows=await ops.audit(ctx,target)
+  set('admin_v2_audit',{target})
+  await reply('📜 *HISTÓRICO ADMINISTRATIVO*\n'+(rows.map(x=>adminName(x.type)+' • '+Number(x.amount||0)+' • '+String(x.created_at)).join('\n')||'Sem registros.')+'\nVOLTAR — jogador')
+ }
  const handle=async(flow,input)=>{
   if(!ctx.isOwner||ctx.isGroup!==false){clearFlow();await reply('⛔ Abra !admin no privado do bot.');return true}
   try{
@@ -43,6 +59,30 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
     if(!n){await reply('Escolha um número da lista.');return true}
     return await player(ids[n-1]),true
    }
+   if(flow.stage==='admin_v2_mission_select'){
+    if(input==='voltar')return await player(target),true
+    const n=adminNumber(input,flow.data.eligible.length)
+    if(!n){await reply('Escolha uma missão incompleta ou VOLTAR.');return true}
+    const expected={...flow.data.eligible[n-1],today:flow.data.today}
+    set('admin_v2_mission_confirm',{target,expected,key:randomUUID()})
+    await reply('⚠️ *CONFIRMAR AJUSTE ADMINISTRATIVO*\n'+adminName(expected.title)+' — '+expected.progress+'/'+expected.target+' → '+expected.target+'/'+expected.target+'\nNão credita prêmios diretamente. O jogador deve resgatar normalmente.\n1️⃣ Confirmar\n2️⃣ Cancelar')
+    return true
+   }
+   if(flow.stage==='admin_v2_mission_confirm'){
+    if(input==='2')return await missions(target),true
+    if(input!=='1'){await reply('Escolha 1 Confirmar ou 2 Cancelar.');return true}
+    const r=await ops.completeMission(ctx,target,flow.data.expected,flow.data.key)
+    clearFlow()
+    await reply('✅ Ajuste administrativo registrado: '+r.before+' → '+r.after+'. O jogador pode resgatar pelo comando normal.')
+    return true
+   }
+   if(flow.stage==='admin_v2_inventory'){
+    if(input==='voltar')return await player(target),true
+    if(input==='ant'&&offset>0)return await inventory(target,Math.max(0,offset-15)),true
+    if(input==='prox'&&more)return await inventory(target,offset+15),true
+    await reply('Use ANT, PROX ou VOLTAR.');return true
+   }
+   if(flow.stage==='admin_v2_audit')return await player(target),true
    if(flow.stage==='admin_v2_pet_action'){
     if(input==='9')return await player(target),true
     if(input==='5'&&target===ctx.actor){set('admin_v2_web_summon_confirm',{target});await reply('⚠️ *AUTORIZAR INVOCAÇÃO ADMINISTRATIVA*\nQuimera Rubra • Raid 60 • somente Web • uso único.\nCusto na invocação: 100 fragmentos.\n1️⃣ Confirmar\n2️⃣ Cancelar');return true}
@@ -95,5 +135,5 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
    return true
   }
  }
- return {roster,player,pet,handle}
+ return {roster,player,pet,missions,inventory,audit,handle}
 }

@@ -6768,6 +6768,9 @@ if(flow.stage==='admin_players'){
 if(input==='9') return await (privateV2Admin?adminV2Menu.roster():adminMainMenu()),true
 if(flow.data?.target&&!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado.');return true}
 if(input==='8'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.pet(flow.data.target),true
+if(input==='10'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.missions(flow.data.target),true
+if(input==='11'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.inventory(flow.data.target),true
+if(input==='12'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.audit(flow.data.target),true
 const actions={1:'addsaldo',2:'remsaldo',3:'addexp',4:'setnivel',5:'curar',6:'daritem',7:'resetplayer'}
 const action=actions[input]
 if(!action){
