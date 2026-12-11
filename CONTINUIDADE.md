@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 11/12 — Incidente de indisponibilidade, recuperação iniciada (09h55 BRT)
+- Proprietário relatou bot parado. Render oficial free, não suspenso, autoDeploy=no, último #532 live. Última linha runtime 08h12m27s BRT; último update Raidlote 08h13m07s. Métricas cessam após 08h10–15; memória cerca de 122–135 MB ante 512 MiB e CPU baixa antes da interrupção. Sem eventos Render de falha na janela consultada, causa exata não confirmada; possível hibernação/interrupção de instância gratuita. Logs anteriores contêm bad decrypt de app-state e deadlock pontual, mas houve envio posterior, sem prova de causalidade. Aiven acessível, sem sessões runtime visíveis, 3 Raidlotes running, nenhuma mineração/Cerco ativo. HEAD 67b6415bc06cb843185b4f25b770b7ea580345ad comparado com #532 live: apenas três Markdown diferentes. Redeploy de recuperação autorizado pelo pedido, dep-dcdv5h7f3r2c73emfcig iniciado 09h55m32s BRT, sem código novo, sem alteração de dados ou autenticação. PR #533 não publicado. Próximo: confirmar live, conexão WA, lock exclusivo e retomada real das atividades; não compensar sem auditoria.
+
 ## 10/12 — Painel geral #532 live e primeira consulta confirmada
 - Render dep-dcdkrnvlot8c738r403g live às 22h12m32s BRT, SHA 01f3c937548c25fbadd27adf68d3c294d8752daf. Proprietário apresentou resposta real da opção de missões diárias, com seis linhas e uma incompleta. Confirmação funcional de leitura do menu, não de escrita. Escopo atual limitado ao quadro daily_missions; Natal possui armazenamento separado e não está integrado ao admin. Proposta de opção separada para missões sazonais, ainda sem alteração nem autorização expressa para publicação. Não fabricar vitórias reais nem duplicar resgates. Sem ajuste individual efetuado nesta etapa.
 
