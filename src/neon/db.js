@@ -6109,8 +6109,8 @@ const v2Award=classesOnlyRebootEnabled()&&altar.materialId==='nucleo_alpha_corro
 const v2AwardSpecies=v2Award?.state==='pending'&&v2Award?.species==='guardiao_nucleo_vital'
   ?'guardiao_nucleo_vital':null
 const webAwardSpecies=await claimV2WebSummonAward(client,{enabled:classesOnlyRebootEnabled(),source,jid,altar})
-const forcedSpecies=webAwardSpecies||v2AwardSpecies||scheduled?.forcedSpecies||(sphinxActive?'esfinge_mares':(specialGuaranteeActive?'dragao_corrompido':String(forcedRow?.value?.species||'')))
-let chosen=altar.pets.find(p=>p.species===forcedSpecies)||null
+const forcedSpecies=v2AwardSpecies||scheduled?.forcedSpecies||(sphinxActive?'esfinge_mares':(specialGuaranteeActive?'dragao_corrompido':String(forcedRow?.value?.species||'')))
+let chosen=altar.pets.find(p=>p.species===(webAwardSpecies||forcedSpecies))||null
 if(v2AwardSpecies&&chosen?.species===v2AwardSpecies){
  await client.query("UPDATE trevo_settings SET value=value||$2::jsonb,updated_at=EXTRACT(EPOCH FROM NOW())::bigint WHERE key=$1",
   [v2AwardKey,JSON.stringify({state:'consumed',consumedAt:Date.now()})])
