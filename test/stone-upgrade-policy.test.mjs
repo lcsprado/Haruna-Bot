@@ -45,3 +45,23 @@ test('aviso Web→WA usa recibo confirmado, mostra três resultados e não expõ
  assert.equal(make('unknown',5),null)
  assert.equal(make('success',7),null)
 })
+
+import {readFileSync} from 'node:fs'
+import {planStoneApplication} from '../src/neon/enchantment-stones-catalog.js'
+test('aplicação Web preserva 3 slots, 2 percentuais e substituição superior da mesma família',()=>{
+ const rows=[{stone_id:'pedra_forca_alpha',quantity:1},{stone_id:'pedra_precisao_alpha',quantity:1},{stone_id:'pedra_furia_alpha',quantity:1}]
+ assert.deepEqual(planStoneApplication(rows,'pedra_forca_lendaria_alpha'),{replaceId:'pedra_forca_alpha',totalAfter:3})
+ assert.equal(planStoneApplication(rows,'pedra_potencia_alpha'),null)
+ assert.deepEqual(planStoneApplication([],'pedra_forca_alpha'),{replaceId:null,totalAfter:1})
+})
+test('Web aplica sob identidade autenticada, snapshot e recibo transacional; interface mostra slots livres',()=>{
+ const api=readFileSync(new URL('../src/neon/web-api.js',import.meta.url),'utf8'),backend=readFileSync(new URL('../src/neon/enchantments-alpha.js',import.meta.url),'utf8'),web=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ assert.ok(api.includes('listWebEnchantOptions(session.jid,'))
+ assert.ok(api.includes("case 'stone.apply': return applyWebEnchant(jid,body)"))
+ assert.ok(backend.includes('enchantmentSnapshot(current)!==web.snapshot'))
+ assert.ok(backend.includes("prior.receipt?.kind!=='application'"))
+ assert.ok(backend.includes('JSON.stringify(receipt)'))
+ assert.ok(web.includes('data-enchant-apply'))
+ assert.ok(web.includes('slots ocupados'))
+ assert.ok(web.includes('será perdida definitivamente'))
+})

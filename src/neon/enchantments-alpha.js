@@ -2,7 +2,7 @@
 import {db, getEquipmentInfo, equipmentStatsAtLevel, getEquipmentStarLevels} from './db.js'
 import {assertRebootItemAllowed,classesOnlyRebootEnabled,isRebootCollabItemId} from './reboot-classes-policy.js'
 
-import {randomInt,randomUUID} from 'node:crypto'
+import {randomInt,randomUUID,createHash} from 'node:crypto'
 import {stoneLevels,stoneLevelValue,stoneRowValue,stoneUpgradeQuote,stoneUpgradeOutcome,stoneLevelLabel} from './stone-upgrade-policy.js'
 import {STONES,planStoneApplication,isPercentageStoneStat,limitStoneAttributePercent} from './enchantment-stones-catalog.js'
 export {STONES}
@@ -85,7 +85,10 @@ export async function getEquippedEnchants(queryable,jid,itemIds=[]){
   out.attackPct=result.rows.some(row=>row.stone_id===sealId)?0.05:0
   return out
 }
-async function applyStone(jid,stoneId,itemId,expectedReplaceId=null){
+export function enchantmentSnapshot(rows){
+ return createHash('sha256').update(JSON.stringify(rows.map(r=>[String(r.stone_id),stoneLevels(r)]).sort((a,b)=>a[0].localeCompare(b[0])))).digest('hex')
+}
+async function applyStone(jid,stoneId,itemId,expectedReplaceId=null,web=null){
   assertRebootItemAllowed(itemId)
   const stone=STONES[stoneId],eq=getEquipmentInfo(itemId)
   if(!stone)throw Error('Pedra de encantamento inválida.')
@@ -93,11 +96,20 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null){
   const c=await db.connect()
   try{
     await c.query('BEGIN')
+    if(web){
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['stone-attempt:'+web.token])
+      const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[web.token])).rows[0]
+      if(prior){
+        if(prior.jid!==jid||prior.receipt?.kind!=='application'||prior.receipt.itemId!==itemId||prior.receipt.stoneId!==stoneId||prior.receipt.snapshot!==web.snapshot||prior.receipt.replaceId!==expectedReplaceId)throw Error('Confirmação inválida.')
+        await c.query('COMMIT');return {...prior.receipt,replayed:true}
+      }
+    }
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant:'+jid+':'+itemId])
     const inv=(await c.query('SELECT item_id,quantity FROM inventories WHERE jid=$1 AND item_id=ANY($2::text[]) AND quantity>0 FOR UPDATE',[jid,[stoneId,itemId]])).rows
     if(!inv.some(x=>x.item_id===stoneId))throw Error('Você não possui essa pedra.')
     if(!inv.some(x=>x.item_id===itemId))throw Error('Você não possui esse equipamento.')
     const current=(await c.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,itemId])).rows
+    if(web&&enchantmentSnapshot(current)!==web.snapshot)throw Error('Encantamentos alterados. Atualize a prévia.')
     const plan=planStoneApplication(current,stoneId)
     if(!plan)throw Error('Sem espaço para encantamento ou substituição por pedra superior da mesma família.')
     if(plan.replaceId!==expectedReplaceId)throw Error('Os encantamentos mudaram. Abra o menu novamente.')
@@ -109,7 +121,10 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null){
     await c.query('UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id=$2',[jid,stoneId])
     await c.query('INSERT INTO equipment_enchantments(jid,item_id,stone_id,quantity) VALUES($1,$2,$3,1) ON CONFLICT(jid,item_id,stone_id) DO UPDATE SET quantity=equipment_enchantments.quantity+1',[jid,itemId,stoneId])
     await c.query('INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$1,0,$2,$3)',[jid,'equipment_enchant',stoneId+':'+itemId+(plan.replaceId?':replace:'+plan.replaceId:'')])
+    const receipt=web?{kind:'application',itemId,stoneId,stoneName:stone.name,itemName:eq.name,replaceId:plan.replaceId,snapshot:web.snapshot}:null
+    if(receipt)await c.query('INSERT INTO equipment_stone_attempts(token,jid,receipt) VALUES($1,$2,$3::jsonb)',[web.token,jid,JSON.stringify(receipt)])
     await c.query('COMMIT')
+    if(receipt)return receipt
     return '✨ *ENCANTAMENTO APLICADO!*\n⚙️ '+eq.name+'\n💎 '+stone.name+' — '+stone.label+'\n✅ Bônus permanente enquanto o equipamento estiver equipado.'
   }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
 }
@@ -145,6 +160,7 @@ export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1
   const removed=plan.replaceId?stoneLevelValue(STONES[plan.replaceId].value,Math.min(...stoneLevels(rows.find(r=>r.stone_id===plan.replaceId)))):0
   const after={...before,[stone.stat]:before[stone.stat]+stone.value-removed}
   if(stone.stat==='damage')after.damage=Math.min(.24,rows.filter(r=>STONES[r.stone_id]?.stat==='damage').reduce((n,r)=>n+stoneRowValue(STONES[r.stone_id].value,r),0)+stone.value-removed)
+  if(['atkPct','defPct','hpPct'].includes(stone.stat))after[stone.stat]=limitStoneAttributePercent(rows.filter(r=>STONES[r.stone_id]?.stat===stone.stat).reduce((n,r)=>n+stoneRowValue(STONES[r.stone_id].value,r),0)+stone.value-removed)
   return {before,after,...plan}
 }
 const statDescriptions={
@@ -184,6 +200,29 @@ async function equipmentChoices(jid,stoneId){
     enchantByItem.get(row.item_id).push(row)
   }
   return eligible.map(r=>({...r,stars:starLevels[r.item_id]||1,preview:previewEquipmentEnchantment(r.item_id,r.level,enchantByItem.get(r.item_id)||[],stoneId,starLevels[r.item_id]||1)})).filter(r=>r.preview)
+}
+export async function listWebEnchantOptions(jid,itemId){
+ if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
+ assertRebootItemAllowed(itemId)
+ const eq=getEquipmentInfo(itemId)
+ if(!eq||!['weapon','armor','helmet','boots'].includes(eq.category))throw Error('Equipamento inválido para encantamento.')
+ const owned=(await db.query('SELECT v.item_id,COALESCE(u.level,1)::int AS level FROM inventories v LEFT JOIN equipment_upgrades u ON u.jid=v.jid AND u.item_id=v.item_id WHERE v.jid=$1 AND v.item_id=$2 AND v.quantity>0',[jid,itemId])).rows[0]
+ if(!owned)throw Error('Equipamento indisponível.')
+ const [stones,enchantResult,stars]=await Promise.all([stoneChoices(jid),db.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2',[jid,itemId]),getEquipmentStarLevels(jid,[itemId])])
+ const rows=enchantResult.rows,snapshot=enchantmentSnapshot(rows)
+ const options=stones.filter(s=>s.categories.includes(eq.category)).flatMap(s=>{
+  const p=previewEquipmentEnchantment(itemId,owned.level,rows,s.id,stars[itemId]||1)
+  if(!p)return []
+  const old=p.replaceId?rows.find(r=>r.stone_id===p.replaceId):null
+  return [{stoneId:s.id,stoneName:s.name,label:s.label,quantity:s.quantity,replaceId:p.replaceId,replaceName:old?STONES[old.stone_id].name:null,replaceLevel:old?Math.min(...stoneLevels(old)):null,before:equipmentStatLine(p.before),after:equipmentStatLine(p.after),totalAfter:p.totalAfter,snapshot,token:randomUUID()}]
+ })
+ return {itemId,itemName:eq.name,usedSlots:rows.reduce((n,r)=>n+Number(r.quantity),0),usedPercentage:rows.filter(r=>isPercentageStoneStat(STONES[r.stone_id]?.stat)).reduce((n,r)=>n+Number(r.quantity),0),options}
+}
+export async function applyWebEnchant(jid,{itemId,stoneId,replaceId,snapshot,token}={}){
+ if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
+ if(typeof itemId!=='string'||typeof stoneId!=='string'||!(replaceId===null||typeof replaceId==='string')||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token))throw Error('Confirmação inválida. Atualize a prévia.')
+ await initEnchantments()
+ return applyStone(jid,stoneId,itemId,replaceId,{snapshot,token})
 }
 async function stoneMenu(jid){
   const stones=await stoneChoices(jid)
@@ -379,7 +418,7 @@ export async function upgradeAppliedStone(jid,{itemId,stoneId,index,level,levels
   await c.query('BEGIN')
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['stone-attempt:'+token])
   const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[token])).rows[0]
-  if(prior){if(prior.jid!==jid)throw Error('Confirmação inválida.');await c.query('COMMIT');return prior.receipt}
+  if(prior){if(prior.jid!==jid||prior.receipt?.kind==='application')throw Error('Confirmação inválida.');await c.query('COMMIT');return prior.receipt}
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant:'+jid+':'+itemId])
   const inv=(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 AND quantity>0 FOR UPDATE',[jid,itemId])).rows[0]
   if(!inv)throw Error('Você não possui mais o equipamento.')
