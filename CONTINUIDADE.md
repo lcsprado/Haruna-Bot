@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 10/12 — Painel geral #532 live e primeira consulta confirmada
+- Render dep-dcdkrnvlot8c738r403g live às 22h12m32s BRT, SHA 01f3c937548c25fbadd27adf68d3c294d8752daf. Proprietário apresentou resposta real da opção de missões diárias, com seis linhas e uma incompleta. Confirmação funcional de leitura do menu, não de escrita. Escopo atual limitado ao quadro daily_missions; Natal possui armazenamento separado e não está integrado ao admin. Proposta de opção separada para missões sazonais, ainda sem alteração nem autorização expressa para publicação. Não fabricar vitórias reais nem duplicar resgates. Sem ajuste individual efetuado nesta etapa.
+
 ## 10/12 — Painel geral #532 homologado e deploy autorizado iniciado
 - Candidato 775e0ff1feaa2de707fbeb950b28e02deeb96a96: 59 workflows success, 1 skipped, zero falhas. Jobs Web-summon-postgres e lote success; isolamento de conta, confirmação, recibos idempotentes e resgate não antecipado validados em PostgreSQL descartável. Squash 01f3c937548c25fbadd27adf68d3c294d8752daf, árvore idêntica d891e8430df7ac591b14601eee00c7aa20255d25. Render oficial dep-dcdkrnvlot8c738r403g iniciado 22h11 BRT por autorização expressa. Antes: dois Raidlotes e uma mineração ativos, nenhum Cerco não concluído, zero autorizações pendentes. Nenhuma escrita direta no banco, nenhum ajuste de jogador executado. Próximo: confirmar live, lock e WA autenticado; proprietário testar !admin no privado e confirmar operações específicas, sem executar ajustes em produção para teste. Rollback #531. Sem mudança frontend.
 
