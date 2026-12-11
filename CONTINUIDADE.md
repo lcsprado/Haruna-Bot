@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 11/12 — PR #534 live (11h26 BRT)
+- Render dep-dce0fpifngtc73b98co0 confirmou live 11h26m20s, SHA 4962c95aec79a02599cd4683b9d6f05e358961a0. Logs pós-deploy nesta consulta: lock exclusivo confirmado, banco conectado confirmado, WhatsApp autenticado ainda não observado. Sem teste real de notificação nem amostra comparável de latência após deploy. PR #533 permanece separado. Próximo: conferir autenticação caso pendente, comportamento natural e latência; não declarar problema de fila resolvido sem medições.
+
 ## 11/12 — PR #534 homologado e publicação iniciada (11h25 BRT)
 - CI do candidato 7b889f3defd38698af80d8b0da264209e699b955: 59 workflows success, 1 skipped, zero falhas, inclusive boletim e smoke tests corrigidos, suites PostgreSQL e comparação integral. Squash 4962c95aec79a02599cd4683b9d6f05e358961a0, árvore idêntica 0840d22a09a6efede5d36eee87c01672eb93b328. Render oficial dep-dce0fpifngtc73b98co0 iniciado 11h25m42s por autorização expressa. Pré-deploy: 4 sessões Boss no snapshot anterior, sem mineração/Cerco; três tentativas Raidlote efetivamente ativas no estado trevo_games, rodadas 26/54/1 com updates recentes; timestamp do job não mede rodada. Rollback #532. Sem Web novo, sem #533, sem alterações de saldo. Latência observada de fila por jogador e transporte; leitura do código confirma serialização por jogador, preservada por segurança, não remover sem testes. Próximo: confirmar live e autenticação, observar respostas reais, verificar retomada. Boletim por runner não sobrevive reinício; não declarar eliminação da lentidão apenas por deploy.
 
