@@ -11,7 +11,7 @@ const span=(text,begin,end)=>{
   assert.ok(finish>start,end+' not found')
   return text.slice(start,finish)
 }
-const helper=span(db,"async function summonLegendaryPetTx(client,jid,altar){","export async function summonLegendaryPet(jid,materialId){")
+const helper=span(db,"async function summonLegendaryPetTx(client,jid,altar,{source='native'}={}){","export async function summonLegendaryPet(jid,materialId){")
 const single=span(db,"export async function summonLegendaryPet(jid,materialId){","export const LEGENDARY_PET_BULK_LIMIT")
 const batch=span(db,"export async function summonLegendaryPetsBulk(jid,materialId,requested='todos'){","export async function adoptPet(){")
 const handler=span(bot,"} else if(['invocarpet','altarpets','altarpets','lojalendaria'].includes(cmd)){","} else if(cmd==='lojaraid'){")
