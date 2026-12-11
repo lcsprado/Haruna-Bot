@@ -1,3 +1,4 @@
+import {reserveRouletteLoss,settleRouletteLoss,rouletteDailyLossCap,rouletteBrazilDay} from '../src/neon/roulette-loss-policy-v2.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,13 +14,14 @@ function fixture(v2=true){
  const games=new Map(),credits=[],stakes=[],balances={alice:100000,bob:100000}
  let clock=1_800_000_000_000,roll=0
  const math=Object.create(Math);math.random=()=>roll
- const d={V2_ROULETTE,Math:math,Date:{now:()=>clock},
+ const d={V2_ROULETTE,reserveRouletteLoss,settleRouletteLoss,Math:math,Date:{now:()=>clock},
   rebootEconomyEnabled:()=>v2,ensureUser:async()=>{},
   assertV2RouletteBet:(amount,choice)=>assertV2RouletteBet(amount,choice,{enabled:v2}),
   groupGamesEventMultiplier:async()=>1,lucky3xPlayerWins:()=>true,lucky3xMultiplier:()=>1}
  d.tx=async fn=>{
   const before=structuredClone({balances,games:[...games],credits,stakes})
   try{return await fn({query:async(sql,args)=>{
+    if(sql.includes('SELECT level FROM users'))return {rows:[{level:200}]}
     if(sql.includes("'minigame_stake'"))stakes.push({jid:args[0],amount:args[1],kind:args[2]})
     return {rows:[]}
   }})}catch(err){
@@ -40,7 +42,7 @@ function fixture(v2=true){
  d.credit=async(client,jid,amount,note)=>{
   balances[jid]+=amount;credits.push({jid,amount,note})
  }
- for(const helper of ['consumeRouletteAttemptV2','debitRouletteV2','gameTxWithExpiry','refundExpiredGameV2'])
+ for(const helper of ['consumeRouletteAttemptV2','lockRouletteRiskV2','reserveRouletteRiskV2','settleRouletteRiskV2','debitRouletteV2','gameTxWithExpiry','refundExpiredGameV2'])
   d[helper]=load(helper,d)
  for(const method of ['roulette','createGroupRoulette','joinGroupRoulette','spinGroupRoulette'])
   d[method]=load(method,d)
@@ -56,7 +58,7 @@ test('V2: apostas sem teto por cor, com saldo e precisão preservados',async()=>
  for(const amount of [0,9,10.5,NaN,Infinity,-100])assert.throws(()=>assertV2RouletteBet(amount,'preto',{enabled:true}),/inválida/)
  assert.throws(()=>assertV2RouletteBet(1000,'azul',{enabled:true}),/Cor inválida/)
  const f=fixture()
- await assert.rejects(f.d.roulette('alice',100001,'preto'),/Saldo insuficiente/)
+ await assert.rejects(f.d.roulette('alice',100001,'preto'),/limite diário de perdas/)
  assert.equal(f.stakes.length,0)
  assert.equal(f.balances.alice,100000)
  f.setRoll(0)
@@ -64,13 +66,13 @@ test('V2: apostas sem teto por cor, com saldo e precisão preservados',async()=>
  assert.equal(green.payout,360000)
  assert.equal(green.profit,350000)
  f.setRoll(1/37)
- const red=await f.d.roulette('alice',20000,'vermelho')
- assert.equal(red.payout,40000)
- assert.equal(red.profit,20000)
+ const red=await f.d.roulette('alice',2000,'vermelho')
+ assert.equal(red.payout,4000)
+ assert.equal(red.profit,2000)
  f.setRoll(2/37)
- const black=await f.d.roulette('alice',30000,'preto')
- assert.equal(black.payout,60000)
- assert.deepEqual(f.stakes.map(x=>x.amount),[10000,20000,30000])
+ const black=await f.d.roulette('alice',3000,'preto')
+ assert.equal(black.payout,6000)
+ assert.deepEqual(f.stakes.map(x=>x.amount),[10000,2000,3000])
 })
 
 test('V2: 5 apostas por 60min compartilhadas entre roleta solo e coletiva',async()=>{
@@ -132,11 +134,52 @@ test('V2: quota anterior é preservada e recarga informa o próximo slot real',a
 
 test('V2: falha de saldo não consome aposta e entrada coletiva usa a mesma cota',async()=>{
  const f=fixture()
- await assert.rejects(f.d.roulette('alice',100001,'preto'),/Saldo insuficiente/)
+ f.balances.alice=50
+ await assert.rejects(f.d.roulette('alice',100,'preto'),/Saldo insuficiente/)
+ f.balances.alice=100000
  f.setRoll(0)
  for(let i=0;i<5;i++)await f.d.roulette('alice',10,'preto')
  await f.d.createGroupRoulette('g@g.us','bob',10,'vermelho')
  await assert.rejects(f.d.joinGroupRoulette('g@g.us','alice',10,'verde'),/5 apostas em 60 minutos/)
  assert.equal(f.stakes.filter(x=>x.jid==='alice').length,5)
  assert.equal(f.games.get('alice|roulette-hourly-v2').attempts.length,5)
+})
+
+test('V2 loss limits by level; two consecutive exhausted days block 12h across midnight',async()=>{
+ assert.equal(rouletteDailyLossCap(181),15000)
+ assert.equal(rouletteDailyLossCap(29),2000)
+ assert.equal(rouletteDailyLossCap(30),4000)
+ const f=fixture(),first=Date.parse('2026-12-10T22:00:00-03:00'),second=first+86400000
+ f.setRoll(0);f.setClock(first)
+ await f.d.roulette('alice',20000,'preto')
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/limite diário/)
+ f.setClock(second);await f.d.roulette('alice',20000,'preto')
+ f.setClock(second+3*3600000)
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/bloqueio de proteção/)
+ f.setClock(second+12*3600000)
+ await f.d.roulette('alice',10,'preto')
+ assert.equal(f.games.get('alice|roulette-loss-v2').blockedUntil,second+12*3600000)
+})
+test('V2 wins do not replenish losses; pending group stakes share ceiling; expiry releases risk without loss',async()=>{
+ const f=fixture(),t=Date.parse('2026-12-10T10:00:00-03:00')
+ f.setClock(t);f.setRoll(0)
+ await f.d.roulette('alice',10000,'preto')
+ await f.d.roulette('alice',1000,'verde')
+ await f.d.createGroupRoulette('g@g.us','alice',9000,'preto')
+ await assert.rejects(f.d.roulette('alice',1001,'preto'),/limite diário/)
+ f.setClock(t+120001)
+ await f.d.roulette('alice',10000,'preto')
+ const s=f.games.get('alice|roulette-loss-v2')
+ assert.equal(s.days[rouletteBrazilDay(t)].loss,20000)
+ await assert.rejects(f.d.spinGroupRoulette('g@g.us','alice'),/expirou/)
+ assert.equal(f.games.get('alice|roulette-loss-v2').days[rouletteBrazilDay(t)].loss,20000)
+})
+test('nonconsecutive exhausted days do not trigger suspension; group loss belongs to reservation date',()=>{
+ const t=Date.parse('2026-12-10T23:59:30-03:00')
+ let r=reserveRouletteLoss(null,{now:t,level:1,amount:2000,id:'g',expiresAt:t+120000})
+ let s=settleRouletteLoss(r.state,r.ticket,{now:t+45000,lost:true})
+ assert.equal(s.days['2026-12-10'].loss,2000)
+ r=reserveRouletteLoss(s,{now:t+2*86400000,level:1,amount:2000,id:'solo',expiresAt:t+2*86400000+120000})
+ s=settleRouletteLoss(r.state,r.ticket,{now:t+2*86400000,lost:true})
+ assert.equal(s.blockedUntil,0)
 })
