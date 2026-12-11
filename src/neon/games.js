@@ -1,3 +1,4 @@
+import {reserveRouletteLoss,settleRouletteLoss} from './roulette-loss-policy-v2.js'
 import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {NATAL_GUARDIAN,NATAL_GUARDIAN_RESULT_KEY,natalGuardianAvailable,natalGuardianPhase,natalGuardianRuntimeEnabled,natalGuardianState,natalGuardianWindow} from './natal-guardian-policy-v2.js'
 import {settleNatalGuardian} from './natal-guardian-settlement-v2.js'
@@ -260,6 +261,7 @@ async function refundExpiredGameV2(c,chat,type,state){
   else throw new Error('Tipo de partida inválido para estorno.')
   for(const [jid,amount] of reservations.sort((a,b)=>String(a[0]).localeCompare(String(b[0])))){
     if(!jid||!Number.isSafeInteger(amount)||amount<0) throw new Error('Reserva inválida para estorno.')
+    if(type==='roulette_group'&&state.players?.[jid]?.riskTicket)await settleRouletteRiskV2(c,jid,state.players[jid].riskTicket,false)
     if(amount>0) await credit(c,jid,amount,'v2-game-expiry-refund:'+type)
   }
   await clearGame(c,chat,type)
@@ -273,13 +275,32 @@ async function consumeRouletteAttemptV2(client,jid,now=Date.now()){
   const key='roulette-hourly-v2';
   const state=await loadGame(client,jid,key);
   const attempts=(Array.isArray(state?.attempts)?state.attempts:[])
-    .map(Number).filter(ts=>Number.isFinite(ts)&&ts<=now&&ts>now-V2_ROULETTE.rollingWindowMs);
+    .map(Number).filter(ts=>Number.isFinite(ts)&&ts<=now&&ts>now-V2_ROULETTE.rollingWindowMs).sort((a,b)=>a-b);
   if(attempts.length>=V2_ROULETTE.maxRoundsPerHour){
-    const minutes=Math.max(1,Math.ceil((attempts[0]+V2_ROULETTE.rollingWindowMs-now)/60000));
-    throw new Error('Roleta V2: limite de 20 apostas em 60 minutos. Tente novamente em '+minutes+' min.');
+    // Keep existing timestamps at cutover, including usage over the new quota.
+    const nextSlot=attempts[attempts.length-V2_ROULETTE.maxRoundsPerHour];
+    const minutes=Math.max(1,Math.ceil((nextSlot+V2_ROULETTE.rollingWindowMs-now)/60000));
+    throw new Error('Roleta V2: limite de '+V2_ROULETTE.maxRoundsPerHour+' apostas em 60 minutos. Tente novamente em '+minutes+' min.');
   }
   attempts.push(now);
   await saveGame(client,jid,key,{attempts});
+}
+// Serialize V2 roulette transactions before group, risk, quota and wallet locks.
+async function lockRouletteRiskV2(c){
+ if(rebootEconomyEnabled())await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['alpha-v2-roulette-risk'])
+}
+async function reserveRouletteRiskV2(c,jid,amount,id,expiresAt){
+ if(!rebootEconomyEnabled())return null
+ const key='roulette-loss-v2',state=await loadGame(c,jid,key)
+ const row=(await c.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0]
+ const result=reserveRouletteLoss(state,{now:Date.now(),level:Number(row?.level),amount,id,expiresAt})
+ await saveGame(c,jid,key,result.state)
+ return result.ticket
+}
+async function settleRouletteRiskV2(c,jid,ticket,lost){
+ if(!rebootEconomyEnabled()||!ticket)return
+ const key='roulette-loss-v2',state=await loadGame(c,jid,key)
+ await saveGame(c,jid,key,settleRouletteLoss(state,ticket,{now:Date.now(),lost}))
 }
 async function debitRouletteV2(client,jid,amount,kind){
   await debit(client,jid,amount);
@@ -298,7 +319,9 @@ export async function roulette(jid,amount,choice,chat=null){
   await ensureUser(jid)
 
   return tx(async c=>{
+    await lockRouletteRiskV2(c)
     await consumeRouletteAttemptV2(c,jid)
+    const riskTicket=await reserveRouletteRiskV2(c,jid,amount,'solo',Date.now()+120000)
     await debitRouletteV2(c,jid,amount,'roleta')
     const n=Math.floor(Math.random()*37)
     const redNumbers=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
@@ -312,6 +335,7 @@ export async function roulette(jid,amount,choice,chat=null){
       payout=amount+(baseProfit*(rebootEconomyEnabled()?1:lucky3xMultiplier())*groupMultiplier)
     }
     if(payout) await credit(c,jid,payout,'roleta')
+    await settleRouletteRiskV2(c,jid,riskTicket,payout<amount)
     return {number:n,color,choice,amount,payout,profit:payout-amount}
   })
 }
@@ -323,12 +347,15 @@ export async function createGroupRoulette(chat,host,amount,choice){
   assertV2RouletteBet(amount,choice)
   await ensureUser(host)
   return tx(async c=>{
+    await lockRouletteRiskV2(c)
     const old=await loadGame(c,chat,'roulette_group')
     if(old && Number(old.expiresAt||0)>Date.now()) throw new Error('Já existe uma roleta coletiva aberta neste grupo.')
     await refundExpiredGameV2(c,chat,'roulette_group',old)
     await consumeRouletteAttemptV2(c,host)
+    const expiresAt=Date.now()+120000
+    const riskTicket=await reserveRouletteRiskV2(c,host,amount,'group:'+chat+':'+expiresAt,expiresAt)
     await debitRouletteV2(c,host,amount,'roleta-coletiva')
-    const state={host,players:{[host]:{amount,choice}},expiresAt:Date.now()+120000}
+    const state={host,players:{[host]:{amount,choice,...(riskTicket?{riskTicket}:{})}},expiresAt}
     await saveGame(c,chat,'roulette_group',state)
     return state
   })
@@ -341,13 +368,15 @@ export async function joinGroupRoulette(chat,jid,amount,choice){
   assertV2RouletteBet(amount,choice)
   await ensureUser(jid)
   return gameTxWithExpiry(async c=>{
+    await lockRouletteRiskV2(c)
     const state=await loadGame(c,chat,'roulette_group')
     if(await refundExpiredGameV2(c,chat,'roulette_group',state)) return {v2ExpiredRefund:true}
     if(!state || Number(state.expiresAt||0)<Date.now()) throw new Error('Não existe roleta coletiva aberta.')
     if(state.players?.[jid]) throw new Error('Você já entrou nesta rodada.')
     await consumeRouletteAttemptV2(c,jid)
+    const riskTicket=await reserveRouletteRiskV2(c,jid,amount,'group:'+chat+':'+state.expiresAt,state.expiresAt)
     await debitRouletteV2(c,jid,amount,'roleta-coletiva')
-    state.players={...(state.players||{}),[jid]:{amount,choice}}
+    state.players={...(state.players||{}),[jid]:{amount,choice,...(riskTicket?{riskTicket}:{})}}
     await saveGame(c,chat,'roulette_group',state)
     return state
   })
@@ -355,6 +384,7 @@ export async function joinGroupRoulette(chat,jid,amount,choice){
 
 export async function spinGroupRoulette(chat,jid){
   return gameTxWithExpiry(async c=>{
+    await lockRouletteRiskV2(c)
     const state=await loadGame(c,chat,'roulette_group')
     if(await refundExpiredGameV2(c,chat,'roulette_group',state)) return {v2ExpiredRefund:true}
     if(!state) throw new Error('Não existe roleta coletiva aberta.')
@@ -373,6 +403,7 @@ export async function spinGroupRoulette(chat,jid){
         payout=stake+(baseProfit*(rebootEconomyEnabled()?1:lucky3xMultiplier())*groupMultiplier)
       }
       if(payout) await credit(c,player,payout,'roleta-coletiva')
+      await settleRouletteRiskV2(c,player,bet.riskTicket,payout<Number(bet.amount))
       results.push({jid:player,amount:Number(bet.amount),choice:bet.choice,payout})
     }
     await clearGame(c,chat,'roulette_group')
