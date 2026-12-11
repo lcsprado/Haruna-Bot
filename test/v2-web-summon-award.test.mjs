@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {claimV2WebSummonAward} from '../src/neon/v2-web-summon-award.js'
+import {claimV2WebSummonAward,authorizeV2WebSummonAward} from '../src/neon/v2-web-summon-award.js'
 const altar={materialId:'fragmento_caos',pets:[{species:'quimera_rubra',chance:5},{species:'fera_caos',chance:95}]}
 const args={enabled:true,source:'web',jid:'a',altar}
 test('only the authorized Web account and Chaos altar can consume the receipt',async()=>{
@@ -32,5 +32,34 @@ test('PostgreSQL: transactional one-time receipt, rollback and concurrent Web at
   const row=(await db.query('SELECT value FROM trevo_settings')).rows[0].value
   assert.equal(row.state,'consumed')
   assert.equal(Number((await db.query("SELECT qty FROM inventory WHERE jid='a'")).rows[0].qty),0)
+ }finally{await db.end()}
+})
+
+test('owner authorization rejects group, other accounts and non-owner before database access',async()=>{
+ const db={connect(){throw Error('database accessed')}}
+ const actor='10000000001@s.whatsapp.net'
+ const valid={enabled:true,ctx:{actor,isOwner:true,isGroup:false},target:actor}
+ for(const x of [{...valid,enabled:false},{...valid,ctx:{...valid.ctx,isGroup:true}},{...valid,ctx:{...valid.ctx,isOwner:false}},{...valid,target:'10000000002@s.whatsapp.net'}])await assert.rejects(authorizeV2WebSummonAward(db,x),/proprietário/)
+})
+test('PostgreSQL: private owner authorizes once, with no fragment debit, and cannot rearm',{skip:process.env.ALPHA_WEB_SUMMON_PG_TEST!=='1'},async()=>{
+ const url=new URL(process.env.DATABASE_URL)
+ assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/alpha_web_summon_ci');assert.equal(url.username,'alpha_ci')
+ const {Pool}=await import('pg');const db=new Pool({connectionString:url.toString(),options:'-c search_path=owner_award_test'})
+ const actor='10000000001@s.whatsapp.net'
+ try{
+  await db.query('CREATE SCHEMA owner_award_test')
+  await db.query("CREATE TABLE users(jid text PRIMARY KEY,level integer,banned boolean DEFAULT false);CREATE TABLE stats(jid text PRIMARY KEY,class_applied boolean);CREATE TABLE trevo_settings(key text PRIMARY KEY,value jsonb,updated_at bigint);CREATE TABLE transactions(from_jid text,to_jid text,amount bigint,type text,note text);CREATE TABLE inventories(jid text,item_id text,quantity integer);CREATE TABLE pet_collection(jid text,species text)")
+  await db.query('INSERT INTO users VALUES($1,60,false)',[actor])
+  await db.query('INSERT INTO stats VALUES($1,true)',[actor])
+  await db.query("INSERT INTO transactions VALUES('system',$1,0,'minigame','raid_60')",[actor])
+  await db.query("INSERT INTO inventories VALUES($1,'fragmento_caos',100)",[actor])
+  const options={enabled:true,ctx:{actor,isOwner:true,isGroup:false},target:actor}
+  const r=await Promise.all([authorizeV2WebSummonAward(db,options),authorizeV2WebSummonAward(db,options)])
+  assert.equal(r.filter(x=>!x.existing).length,1)
+  assert.equal((await db.query('SELECT quantity FROM inventories')).rows[0].quantity,100)
+  assert.equal((await db.query('SELECT count(*)::int n FROM pet_collection')).rows[0].n,0)
+  assert.equal(await claimV2WebSummonAward(db,{...args,jid:actor}),'quimera_rubra')
+  assert.equal((await authorizeV2WebSummonAward(db,options)).state,'consumed')
+  assert.equal(await claimV2WebSummonAward(db,{...args,jid:actor}),null)
  }finally{await db.end()}
 })

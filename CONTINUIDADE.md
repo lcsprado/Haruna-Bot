@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 10/12 — Ativação legítima de invocação Web pelo painel privado (candidato)
+- Após recusa read-only do PG Editor, criada opção explícita de autorização no menu privado existente do proprietário, apenas para a própria identidade autenticada. Requer confirmação, nível e vitória manual Raid 60, 100 fragmentos e ausência do pet; não consome materiais nem concede pet. Recibo único e auditoria em transação, sem rearmar após consumo, sem alterar permissões. Proprietário precisará confirmar no WhatsApp privado após publicação. Testes de autorização/isolamento e PostgreSQL adicionados; CI e deploy pendentes. Nenhuma autorização criada em produção.
+
 ## 10/12 — Invocação Web #531 live; ativação individual bloqueada
 - Render oficial dep-dcdk0i59fdbs739t89og live 21h14m38s BRT, SHA f966ec45c1b2f2e6845d1b9fa24c8200fe858be4. Logs confirmaram lock exclusivo, banco conectado e WhatsApp autenticado com lote offline encerrado. Elegibilidade da conta autorizada conferida somente leitura. A tentativa única autorizada de INSERT do recibo pelo PG Editor API foi recusada por transação read-only (HTTP 400); consulta posterior confirmou zero recibos pendentes. Nenhum fragmento gasto, nenhum pet concedido, nenhuma invocação feita. Não liberar invocação dirigida nem contornar restrição de escrita. Próximo: operação administrativa legítima, autenticada e auditada, ou acesso escritor devidamente autorizado; conferir receipt pending antes de instruir uso. Nenhum novo deploy necessário para o código já live se houver caminho oficial de ativação. Teste de aviso WhatsApp real da concessão não executado.
 

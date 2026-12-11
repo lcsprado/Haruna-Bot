@@ -16,7 +16,7 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
  const pet=async(target)=>{
   const p=await ops.getPlayer(ctx,target)
   set('admin_v2_pet_action',{target})
-  await reply('🐾 *PETS — '+adminName(p.push_name)+'*\n\n1️⃣ Alterar nível (1–100)\n2️⃣ Adicionar XP\n3️⃣ Restaurar HP e energia\n4️⃣ Conceder pet de Raid\n9️⃣ Voltar\n0️⃣ Sair')
+  await reply('🐾 *PETS — '+adminName(p.push_name)+'*\n\n1️⃣ Alterar nível (1–100)\n2️⃣ Adicionar XP\n3️⃣ Restaurar HP e energia\n4️⃣ Conceder pet de Raid'+(target===ctx.actor?'\n5️⃣ Autorizar invocação Web única — Quimera Rubra':'')+'\n9️⃣ Voltar\n0️⃣ Sair')
  }
  const list=async(target,action,offset=0)=>{
   const all=action==='grant'?await ops.grantChoices(ctx,target):await ops.readPets(ctx,target)
@@ -45,9 +45,18 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
    }
    if(flow.stage==='admin_v2_pet_action'){
     if(input==='9')return await player(target),true
+    if(input==='5'&&target===ctx.actor){set('admin_v2_web_summon_confirm',{target});await reply('⚠️ *AUTORIZAR INVOCAÇÃO ADMINISTRATIVA*\nQuimera Rubra • Raid 60 • somente Web • uso único.\nCusto na invocação: 100 fragmentos.\n1️⃣ Confirmar\n2️⃣ Cancelar');return true}
     const a={1:'level',2:'xp',3:'restore',4:'grant'}[input]
     if(!a){await reply('Escolha 1, 2, 3 ou 4.');return true}
     return await list(target,a),true
+   }
+   if(flow.stage==='admin_v2_web_summon_confirm'){
+    if(input==='2')return await pet(target),true
+    if(input!=='1'){await reply('Escolha 1 Confirmar ou 2 Cancelar.');return true}
+    const r=await ops.authorizeWebSummon(ctx,target)
+    clearFlow()
+    await reply(r.state==='pending'?'✅ Autorização administrativa ativa. Use uma invocação no altar Raid 60 pelo Web.':'⚠️ Autorização já consumida ou indisponível. Não foi reativada.')
+    return true
    }
    if(flow.stage==='admin_v2_pet_select'){
     if(input==='voltar')return await pet(target),true
