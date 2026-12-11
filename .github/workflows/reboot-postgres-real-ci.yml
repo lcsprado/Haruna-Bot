@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   v2-real-raid:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/reboot-classes-only-20261117' || github.head_ref == 'fix/v2-raid-query-scope-20261126' || github.head_ref == 'fix/v2-duel-hp-preview-20261126' || github.head_ref == 'fix/v2-web-duel-live-hp-20261204' || github.head_ref == 'fix/v2-siege-settlement-20261126' || github.head_ref == 'fix/v2-owner-pet-event-20261126' || github.head_ref == 'fix/v2-owner-all-events-20261126')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/reboot-classes-only-20261117' || github.head_ref == 'fix/v2-raid-query-scope-20261126' || github.head_ref == 'fix/v2-duel-hp-preview-20261126' || github.head_ref == 'fix/v2-web-duel-live-hp-20261204' || github.head_ref == 'fix/v2-siege-settlement-20261126' || github.head_ref == 'fix/v2-owner-pet-event-20261126' || github.head_ref == 'fix/v2-owner-all-events-20261126' || github.head_ref == 'fix/v2-pvp-level-protection-20261211')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
@@ -51,7 +51,7 @@ jobs:
       - name: Instalar Chromium para homologacao local
         run: node node_modules/playwright/cli.js install --with-deps chromium
       - name: Teste real e navegador local sem WhatsApp ou servicos externos
-        run: node --test test/reboot-postgres-real-combat.integration.test.mjs
+        run: node --test test/v2-pvp-level-protection.test.mjs test/reboot-postgres-real-combat.integration.test.mjs
       - name: Validar dump e restore SINTETICOS no PostgreSQL descartavel
         env:
           LOCAL_PG_CONTAINER: ${{ job.services.postgres.id }}
