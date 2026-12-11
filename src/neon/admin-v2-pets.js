@@ -1,3 +1,5 @@
+import {createV2AdminGeneral} from './admin-v2-general.js'
+import {authorizeV2WebSummonAward} from './v2-web-summon-award.js'
 // Private V2 owner roster and pet administration. No public command or Web endpoint.
 const canonical=jid=>typeof jid==='string'&&/^\d{10,15}@s\.whatsapp\.net$/.test(jid)
 export const ADMIN_ROSTER_PAGE=15
@@ -138,5 +140,6 @@ export function createV2AdminPets({db,enabled,petMaxHp,petMaxEnergy,heroIds,cata
    return receipt
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }
- return {roster,getPlayer,readPets,grantChoices,preview,apply}
+ const authorizeWebSummon=(ctx,target)=>authorizeV2WebSummonAward(db,{enabled:enabled(),ctx,target})
+ return {roster,getPlayer,readPets,grantChoices,preview,apply,authorizeWebSummon,...createV2AdminGeneral({db,enabled})}
 }

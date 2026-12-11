@@ -8,6 +8,10 @@ on:
       - 'src/neon/web-api.js'
       - 'src/neon/v2-web-summon-award.js'
       - 'test/v2-web-summon-award.test.mjs'
+      - 'src/neon/admin-v2-general.js'
+      - 'src/neon/admin-v2-menu.js'
+      - 'src/neon/admin-v2-pets.js'
+      - 'test/admin-v2-general.test.mjs'
       - 'test/bulk-raid-pet-summons-20261105.test.mjs'
       - '.github/workflows/raid-pet-bulk-validation.yml'
   push:
@@ -64,4 +68,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --legacy-peer-deps
-      - run: node --check src/neon/web-api.js && node --test test/v2-web-summon-award.test.mjs
+      - run: node --check src/neon/web-api.js && node --check src/neon/admin-v2-general.js && node --test test/v2-web-summon-award.test.mjs test/admin-v2-general.test.mjs
