@@ -100,7 +100,7 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null,web=null){
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['stone-attempt:'+web.token])
       const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[web.token])).rows[0]
       if(prior){
-        if(prior.jid!==jid||prior.receipt?.kind!=='application'||prior.receipt.itemId!==itemId||prior.receipt.stoneId!==stoneId||prior.receipt.snapshot!==web.snapshot||prior.receipt.replaceId!==expectedReplaceId)throw Error('Confirmação inválida.')
+        if(prior.jid!==jid||prior.receipt?.kind!=='application'||prior.receipt.itemId!==itemId||prior.receipt.stoneId!==stoneId||prior.receipt.snapshot!==web.snapshot||prior.receipt.replaceId!==expectedReplaceId||prior.receipt.level!==web.level||prior.receipt.stars!==web.stars)throw Error('Confirmação inválida.')
         await c.query('COMMIT');return {...prior.receipt,replayed:true}
       }
     }
@@ -110,6 +110,11 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null,web=null){
     if(!inv.some(x=>x.item_id===itemId))throw Error('Você não possui esse equipamento.')
     const current=(await c.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,itemId])).rows
     if(web&&enchantmentSnapshot(current)!==web.snapshot)throw Error('Encantamentos alterados. Atualize a prévia.')
+    if(web){
+      const level=Number((await c.query('SELECT COALESCE((SELECT level FROM equipment_upgrades WHERE jid=$1 AND item_id=$2),1)::int AS level',[jid,itemId])).rows[0].level)
+      const stars=(await getEquipmentStarLevels(jid,[itemId],c))[itemId]||1
+      if(level!==web.level||stars!==web.stars)throw Error('Equipamento alterado. Atualize a prévia.')
+    }
     const plan=planStoneApplication(current,stoneId)
     if(!plan)throw Error('Sem espaço para encantamento ou substituição por pedra superior da mesma família.')
     if(plan.replaceId!==expectedReplaceId)throw Error('Os encantamentos mudaram. Abra o menu novamente.')
@@ -121,7 +126,7 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null,web=null){
     await c.query('UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id=$2',[jid,stoneId])
     await c.query('INSERT INTO equipment_enchantments(jid,item_id,stone_id,quantity) VALUES($1,$2,$3,1) ON CONFLICT(jid,item_id,stone_id) DO UPDATE SET quantity=equipment_enchantments.quantity+1',[jid,itemId,stoneId])
     await c.query('INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$1,0,$2,$3)',[jid,'equipment_enchant',stoneId+':'+itemId+(plan.replaceId?':replace:'+plan.replaceId:'')])
-    const receipt=web?{kind:'application',itemId,stoneId,stoneName:stone.name,itemName:eq.name,replaceId:plan.replaceId,snapshot:web.snapshot}:null
+    const receipt=web?{kind:'application',itemId,stoneId,stoneName:stone.name,itemName:eq.name,replaceId:plan.replaceId,snapshot:web.snapshot,level:web.level,stars:web.stars}:null
     if(receipt)await c.query('INSERT INTO equipment_stone_attempts(token,jid,receipt) VALUES($1,$2,$3::jsonb)',[web.token,jid,JSON.stringify(receipt)])
     await c.query('COMMIT')
     if(receipt)return receipt
@@ -214,15 +219,15 @@ export async function listWebEnchantOptions(jid,itemId){
   const p=previewEquipmentEnchantment(itemId,owned.level,rows,s.id,stars[itemId]||1)
   if(!p)return []
   const old=p.replaceId?rows.find(r=>r.stone_id===p.replaceId):null
-  return [{stoneId:s.id,stoneName:s.name,label:s.label,quantity:s.quantity,replaceId:p.replaceId,replaceName:old?STONES[old.stone_id].name:null,replaceLevel:old?Math.min(...stoneLevels(old)):null,before:equipmentStatLine(p.before),after:equipmentStatLine(p.after),totalAfter:p.totalAfter,snapshot,token:randomUUID()}]
+  return [{stoneId:s.id,stoneName:s.name,label:s.label,quantity:s.quantity,replaceId:p.replaceId,replaceName:old?STONES[old.stone_id].name:null,replaceLevel:old?Math.min(...stoneLevels(old)):null,before:equipmentStatLine(p.before),after:equipmentStatLine(p.after),totalAfter:p.totalAfter,snapshot,level:Number(owned.level),stars:stars[itemId]||1,token:randomUUID()}]
  })
  return {itemId,itemName:eq.name,usedSlots:rows.reduce((n,r)=>n+Number(r.quantity),0),usedPercentage:rows.filter(r=>isPercentageStoneStat(STONES[r.stone_id]?.stat)).reduce((n,r)=>n+Number(r.quantity),0),options}
 }
-export async function applyWebEnchant(jid,{itemId,stoneId,replaceId,snapshot,token}={}){
+export async function applyWebEnchant(jid,{itemId,stoneId,replaceId,snapshot,token,level,stars}={}){
  if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
- if(typeof itemId!=='string'||typeof stoneId!=='string'||!(replaceId===null||typeof replaceId==='string')||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token))throw Error('Confirmação inválida. Atualize a prévia.')
+ if(!Number.isInteger(level)||level<1||level>10||!Number.isInteger(stars)||stars<1||stars>5||typeof itemId!=='string'||typeof stoneId!=='string'||!(replaceId===null||typeof replaceId==='string')||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token))throw Error('Confirmação inválida. Atualize a prévia.')
  await initEnchantments()
- return applyStone(jid,stoneId,itemId,replaceId,{snapshot,token})
+ return applyStone(jid,stoneId,itemId,replaceId,{snapshot,token,level,stars})
 }
 async function stoneMenu(jid){
   const stones=await stoneChoices(jid)

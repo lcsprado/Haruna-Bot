@@ -2298,18 +2298,8 @@ async function loadEnchantQuote(itemId){
  try{
   const response=await api('/api/v1/me/enchantments?itemId='+encodeURIComponent(itemId));
   if(ui.token===token&&ui.inventoryStoneItem===itemId)ui.enchantQuote=response.data;
- }catch(e){if(ui.token===token)ui.enchantError=String(e.message||'Falha na prévia.');}
+ }catch(e){if(ui.token===token&&ui.inventoryStoneItem===itemId)ui.enchantError=String(e.message||'Falha na prévia.');}
  finally{if(ui.token===token){ui.enchantLoading=false;render();}}
-}
-function renderEnchantOptions(){
- if(ui.enchantLoading)return '<div class="notice">Consultando pedras compatíveis...</div>';
- const q=ui.enchantQuote;
- if(ui.enchantError)return '<div class="notice">'+esc(ui.enchantError)+'</div>';
- if(!q||q.itemId!==ui.inventoryStoneItem)return '';
- return '<div class="card section"><h4>💎 Aplicar ou substituir pedra</h4><p>'+esc(q.itemName)+' • '+num(q.usedSlots)+'/3 slots • '+num(q.usedPercentage)+'/2 percentuais</p>'+
- (q.options.length?q.options.map((o,i)=>'<article class="stone-card"><div class="stone-card-head"><strong>'+esc(o.stoneName)+'</strong><span class="tag">×'+num(o.quantity)+'</span></div><p>'+esc(o.label)+'</p><p>Atual: '+esc(o.before)+'</p><p>Após aplicar: '+esc(o.after)+'</p>'+
- (o.replaceId?'<div class="notice">⚠️ Perde definitivamente '+esc(o.replaceName)+' Lv.'+num(o.replaceLevel)+'.</div>':'<small>Ocupa um espaço livre.</small>')+
- '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível para aplicação ou substituição.</div>')+'</div>';
 }
 async function confirmEnchantOption(index){
  const q=ui.enchantQuote,o=q?.options?.[index];
@@ -2317,8 +2307,8 @@ async function confirmEnchantOption(index){
  if(!confirm('Aplicar '+o.stoneName+' em '+q.itemName+'?\nAtual: '+o.before+'\nDepois: '+o.after+'\n'+(o.replaceId?'A pedra '+o.replaceName+' Lv.'+o.replaceLevel+' será perdida definitivamente.\n':'')+'Consome uma pedra do inventário; sem custo em dinheiro.'))return;
  const token=ui.token;ui.enchantBusy=true;render();
  try{
-  await doAction('stone.apply',{itemId:q.itemId,stoneId:o.stoneId,replaceId:o.replaceId,snapshot:o.snapshot,token:o.token},{success:'💎 Encantamento aplicado.'});
-  if(ui.token===token)ui.enchantQuote=null;
+  await doAction('stone.apply',{itemId:q.itemId,stoneId:o.stoneId,replaceId:o.replaceId,snapshot:o.snapshot,token:o.token,level:o.level,stars:o.stars},{success:'💎 Encantamento aplicado.'});
+  if(ui.token===token){ui.enchantQuote=null;ui.enchantError='';}
  }catch(e){if(ui.token===token)toast('Confira o inventário. Para repetir a mesma confirmação, use a prévia atual; para uma nova aplicação, atualize a prévia.');}
  finally{if(ui.token===token){ui.enchantBusy=false;render();}}
 }
@@ -2349,8 +2339,18 @@ function renderStoneUpgrades(){
     }).join('')+'</div></section>';
   }).filter(Boolean).join('');
   return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra destrói apenas a pedra selecionada.</p></details>'+
-    (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Filtrar equipamento</label><select class="inventory-search" id="stone-equipment-select"><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
+    (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Filtrar equipamento</label><select class="inventory-search" id="stone-equipment-select"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
     (cards||'<div class="empty">'+(grouped.size?'Nenhum equipamento corresponde ao filtro.':'Nenhum equipamento disponível.')+'</div>')+'</section>';
+}
+function renderEnchantOptions(){
+ if(ui.enchantLoading)return '<div class="notice">Consultando pedras compatíveis...</div>';
+ const q=ui.enchantQuote;
+ if(ui.enchantError)return '<div class="notice">'+esc(ui.enchantError)+'</div>';
+ if(!q||q.itemId!==ui.inventoryStoneItem)return '';
+ return '<div class="card section"><h4>💎 Aplicar ou substituir pedra</h4><p>'+esc(q.itemName)+' • '+num(q.usedSlots)+'/3 slots • '+num(q.usedPercentage)+'/2 percentuais</p>'+
+ (q.options.length?q.options.map((o,i)=>'<article class="stone-card"><div class="stone-card-head"><strong>'+esc(o.stoneName)+'</strong><span class="tag">×'+num(o.quantity)+'</span></div><p>'+esc(o.label)+'</p><p>Atual: '+esc(o.before)+'</p><p>Após aplicar: '+esc(o.after)+'</p>'+
+ (o.replaceId?'<div class="notice">⚠️ Perde definitivamente '+esc(o.replaceName)+' Lv.'+num(o.replaceLevel)+'.</div>':'<small>Ocupa um espaço livre.</small>')+
+ '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível para aplicação ou substituição.</div>')+'</div>';
 }
 async function loadForgeOptions(){
   if(!ui.token||ui.forgeLoading)return;
@@ -3770,7 +3770,7 @@ function bind(){
   document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventoryStoneItem=x.value;ui.enchantQuote=null;ui.enchantError='';render();});
   document.querySelectorAll('[data-enchant-quote]').forEach(x=>x.onclick=()=>loadEnchantQuote(x.dataset.enchantQuote));
   document.querySelectorAll('[data-enchant-apply]').forEach(x=>x.onclick=()=>confirmEnchantOption(Number(x.dataset.enchantApply)));
-  document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;render();document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
+  document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;ui.enchantQuote=null;ui.enchantError='';render();document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
   document.querySelectorAll('[data-inventory-tab]').forEach(x=>x.onclick=()=>{
     const tabs=document.querySelector('.inventory-tabs');
     const keepX=tabs?tabs.scrollLeft:Number(ui.inventoryTabsScrollLeft||0);

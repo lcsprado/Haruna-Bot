@@ -51,6 +51,7 @@ import {classPvpAttack,classPvpDefense} from './pvp-class-powers.js'
 import {classCombatStats,classCombatHp,classPersistentHp,classLevelAdvance,classHpWithEquipment} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
 import {pvpWinnerByHealth} from './pvp-outcome-policy.js'
+import {checkV2PvpPair,recordV2PvpPairVictory} from './v2-pvp-level-protection.js'
 import {pvpFatigueDamage,pvpLevelUpHp} from './v2-pvp-hp-policy.js'
 import pg from 'pg'
 import {createTtlCache} from './resource-guards.js'
@@ -3478,6 +3479,7 @@ const bClassStats=!bHero?classCombatStats(b,b.class_id,classLevel(b),Boolean(b.c
 const au=userFor(attackerJid)
 const bu=userFor(defenderJid)
 assertV2PvpAccess(au?.level,bu?.level)
+const pairVictory=await checkV2PvpPair(client,au,bu,{now:new Date(now*1000)})
 if(Number(bu?.level||1)<=20){
 throw new Error(`🛡️ PROTEÇÃO DE INICIANTE\n\n${bu?.push_name||'Esse jogador'} está no *Lv.${Number(bu?.level||1)}* e não pode ser atacado até completar o *Lv.20*.\n⚔️ O PvP contra ele é liberado a partir do *Lv.21*.`)
 }
@@ -3728,6 +3730,7 @@ const persistentPvpHp=fighter=>fighter.heroId
   :classPersistentHp(fighter.hp,fighter.maxHp,fighter.heroPersistentMaxHp);
 let winner=pvpWinnerByHealth(A,B)
 let loser=winner===A?B:A
+await recordV2PvpPairVictory(client,pairVictory,attackerJid,winner.jid)
 if(A.hp>0 && B.hp>0){
 loser.hp=0
 }

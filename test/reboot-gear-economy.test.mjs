@@ -62,7 +62,7 @@ test('runtime compartilha base de custos e mantém encantamento com uma pedra, s
  assert.match(db,/upgradeBase:equipmentUpgradeBase\(inv.rarity\)/)
  assert.match(db,/upgradeBase:equipmentUpgradeBase\(item.rarity\)/)
  const e=readFileSync(new URL('../src/neon/enchantments-alpha.js',import.meta.url),'utf8')
- assert.match(e,/async function applyStone\(jid,stoneId,itemId,expectedReplaceId=null\)\{\s*assertRebootItemAllowed\(itemId\)/)
+ assert.match(e,/async function applyStone\(jid,stoneId,itemId,expectedReplaceId=null,web=null\)\{\s*assertRebootItemAllowed\(itemId\)/)
  assert.match(e,/const plan=planStoneApplication\(current,stoneId\)/)
  assert.match(e,/if\(!plan\)throw Error/)
  assert.equal(planStoneApplication([{stone_id:'pedra_forca_alpha',quantity:3}],'pedra_forca_alpha'),null)
