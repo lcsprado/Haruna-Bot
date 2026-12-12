@@ -180,7 +180,11 @@ test('Inventário mobile separa encantamentos, preserva índice original e bloqu
   assert.match(markup(),/Fúria/);
   assert.doesNotMatch(markup(),/data-stone-upgrade="1"/);
   state.data.appliedStoneUpgrades=[];
-  assert.match(markup(),/Nenhum encantamento aplicado/);
+  assert.match(markup(),/Nenhum equipamento disponível/);
+  state.inventorySearch='';state.data.inventory=[{item_id:'fresh',name:'Arma sem pedras',category:'weapon',quantity:1}];
+  assert.match(markup(),/Arma sem pedras/);assert.match(markup(),/0\/3 slots ocupados/);assert.match(markup(),/Slot 3 — Livre/);assert.match(markup(),/data-enchant-quote="fresh"/);
+  state.inventoryStoneItem='fresh';state.enchantQuote={itemId:'fresh',itemName:'Arma sem pedras',usedSlots:0,usedPercentage:0,options:[{stoneName:'Força',label:'+5 ATK',quantity:2,before:'10 ATK',after:'15 ATK',replaceId:null}]};
+  assert.match(markup(),/data-enchant-apply="0"/);assert.match(markup(),/Após aplicar: 15 ATK/);
   const inv=ui.slice(ui.indexOf('function renderInventory(){'),ui.indexOf('function shopCategoryLabel('));
   assert.ok(inv.includes('data-inventory-section="stones"'));
   assert.ok(inv.includes('isStones?renderStoneUpgrades()'));

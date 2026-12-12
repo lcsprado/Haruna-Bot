@@ -2,7 +2,7 @@ import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
 import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261208-siege-13h-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261210-natal-stones-mining-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261211-enchant-slots-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -61,6 +61,7 @@ const ui = {
   inventoryTab: 'weapons',
   inventorySection: 'equipment',
   inventoryStoneItem: '',
+  enchantQuote:null,enchantLoading:false,enchantBusy:false,enchantError:'',
   stoneSaleDraft: {},
   stoneSaleBusy: false,
   forgeOptions: null,
@@ -902,7 +903,7 @@ async function openWebCode(code){
 async function finishWebLogin(session){
   if(!session?.token)throw new Error('O servidor não confirmou a sessão.');
   natalPending.clear();natalBusy=false;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.eventTab='active';ui.natalTab='shop';ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;
-  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;
+  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;ui.enchantQuote=null;ui.enchantLoading=false;ui.enchantBusy=false;ui.enchantError='';
   ui.token=session.token;
   localStorage.setItem(TOKEN_KEY,ui.token);
   pendingWebCode='';
@@ -1244,7 +1245,7 @@ async function logout(remote){
   if(ui.avatarUrl) URL.revokeObjectURL(ui.avatarUrl);
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
   natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;ui.eventTab='active';ui.natalTab='shop';
-  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;
+  ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;ui.enchantQuote=null;ui.enchantLoading=false;ui.enchantBusy=false;ui.enchantError='';
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2288,7 +2289,28 @@ function inventoryCard(i,options={}){
     (!equippedCopy&&sellQty>0?'<div class="inventory-value"><span>Venda unitária</span><strong>'+money(i.sell_unit||0)+'</strong></div>':'')+
     (equippedCopy?'<div class="notice good inventory-lock-note">🔒 Esta cópia está equipada e não pode ser vendida pelo inventário.</div>':'')+
     (!equippedCopy&&eq&&Number(i.upgrade_refund)>0?'<small class="refund-note">Reembolso estimado ao vender as cópias livres: '+money(i.upgrade_refund)+'.</small>':'')+
-    '<div class="item-actions">'+actions+(eq&&(ui.data.appliedStoneUpgrades||[]).some(r=>String(r.itemId)===String(i.item_id))?'<button type="button" class="btn" data-stone-item="'+esc(i.item_id)+'">💎 Encantamentos</button>':'')+'</div></div>';
+    '<div class="item-actions">'+actions+(['weapon','armor','boots','helmet'].includes(i.category)?'<button type="button" class="btn" data-stone-item="'+esc(i.item_id)+'">💎 Encantamentos</button>':'')+'</div></div>';
+}
+async function loadEnchantQuote(itemId){
+ if(!ui.token||ui.enchantBusy||ui.enchantLoading)return;
+ const token=ui.token;
+ ui.inventoryStoneItem=itemId;ui.enchantQuote=null;ui.enchantError='';ui.enchantLoading=true;render();
+ try{
+  const response=await api('/api/v1/me/enchantments?itemId='+encodeURIComponent(itemId));
+  if(ui.token===token&&ui.inventoryStoneItem===itemId)ui.enchantQuote=response.data;
+ }catch(e){if(ui.token===token&&ui.inventoryStoneItem===itemId)ui.enchantError=String(e.message||'Falha na prévia.');}
+ finally{if(ui.token===token){ui.enchantLoading=false;render();}}
+}
+async function confirmEnchantOption(index){
+ const q=ui.enchantQuote,o=q?.options?.[index];
+ if(!o||q.itemId!==ui.inventoryStoneItem||ui.enchantBusy||ui.enchantLoading)return;
+ if(!confirm('Aplicar '+o.stoneName+' em '+q.itemName+'?\nAtual: '+o.before+'\nDepois: '+o.after+'\n'+(o.replaceId?'A pedra '+o.replaceName+' Lv.'+o.replaceLevel+' será perdida definitivamente.\n':'')+'Consome uma pedra do inventário; sem custo em dinheiro.'))return;
+ const token=ui.token;ui.enchantBusy=true;render();
+ try{
+  await doAction('stone.apply',{itemId:q.itemId,stoneId:o.stoneId,replaceId:o.replaceId,snapshot:o.snapshot,token:o.token,level:o.level,stars:o.stars},{success:'💎 Encantamento aplicado.'});
+  if(ui.token===token){ui.enchantQuote=null;ui.enchantError='';}
+ }catch(e){if(ui.token===token)toast('Confira o inventário. Para repetir a mesma confirmação, use a prévia atual; para uma nova aplicação, atualize a prévia.');}
+ finally{if(ui.token===token){ui.enchantBusy=false;render();}}
 }
 function renderStoneUpgrades(){
   const rows=ui.data.appliedStoneUpgrades||[];
@@ -2298,24 +2320,37 @@ function renderStoneUpgrades(){
     if(!grouped.has(key))grouped.set(key,[]);
     grouped.get(key).push({r,i});
   });
-  if(!grouped.has(ui.inventoryStoneItem))ui.inventoryStoneItem='';
+  const equipment=(ui.data.inventory||[]).filter(x=>['weapon','armor','helmet','boots'].includes(x.category)&&Number(x.quantity)>0);
+  for(const item of equipment){const key=String(item.item_id);if(!grouped.has(key))grouped.set(key,[]);}
+  if(!grouped.has(ui.inventoryStoneItem)){ui.inventoryStoneItem='';ui.enchantQuote=null;}
   const query=String(ui.inventorySearch||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const cash=Number(ui.data.profile?.cash);
   const cards=[...grouped.entries()].filter(([key])=>!ui.inventoryStoneItem||key===ui.inventoryStoneItem).map(([key,entries])=>{
     const matches=entries.filter(({r})=>!query||norm(r.itemName+' '+r.stoneName).includes(query));
-    if(!matches.length)return '';
-    const item=(ui.data.inventory||[]).find(x=>String(x.item_id)===key);
-    return '<section class="stone-equipment"><div class="stone-equipment-head">'+(item?itemArtMarkup(item):'')+'<div><h4>'+esc(entries[0].r.itemName)+'</h4><small>'+entries.length+' encantamento(s)</small></div></div><div class="stone-grid">'+matches.map(({r,i})=>{
+    const item=equipment.find(x=>String(x.item_id)===key);
+    const name=item?.name||entries[0]?.r.itemName||key;
+    if(query&&!norm(name).includes(query)&&!matches.length)return '';
+    return '<section class="stone-equipment"><div class="stone-equipment-head">'+(item?itemArtMarkup(item):'')+'<div><h4>'+esc(name)+'</h4><small>'+entries.length+'/3 slots ocupados</small></div></div><div class="tag-row">'+Array.from({length:Math.max(0,3-entries.length)},(_,i)=>'<span class="tag">Slot '+(entries.length+i+1)+' — Livre</span>').join('')+'</div><button type="button" class="btn primary" data-enchant-quote="'+esc(key)+'"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'>💎 Aplicar / trocar pedra</button>'+(ui.inventoryStoneItem===key?renderEnchantOptions():'')+'<div class="stone-grid">'+matches.map(({r,i})=>{
       const q=r.quote,short=Number.isFinite(cash)&&q&&cash<Number(q.cost);
-      return '<article class="stone-card"><div class="stone-card-head"><strong>'+esc(r.stoneName)+'</strong><span class="tag">Lv.'+num(r.level)+(q?' → '+num(q.next):' • Máx.')+'</span></div>'+
+      return '<article class="stone-card"><div class="stone-card-head"><strong>Slot '+(entries.findIndex(x=>x.i===i)+1)+' — '+esc(r.stoneName)+'</strong><span class="tag">Lv.'+num(r.level)+(q?' → '+num(q.next):' • Máx.')+'</span></div>'+
         '<div class="stone-stat"><div><small>Atual</small><strong>'+esc(r.label)+'</strong></div>'+(q?'<span aria-hidden="true">→</span><div><small>Após aprimorar</small><strong class="stone-next">'+esc(r.nextLabel)+'</strong></div>':'')+'</div>'+
         (q?'<div class="stone-chances"><span>Sucesso <strong>'+num(q.success)+'%</strong></span><span>Falha <strong>'+num(q.failure)+'%</strong></span><span>Quebra <strong>'+num(q.breakage)+'%</strong></span></div><div class="stone-footer"><strong>'+money(q.cost)+'</strong><button type="button" class="btn primary" data-stone-upgrade="'+i+'"'+(short?' disabled title="Saldo insuficiente"':'')+'>'+(short?'Saldo insuficiente':'Aprimorar')+'</button></div>':'<small>Nível máximo atingido</small>')+'</article>';
     }).join('')+'</div></section>';
   }).filter(Boolean).join('');
   return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra destrói apenas a pedra selecionada.</p></details>'+
-    (rows.length?'<label class="inventory-search-label" for="stone-equipment-select">Filtrar equipamento</label><select class="inventory-search" id="stone-equipment-select"><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(entries[0].r.itemName)+' ('+entries.length+')</option>').join('')+'</select>':'')+
-    (cards||'<div class="empty">'+(rows.length?'Nenhum encantamento corresponde ao filtro.':'Nenhum encantamento aplicado.')+'</div>')+'</section>';
+    (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Filtrar equipamento</label><select class="inventory-search" id="stone-equipment-select"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
+    (cards||'<div class="empty">'+(grouped.size?'Nenhum equipamento corresponde ao filtro.':'Nenhum equipamento disponível.')+'</div>')+'</section>';
+}
+function renderEnchantOptions(){
+ if(ui.enchantLoading)return '<div class="notice">Consultando pedras compatíveis...</div>';
+ const q=ui.enchantQuote;
+ if(ui.enchantError)return '<div class="notice">'+esc(ui.enchantError)+'</div>';
+ if(!q||q.itemId!==ui.inventoryStoneItem)return '';
+ return '<div class="card section"><h4>💎 Aplicar ou substituir pedra</h4><p>'+esc(q.itemName)+' • '+num(q.usedSlots)+'/3 slots • '+num(q.usedPercentage)+'/2 percentuais</p>'+
+ (q.options.length?q.options.map((o,i)=>'<article class="stone-card"><div class="stone-card-head"><strong>'+esc(o.stoneName)+'</strong><span class="tag">×'+num(o.quantity)+'</span></div><p>'+esc(o.label)+'</p><p>Atual: '+esc(o.before)+'</p><p>Após aplicar: '+esc(o.after)+'</p>'+
+ (o.replaceId?'<div class="notice">⚠️ Perde definitivamente '+esc(o.replaceName)+' Lv.'+num(o.replaceLevel)+'.</div>':'<small>Ocupa um espaço livre.</small>')+
+ '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível para aplicação ou substituição.</div>')+'</div>';
 }
 async function loadForgeOptions(){
   if(!ui.token||ui.forgeLoading)return;
@@ -3703,7 +3738,7 @@ function bind(){
   document.querySelectorAll('[data-inventory-section]').forEach(x=>x.onclick=()=>{
     ui.inventoryTabsScrollLeft=x.closest('.inventory-tabs')?.scrollLeft||0;
     ui.inventorySection=x.dataset.inventorySection;
-    if(ui.inventorySection==='stones'){ui.inventoryStoneItem='';ui.inventorySearch='';}
+    if(ui.inventorySection==='stones'){ui.inventoryStoneItem='';ui.inventorySearch='';ui.enchantQuote=null;ui.enchantError='';}
     if(ui.inventorySection==='forge'){ui.inventorySearch='';loadForgeOptions();return;}
     if(ui.inventorySection==='equipment'&&!EQUIPMENT_GROUP_KEYS.has(ui.inventoryTab)) ui.inventoryTab='weapons';
     render();
@@ -3732,8 +3767,10 @@ function bind(){
   });
   document.querySelectorAll('[data-forge-refresh]').forEach(x=>x.onclick=()=>loadForgeOptions());
   document.querySelectorAll('[data-forge-item]').forEach(x=>x.onclick=()=>forgeFromInventory(x.dataset.forgeItem));
-  document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventoryStoneItem=x.value;render();});
-  document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;render();document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
+  document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventoryStoneItem=x.value;ui.enchantQuote=null;ui.enchantError='';render();});
+  document.querySelectorAll('[data-enchant-quote]').forEach(x=>x.onclick=()=>loadEnchantQuote(x.dataset.enchantQuote));
+  document.querySelectorAll('[data-enchant-apply]').forEach(x=>x.onclick=()=>confirmEnchantOption(Number(x.dataset.enchantApply)));
+  document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;ui.enchantQuote=null;ui.enchantError='';render();document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
   document.querySelectorAll('[data-inventory-tab]').forEach(x=>x.onclick=()=>{
     const tabs=document.querySelector('.inventory-tabs');
     const keepX=tabs?tabs.scrollLeft:Number(ui.inventoryTabsScrollLeft||0);

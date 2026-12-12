@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 11/12 — Encantamentos Web #535: publicação autorizada, candidato atualizado
+- Proprietário autorizou implementar e publicar. PR anterior ac34937d tinha sete workflows com falha por três expectativas antigas (assinatura applyStone, exclusão de aviso e render de inventário). Candidato sincronizado ao HEAD d84c54c0, preservando PvP #536; confirmações com snapshot, nível e estrelas, recibo idempotente, identidade autenticada e regras WA. Testes de UI ajustados para slots vazios e aplicação; novo teste PostgreSQL descartável de posse, concorrência, replay, limites, substituição e saldo. CI ainda não confirmada; sem merge/deploy ou alteração produtiva. Próximo: validar CI, atividades e publicar backend antes da Web.
+
 ## 11/12 — PR #536 publicado: proteção PvP por diferença de nível (15h37 BRT)
 - CI do candidato 571357eb: 42 success, 1 skipped, zero falhas; teste específico PostgreSQL com quatro casos aprovados e marcador ALPHA_V2_PVP_LEVEL_PROTECTION_OK. Suíte histórica ampla permanece com divergência Raid70 solo já registrada, gatilho original preservado. Squash 14a00748ae3eaf44de4376bbc06d6324c23e959d, árvore idêntica 5b48c0a238264601bf3af8c13052b29be5ca2a8e. Render oficial dep-dce45kuk1f9s73fe1fn0 live às 15h37m45s BRT; lock exclusivo e banco escritor V2 confirmados às 15h37m49s. Antes do deploy: nenhuma RaidLote/Boss/Cerco ativa nos filtros consultados, uma mineração running. Nenhuma escrita direta no banco, sem deploy frontend, PRs #533 e #535 separados. Proteção habilitada no backend comum; teste autenticado real no jogo ainda não efetuado. WhatsApp autenticado ainda não observado na última leitura. Build acusou uma vulnerabilidade alta de dependência, não investigada neste escopo. Rollback #534, preservar recibos. Próximo: confirmar conexão WhatsApp e comportamento natural, sem fabricar combate de teste.
 
