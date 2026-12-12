@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 12/12 — PR #538 publicado: Cerco adiado para domingo 13/12 às 20h
+- Substitui #537: sábado 12/12 integralmente cancelado, reposição domingo 13/12 às 20h BRT (janela até 20h15), próximos sábados às 13h. Candidato bf204848: Cerco 77/77, CI 27 success, 1 skipped, zero falhas; squash 111734cb9ba358feae6691bcc34dcb70af84ab80, árvore idêntica fb4b84aa01e57de402bc8d330c98a398acf22102. Render dep-dcesrurl550s73f5dcbg live 19h43m48s BRT, lock exclusivo e escrita V2 confirmados, WhatsApp autenticado 19h44m29s. Vercel dpl_GqYZQKc23DMSEugC8tc6uzCinDrE READY no alias oficial e mesmo SHA. RaidLote Lv10 preservada, tentativa 694 liquidada com vitória após reconexão. Sem Cerco ativo na consulta inicial; deduplicação da reposição cobre o sábado para impedir duas partidas. Sem mudança de recompensas ou dados manuais. Abertura natural ainda não observada; build mantém aviso de vulnerabilidade alta de dependência já registrada, fora do escopo. Rollback #537 reativaria abertura antiga às 20h20 de sábado, não efetuar durante aquela janela. Próximo: conferir abertura natural domingo.
+
 ## 12/12 — Cerco adiado para domingo 13/12 às 20h (candidato)
 - Proprietário substituiu #537: sábado 12/12 cancelado integralmente; reposição domingo 13/12 às 20h BRT, sábados seguintes às 13h. Nenhum Cerco ativo na consulta inicial; uma RaidLote em curso. Agenda, avisos, PWA e teste de todos os minutos do sábado, janela domingo e deduplicação desde sábado. Preserva regras, recompensas e histórico. Base e59abd9c; produção anterior #537. Candidato aguarda CI e deploy.
 
