@@ -165,7 +165,7 @@ function siegeActionRisk(match,selectedAction,target,remainingRepairs){
 const otherSide=side=>side==='blue'?'red':'blue';
 const NEXT_SIEGE_LABEL=(()=>{
   const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  return day==='2026-11-07'||day==='2026-11-08'?'DOMINGO 08/11 ÀS 19H':day==='2026-12-12'?'SÁBADO 12/12 ÀS 20H20':'SÁBADO ÀS 13H';
+  return day==='2026-11-07'||day==='2026-11-08'?'DOMINGO 08/11 ÀS 19H':(day==='2026-12-12'||day==='2026-12-13')?'DOMINGO 13/12 ÀS 20H':'SÁBADO ÀS 13H';
 })();
 
 function renderLiveSiege(ui){
