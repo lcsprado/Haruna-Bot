@@ -165,7 +165,7 @@ function siegeActionRisk(match,selectedAction,target,remainingRepairs){
 const otherSide=side=>side==='blue'?'red':'blue';
 const NEXT_SIEGE_LABEL=(()=>{
   const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  return day==='2026-11-07'||day==='2026-11-08'?'DOMINGO 08/11 ÀS 19H':'SÁBADO ÀS 13H';
+  return day==='2026-11-07'||day==='2026-11-08'?'DOMINGO 08/11 ÀS 19H':day==='2026-12-12'?'SÁBADO 12/12 ÀS 20H20':'SÁBADO ÀS 13H';
 })();
 
 function renderLiveSiege(ui){
@@ -272,7 +272,7 @@ function renderLiveSiege(ui){
           canMove?(rulesVersion>=4?'Selecione uma das cinco ações e uma frente acima para habilitar a confirmação.':'Selecione uma das quatro estratégias acima para habilitar a confirmação.'):
           rotationActive&&!isMyTurn?'Aguarde o rodízio da sua equipe. Seus próximos turnos aparecem acima.':
           active?'Você não pode enviar ação nesta rodada.':
-          'Prévia sem registro. A confirmação só estará disponível durante o Cerco de sábado às 13h.')+'</small>')+'</div></div>'+
+          'Prévia sem registro. A confirmação só estará disponível durante o Cerco: '+NEXT_SIEGE_LABEL+'.')+'</small>')+'</div></div>'+
     renderFortressSection(ui)+
     (latest.length?'<div class="siege-selected section"><strong>📜 '+(previous?'ÚLTIMA GUERRA — REGRA V'+Number(match.rulesVersion||1)+' (HISTÓRICO)':'Histórico das rodadas')+'</strong>'+
       latest.map(x=>'<p>Rodada '+Number(x.round)+': 🔵 '+Number(x.blueHp)+

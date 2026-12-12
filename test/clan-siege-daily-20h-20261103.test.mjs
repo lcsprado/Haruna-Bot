@@ -71,7 +71,7 @@ test('cerco semanal: agendamento no processo mesmo sem navegador aberto',()=>{
 
 
 test('V2: sábados às 13h a partir de 12/12, janela de 15 minutos e UTC',()=>{
-  for(const day of ['2026-12-12','2026-12-19','2027-01-02']){
+  for(const day of ['2026-12-19','2027-01-02']){
     const schedule=siegeDailySchedule(ms(day+'T13:00:00-03:00'));
     assert.equal(schedule.startsAt,ms(day+'T16:00:00Z'));
     assert.equal(schedule.opening,true);
@@ -85,4 +85,20 @@ test('V2: sábados às 13h a partir de 12/12, janela de 15 minutos e UTC',()=>{
   const web=readFileSync(new URL('../web/clan-siege-ui.js',import.meta.url),'utf8');
   assert.match(web,/SÁBADO ÀS 13H/);
   assert.doesNotMatch(web,/21h30|21H30/);
+});
+
+
+test('V2: exceção de 12/12 às 20h20 BRT, sem abertura às 13h e sem mudar os sábados seguintes',()=>{
+  const day='2026-12-12';
+  for(const time of ['13:00:00','13:14:59','20:19:59','20:35:00','21:30:00'])assert.equal(siegeDailySchedule(ms(day+'T'+time+'-03:00')).opening,false,time);
+  const start=siegeDailySchedule(ms(day+'T20:20:00-03:00'));
+  assert.equal(start.startsAt,ms(day+'T23:20:00Z'));
+  assert.equal(start.opening,true);
+  assert.equal(siegeDailySchedule(ms(day+'T20:34:59-03:00')).opening,true);
+  assert.equal(siegeDailySchedule(ms('2026-12-19T20:20:00-03:00')).opening,false);
+  assert.equal(siegeDailySchedule(ms('2026-12-19T13:00:00-03:00')).opening,true);
+  const web=readFileSync(new URL('../web/clan-siege-ui.js',import.meta.url),'utf8');
+  assert.match(web,/SÁBADO 12\/12 ÀS 20H20/);
+  const version=JSON.parse(readFileSync(new URL('../web/version.json',import.meta.url),'utf8'));
+  assert.equal(version.nextSiege,'2026-12-12T20:20:00-03:00');
 });
