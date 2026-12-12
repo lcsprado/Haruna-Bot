@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 12/12 — PR #537 publicado: Cerco excepcional às 20h20
+- Pedido interpretado como 20:20 BRT somente em 12/12; sábados seguintes mantidos às 13h. Candidato 20f98264: Cerco 77/77, CI 27 success, 1 skipped, zero falhas; squash a8bd5e3df641c45918b91d9258f0b8f3a9fee118, árvore idêntica 6615121ec7ec1d7082ded8ea49b3affb91317ae2. Render dep-dcemam0473hc738fdhmg live 12h17m26s BRT, conexão escritora V2 e lock exclusivo confirmados, WhatsApp autenticado 12h18m07s. Vercel dpl_4vJP1bDsNrcFZJwY2zE9W5LPVrpL READY, alias oficial, mesmo SHA. RaidLote Lv10 preservada (8 vitórias e 9 tentativas após reconexão), duas minerações running; nenhum Cerco ativo. Janela excepcional 20:20–20:35, sem abertura às 13h hoje; testes simulados aprovados, abertura natural ainda não observada. Sem alteração manual no banco, recompensas ou regras. Build informou vulnerabilidade alta de dependência já registrada, fora do escopo. Rollback #535 restauraria 13h hoje, portanto não efetuar sem considerar a janela original. Próximo: confirmar abertura natural às 20h20.
+
 ## 12/12 — Cerco excepcional às 20h20 (candidato)
 - Pedido do proprietário interpretado como 20:20 BRT exclusivamente em 12/12/2026; sábados seguintes permanecem às 13h. Consulta inicial: dois cercos concluídos, nenhum ativo. Alteração isolada de agenda e textos WA/Web, próxima data e cache PWA; regras, recompensas e idempotência histórica preservadas. Testes de fronteira e UTC acrescentados. Base oficial cf558403, Render/Web #535. Candidato aguarda CI e publicação; nenhuma alteração em dados produtivos.
 
