@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 12/12 — Cerco excepcional às 20h20 (candidato)
+- Pedido do proprietário interpretado como 20:20 BRT exclusivamente em 12/12/2026; sábados seguintes permanecem às 13h. Consulta inicial: dois cercos concluídos, nenhum ativo. Alteração isolada de agenda e textos WA/Web, próxima data e cache PWA; regras, recompensas e idempotência histórica preservadas. Testes de fronteira e UTC acrescentados. Base oficial cf558403, Render/Web #535. Candidato aguarda CI e publicação; nenhuma alteração em dados produtivos.
+
 ## 11/12 — PR #535 publicado: aplicação de encantamentos Web (22h06 BRT)
 - Candidato 959e0df2: 33 workflows success, 1 skipped, zero falhas; teste PostgreSQL descartável job 150422939135, 6 aprovados, marcador ALPHA_V2_WEB_ENCHANT_APPLICATION_OK. Squash 950d191d149670acda531cc4fe73970adc96b2d1, árvore idêntica f5408ae0f762818aba6f74168fe6934a7ce5d920. Render dep-dce9rfqfngtc73cc37u0 live às 22h05m45s BRT, lock exclusivo e conexão escritora V2 confirmados, WhatsApp autenticado às 22h06m24s. Raid manual 60 ativa antes do deploy; runner recuperado e avanço comprovado da rodada 72 para 74 após reconexão. Vercel dpl_AV78JuggLaiHZWhcbujrCdTCbQLZ READY às 22h06m48s, alias oficial alpha-web-rpg.vercel.app e SHA iguais ao backend; consulta de logs Vercel sem linhas error/fatal retornadas na janela inicial. Slots, prévia, confirmação, consumo idempotente e substituição superior da mesma família; preservados limites e aprimoramento. Sem teste autenticado real de aplicação na produção, sem créditos ou manipulação de inventário. PR #533 separado; rollback backend #536 e Web #529. Próximo: uso natural pelo proprietário, conferir aplicação e sincronização sem executar mutações de teste em produção.
 
