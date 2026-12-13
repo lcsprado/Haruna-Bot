@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 13/12 — PR #540 live e Bingo solo liquidado
+- Render dep-dcfe540m7kps73e3gro0 live 15h23m59s BRT, SHA 27622bcb9cab1139fdbd8eb4567b04c25809c693. Banco confirmou edição de 13/12 completed com 26 bolas históricas, primeiro prêmio de 30.000 e 3 caixas épicas e exatamente uma transação de recompensa. Sem concessão direta. CI 18 success, 1 skipped. Aviso final nos grupos e retomada efetiva da RaidLote ainda não confirmados na última consulta; RaidLote permanece running. Cerco preservado. Vulnerabilidade alta preexistente fora do escopo. Próximo: conferir avisos e retomada natural sem mutações de teste.
+
 ## 13/12 — PR #540 integrado, publicação solicitada (15h23 BRT)
 - Proprietário autorizou encerrar a edição em andamento e premiar o único inscrito. Candidato 886018ab: homologação PostgreSQL específica, sintaxe e deduplicação aprovadas antes do merge; auditoria integral concluída depois, CI final 18 success, 1 skipped, zero falhas. Squash 27622bcb9cab1139fdbd8eb4567b04c25809c693; blobs de serviço e teste idênticos ao candidato. Render oficial dep-dcfe540m7kps73e3gro0 iniciado às 15h23m13s, build aprovado, atualização em andamento. Uma RaidLote running, nenhum Boss Auto ou Cerco ativo nas tabelas consultadas. Bingo ainda running na consulta inicial, 25 bolas, zero prêmios. Sem concessão direta ou manipulação do banco; pagamento pelo serviço transacional. Vulnerabilidade alta preexistente fora do escopo. Próximo: confirmar live, WhatsApp, prêmio e recibo únicos, avisos finais e retomada da RaidLote. Rollback #539 restauraria sorteio solo, preservar recibos.
 
