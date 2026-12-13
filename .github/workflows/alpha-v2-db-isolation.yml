@@ -3,9 +3,11 @@ on:
   pull_request:
     paths:
       - 'src/neon/db.js'
+      - 'src/neon/games.js'
       - 'src/neon/index.js'
       - 'src/neon/reboot-classes-policy.js'
       - 'test/alpha-v2-db-isolation.test.mjs'
+      - 'test/v2-roulette-deadlock.test.mjs'
       - '.github/workflows/alpha-v2-db-isolation.yml'
 jobs:
   postgres:
@@ -32,6 +34,6 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: node --check src/neon/db.js && node --check src/neon/index.js
-      - run: node --test test/reboot-classes-policy.test.mjs test/alpha-v2-db-isolation.test.mjs
+      - run: node --test test/reboot-classes-policy.test.mjs test/alpha-v2-db-isolation.test.mjs test/v2-roulette-deadlock.test.mjs
         env:
           TEST_ALPHA_ISOLATION_DATABASE_URL: postgresql://fixture:local_fixture_password@127.0.0.1:5432/alpha_prod_v2

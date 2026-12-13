@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {retryBossDeadlock} from '../src/neon/boss-deadlock-retry.js'
 import {V2_ROULETTE,assertV2RouletteBet} from '../src/neon/reboot-economy-policy.js'
 const src=readFileSync(new URL('../src/neon/games.js',import.meta.url),'utf8')
 function load(name,deps){
@@ -11,11 +12,11 @@ function load(name,deps){
 function fixture(reboot=true){
  let games={},balances={alice:100,bob:100,carol:100},history=[]
  const state=()=>({games,balances,history})
- const d={rebootEconomyEnabled:()=>reboot,ensureUser:async()=>{},Date:{now:()=>1000},Math:Object.create(Math)}
+ const d={retryBossDeadlock,rebootEconomyEnabled:()=>reboot,ensureUser:async()=>{},Date:{now:()=>1000},Math:Object.create(Math)}
  d.Math.random=()=>0
  d.tx=async f=>{
   const snapshot=structuredClone(state())
-  try{return await f({query:async()=>({rows:[{value:{startsAt:1,endsAt:2000,multiplier:15}}]})})}
+  try{return await f({query:async()=>({rowCount:1,rows:[{value:{startsAt:1,endsAt:2000,multiplier:15}}]})})}
   catch(e){({games,balances,history}=snapshot);throw e}
  }
  d.loadGame=async(c,chat,type)=>games[chat+'|'+type]||null
