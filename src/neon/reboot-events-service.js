@@ -143,7 +143,8 @@ export async function flashBingoPendingNotices(pool,{env=process.env}={}){
   check(env,'bingo');
   const s=await readSetting(pool,BINGO_KEY);
   if(!isFlashBingoId(s?.id))return [];
-  return (s.notices||[]).filter(n=>n.id!=='registration'||s.phase==='registration').filter(n=>n.id!=='start'||s.phase==='running').flatMap(n=>(s.groups||[]).filter(jid=>!n.delivered?.[jid]).map(jid=>({id:n.id,jid,text:n.text})));
+  const soloFinished=s.phase==='completed'&&(s.notices||[]).some(n=>n.id==='solo-final');
+  return (s.notices||[]).filter(n=>!soloFinished||n.id==='solo-final').filter(n=>n.id!=='registration'||s.phase==='registration').filter(n=>n.id!=='start'||s.phase==='running').flatMap(n=>(s.groups||[]).filter(jid=>!n.delivered?.[jid]).map(jid=>({id:n.id,jid,text:n.text})));
 }
 export async function markFlashBingoNotice(pool,{id,jid,env=process.env}={}){
   if(!flashRules(env))return false;
@@ -276,22 +277,29 @@ async function stepFlashBingo(c,s,now,rng){
     await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,drawn:s.drawn.length,paid:[]};
   }
   if(now<s.startAt)return {phase:'registration',paid:[]};
+  const participants=Object.keys(s.players||{});
+  const solo=participants.length===1&&!Object.keys(s.prizes||{}).length;
   if(s.phase==='registration'){
-    if(!Object.keys(s.players||{}).length||!Object.values(s.notices?.find(n=>n.id==='registration')?.delivered||{}).some(Boolean)){
+    if(!participants.length||!Object.values(s.notices?.find(n=>n.id==='registration')?.delivered||{}).some(Boolean)){
       await flashRefund(c,s);s.phase='cancelled';addFlashNotice(s,'final','🎰 Bingo cancelado: sem inscritos ou aviso confirmado. Cartelas devolvidas, quando houver.');
       await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,paid:[]};
     }
-    s.queue=selectCardSequence(rng,BINGO_FLASH.numberCount);s.phase='running';s.nextAt=now+BINGO_FLASH.intervalMs;
-    addFlashNotice(s,'start','🎰 Bingo começou! '+Object.keys(s.players).length+' cartela(s). Primeira bola em 15 segundos. !cartela para acompanhar.');
-    await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,drawn:0,paid:[]};
+    if(!solo){
+      s.queue=selectCardSequence(rng,BINGO_FLASH.numberCount);s.phase='running';s.nextAt=now+BINGO_FLASH.intervalMs;
+      addFlashNotice(s,'start','🎰 Bingo começou! '+participants.length+' cartela(s). Primeira bola em 15 segundos. !cartela para acompanhar.');
+      await writeSetting(c,BINGO_KEY,s);return {phase:s.phase,drawn:0,paid:[]};
+    }
+  }else if(s.phase!=='running')throw Error('Estado de Bingo inválido');
+  let number;
+  if(!solo){
+    if(now<s.nextAt)return {phase:'running',dueAt:s.nextAt,paid:[]};
+    number=s.queue.shift();
+    if(!Number.isInteger(number)||number<1||number>BINGO_FLASH.numberCount||s.drawn.includes(number))throw Error('Fila de sorteio inválida');
+    s.drawn.push(number);s.nextAt=now+BINGO_FLASH.intervalMs;
   }
-  if(s.phase!=='running')throw Error('Estado de Bingo inválido');
-  if(now<s.nextAt)return {phase:'running',dueAt:s.nextAt,paid:[]};
-  const number=s.queue.shift();
-  if(!Number.isInteger(number)||number<1||number>BINGO_FLASH.numberCount||s.drawn.includes(number))throw Error('Fila de sorteio inválida');
-  s.drawn.push(number);s.nextAt=now+BINGO_FLASH.intervalMs;
   const paid=[];
-  for(const p of flashRanks(s,rng)){
+  const winners=solo?[{jid:participants[0],rank:1,...BINGO_FLASH.prizes[0]}]:flashRanks(s,rng);
+  for(const p of winners){
     const key=s.id+':'+p.rank;
     const unique=await c.query('INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,EXTRACT(EPOCH FROM NOW())::bigint) ON CONFLICT(key) DO NOTHING RETURNING key',['alpha_reboot_v2_bingo_paid:'+key,JSON.stringify(p)]);
     if(unique.rowCount!==1)throw Error('Prêmio já liquidado');
@@ -308,7 +316,11 @@ async function stepFlashBingo(c,s,now,rng){
   const won=Object.keys(s.prizes).length;
   if(won>=Math.min(3,Object.keys(s.players).length)||!s.queue.length)s.phase='completed';
   if(Object.values(s.prizes).reduce((n,p)=>n+p.amount,0)>BINGO_FLASH.maxEmission)throw Error('Orçamento excedido');
-  if(paid.length||s.drawn.length%4===0||s.phase==='completed'){
+  if(solo){
+    s.nextAt=null;s.queue=[];
+    const winner=s.prizes[1];
+    addFlashNotice(s,'solo-final','🎰 *BINGO RELÂMPAGO — ENCERRADO*\n🥇 '+winner.name+' — único participante.\n🎁 '+fm(winner.amount)+' + '+winner.quantity+' caixas épicas.\nPrêmio registrado automaticamente.');
+  }else if(paid.length||s.drawn.length%4===0||s.phase==='completed'){
     const summary=Object.entries(s.prizes).map(([rank,p])=>rank+'º lugar — '+p.name+': '+fm(p.amount)+' + '+p.quantity+' '+(p.item==='caixa_epica'?'caixa(s) épica(s)':'caixa(s) rara(s)')).join('\n');
     addFlashNotice(s,'draw:'+s.drawn.length,'🎰 *BINGO RELÂMPAGO*\n🔢 Últimos números: '+s.drawn.slice(-5).join(' • ')+' ('+s.drawn.length+'/75)'+(summary?'\n'+summary:'')+'\n'+(s.phase==='completed'?'🏁 Encerrado. Prêmios registrados.':'!cartela para acompanhar.'));
   }
