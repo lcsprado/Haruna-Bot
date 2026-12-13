@@ -72,13 +72,32 @@ test('PostgreSQL disposable: charge, duplicate, cancellation refund, concurrent 
   const newStatus=await bingoV2Status(pool,'a',{env});assert.equal(newStatus.id,BINGO_FLASH_DEC13_ID);assert.equal(newStatus.phase,'registration');assert.equal(newStatus.card,null);assert.deepEqual(newStatus.prizes,{});assert.equal(newStatus.startAt,december+300000);assert.equal(sent.length,1);
   assert.equal((await createFlashBingoV2Edition(pool,{now:december+1000,env,groups:[group]})).created,false);
   const card2=await buyBingoV2Ticket(pool,'a',{now:december,env,rng:()=>0});assert.equal(card2.price,1000);assert.equal(card2.id,BINGO_FLASH_DEC13_ID);
-  assert.equal((await stepBingoV2Draw(pool,{now:december+300000,env,rng:()=>0})).phase,'running');
-  for(let i=1;i<=75;i++){const r=await stepBingoV2Draw(pool,{now:december+300000+i*15000,env,rng:()=>0});if(r.phase==='completed')break;}
-  assert.equal((await bingoV2Status(pool,'a',{env})).phase,'completed');
+  const solo=await Promise.all([stepBingoV2Draw(pool,{now:december+300000,env,rng:()=>{throw Error('solo não sorteia');}}),stepBingoV2Draw(pool,{now:december+300000,env,rng:()=>{throw Error('solo não sorteia');}})]);
+  assert.equal(solo.every(r=>r.phase==='completed'),true);
+  assert.deepEqual(solo.flatMap(r=>r.paid),[{rank:1,amount:30000,item:'caixa_epica',quantity:3}]);
+  const soloStatus=await bingoV2Status(pool,'a',{env});assert.equal(soloStatus.phase,'completed');assert.deepEqual(soloStatus.drawn,[]);assert.deepEqual(Object.keys(soloStatus.prizes),['1']);
+  const pending=await flashBingoPendingNotices(pool,{env});assert.equal(pending.length,1);assert.equal(pending[0].id,'solo-final');assert.match(pending[0].text,/único participante/);
+  assert.equal(Number((await pool.query("SELECT quantity FROM inventories WHERE jid='a' AND item_id='caixa_epica'")).rows[0].quantity),6);
   assert.equal(Number((await pool.query("SELECT count(*) FROM transactions WHERE type='bingo_v2_reward'")).rows[0].count),4);
   const history=(await pool.query("SELECT value FROM trevo_settings WHERE key='alpha_reboot_v2_bingo_calendar'")).rows[0].value.editions;
   assert.deepEqual(history.map(e=>e.id),[BINGO_FLASH.id,BINGO_FLASH_DEC13_ID]);
   assert.equal((await createFlashBingoV2Edition(pool,{now:december+600000,env,groups:[group]})).created,false);
+  // Simula retomada de uma edição solo que já estava sorteando na versão anterior.
+  await pool.query('TRUNCATE trevo_settings,transactions,inventories');
+  await pool.query('UPDATE wallets SET cash=800,bank=200');
+  await createFlashBingoV2Edition(pool,{now:december,env,groups:[group]});
+  await markFlashBingoNotice(pool,{env,id:'registration',jid:group});
+  await buyBingoV2Ticket(pool,'a',{now:december,env,rng:()=>0});
+  const old=(await pool.query('SELECT value FROM trevo_settings WHERE key=$1',[key])).rows[0].value;
+  old.phase='running';old.drawn=[1,2];old.queue=Array.from({length:73},(_,i)=>i+3);old.nextAt=december+345000;
+  old.notices.push({id:'start',text:'início',delivered:{}},{id:'draw:2',text:'bolas',delivered:{}});
+  await pool.query('UPDATE trevo_settings SET value=$2::jsonb WHERE key=$1',[key,JSON.stringify(old)]);
+  const resumed=await stepBingoV2Draw(pool,{now:december+345000,env,rng:()=>{throw Error('solo não sorteia');}});assert.equal(resumed.phase,'completed');assert.equal(resumed.drawn,2);
+  assert.deepEqual((await flashBingoPendingNotices(pool,{env})).map(n=>n.id),['solo-final']);
+  await stepBingoV2Draw(pool,{now:december+360000,env});
+  assert.equal(Number((await pool.query("SELECT count(*) FROM transactions WHERE type='bingo_v2_reward'")).rows[0].count),1);
+  assert.equal(Number((await pool.query("SELECT cash+bank AS total FROM wallets WHERE jid='a'")).rows[0].total),30000);
+  assert.equal(Number((await pool.query("SELECT quantity FROM inventories WHERE jid='a' AND item_id='caixa_epica'")).rows[0].quantity),3);
  }finally{await pool.end();}
 });
 
