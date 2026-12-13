@@ -76,7 +76,7 @@ export function v2GroupFlashCash(type,remaining,roll=Math.random()){
 
 // Roleta V2: sem teto econômico por cor; preserva a frequência e a precisão monetária.
 export const V2_ROULETTE=Object.freeze({
-  maxRoundsPerHour:20,rollingWindowMs:60*60*1000
+  maxRoundsPerHour:5,rollingWindowMs:60*60*1000
 });
 export function assertV2RouletteBet(amount,choice,{enabled=rebootEconomyEnabled()}={}){
   if(!enabled)return true;

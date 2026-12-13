@@ -48,7 +48,7 @@ function fixture(v2=true){
 }
 
 test('V2: apostas sem teto por cor, com saldo e precisão preservados',async()=>{
- assert.equal(V2_ROULETTE.maxRoundsPerHour,20)
+ assert.equal(V2_ROULETTE.maxRoundsPerHour,5)
  for(const color of ['vermelho','preto','verde']) {
   assert.equal(assertV2RouletteBet(1000000,color,{enabled:true}),true)
   assert.throws(()=>assertV2RouletteBet(Number.MAX_SAFE_INTEGER,color,{enabled:true}),/precisão/)
@@ -73,20 +73,20 @@ test('V2: apostas sem teto por cor, com saldo e precisão preservados',async()=>
  assert.deepEqual(f.stakes.map(x=>x.amount),[10000,20000,30000])
 })
 
-test('V2: 20 apostas por 60min compartilhadas entre roleta solo e coletiva',async()=>{
+test('V2: 5 apostas por 60min compartilhadas entre roleta solo e coletiva',async()=>{
  const f=fixture()
  f.setRoll(0)
- for(let i=0;i<19;i++)await f.d.roulette('alice',10,'preto')
+ for(let i=0;i<4;i++)await f.d.roulette('alice',10,'preto')
  await f.d.createGroupRoulette('one@g.us','alice',10,'vermelho')
- assert.equal(f.stakes.length,20)
- await assert.rejects(f.d.roulette('alice',10,'preto'),/20 apostas em 60 minutos/)
- await assert.rejects(f.d.createGroupRoulette('two@g.us','alice',10,'vermelho'),/20 apostas em 60 minutos/)
- assert.equal(f.stakes.length,20)
+ assert.equal(f.stakes.length,5)
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/5 apostas em 60 minutos/)
+ await assert.rejects(f.d.createGroupRoulette('two@g.us','alice',10,'vermelho'),/5 apostas em 60 minutos/)
+ assert.equal(f.stakes.length,5)
  await f.d.joinGroupRoulette('one@g.us','bob',10,'verde')
- assert.equal(f.stakes.length,21)
+ assert.equal(f.stakes.length,6)
  f.setClock(1_800_003_600_001)
  await f.d.roulette('alice',10,'preto')
- assert.equal(f.stakes.length,22)
+ assert.equal(f.stakes.length,7)
 })
 
 test('V2: coletiva reserva apostas, credita o vencedor e mantém rastro contábil',async()=>{
@@ -112,4 +112,31 @@ test('V1 permanece com apostas e multiplicadores originais',async()=>{
  const result=await f.d.roulette('alice',2000,'verde')
  assert.equal(result.payout,72000)
  assert.equal(f.stakes.length,0)
+})
+
+test('V2: quota anterior é preservada e recarga informa o próximo slot real',async()=>{
+ const f=fixture()
+ const now=1_800_000_000_000,minute=60_000
+ const key='alice|roulette-hourly-v2'
+ f.games.set(key,{attempts:Array.from({length:8},(_,i)=>now-(55-i*5)*minute)})
+ // Eight prior bets, four need to expire before the next one is available.
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/20 min\./)
+ assert.equal(f.stakes.length,0)
+ f.setClock(now+20*minute-1)
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/1 min\./)
+ f.setClock(now+20*minute)
+ await f.d.roulette('alice',10,'preto')
+ assert.equal(f.stakes.length,1)
+ assert.equal(f.games.get(key).attempts.length,5)
+})
+
+test('V2: falha de saldo não consome aposta e entrada coletiva usa a mesma cota',async()=>{
+ const f=fixture()
+ await assert.rejects(f.d.roulette('alice',100001,'preto'),/Saldo insuficiente/)
+ f.setRoll(0)
+ for(let i=0;i<5;i++)await f.d.roulette('alice',10,'preto')
+ await f.d.createGroupRoulette('g@g.us','bob',10,'vermelho')
+ await assert.rejects(f.d.joinGroupRoulette('g@g.us','alice',10,'verde'),/5 apostas em 60 minutos/)
+ assert.equal(f.stakes.filter(x=>x.jid==='alice').length,5)
+ assert.equal(f.games.get('alice|roulette-hourly-v2').attempts.length,5)
 })
