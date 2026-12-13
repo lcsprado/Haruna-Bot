@@ -6,7 +6,7 @@ import {V2_BINGO,assertBingoV2Release,validateBingoV2Edition,
   bingoV2TicketEligibility,planBingoV2Payouts} from './reboot-bingo-policy.js';
 import {V2_AUCTION,firstAuctionV2Catalog,assertV2AuctionReward} from './reboot-auction-policy.js';
 
-import {BINGO_FLASH,flashLaunchAllowed,flashRanks,flashRules} from './reboot-bingo-flash-20261130.js';
+import {BINGO_FLASH,flashLaunchId,isFlashBingoId,flashRanks,flashRules} from './reboot-bingo-flash-20261130.js';
 const BINGO_KEY='alpha_reboot_v2_bingo_active';
 const BINGO_CALENDAR='alpha_reboot_v2_bingo_calendar';
 const AUCTION_KEY='alpha_reboot_v2_auction_active';
@@ -79,7 +79,7 @@ function selectCard(rng=randomInt,numberCount=40){
 function bingoPublic(state,jid){
   if(!state)return {enabled:true,available:false,stage:'not_scheduled'};
   const mine=state.players?.[jid]||null;
-  const flash=state.id===BINGO_FLASH.id;
+  const flash=isFlashBingoId(state.id);
   const rules=flash?BINGO_FLASH:V2_BINGO;
   return {enabled:true,available:true,id:state.id,phase:state.phase,
     startAt:state.startAt,endAt:state.endAt,drawn:[...(state.drawn||[])],
@@ -94,7 +94,7 @@ export async function bingoV2Status(pool,jid,{env=process.env}={}){
     return {enabled:false,available:false,requiresApproval:true};
   check(env,'bingo');
   const s=await readSetting(pool,BINGO_KEY);
-  return bingoPublic(s?.id===BINGO_FLASH.id||env.ALPHA_REBOOT_BINGO_RELEASE==='approved-isolated-v2'?s:null,jid);
+  return bingoPublic(isFlashBingoId(s?.id)||env.ALPHA_REBOOT_BINGO_RELEASE==='approved-isolated-v2'?s:null,jid);
 }
 export async function createBingoV2Edition(pool,{id,startAt,endAt,now=Date.now(),
   env=process.env}={}){
@@ -120,13 +120,14 @@ export async function createBingoV2Edition(pool,{id,startAt,endAt,now=Date.now()
 // One-off edition, same global key/lock/ledger as the regular V2 bingo.
 export async function createFlashBingoV2Edition(pool,{now=Date.now(),env=process.env,groups=[]}={}){
   validateTime(now);
-  if(!flashLaunchAllowed(now,env)||!Array.isArray(groups)||!groups.length)return {created:false};
+  const editionId=flashLaunchId(now,env);
+  if(!editionId||!Array.isArray(groups)||!groups.length)return {created:false};
   return financeTx(pool,env,'bingo',async c=>{
     const prior=await readSetting(c,BINGO_KEY,true);
-    if(prior?.id===BINGO_FLASH.id||prior&&['registration','running'].includes(prior.phase))return {created:false};
+    if(prior?.id===editionId||prior&&['registration','running'].includes(prior.phase))return {created:false};
     const calendar=await readSetting(c,BINGO_CALENDAR,true)||{editions:[]};
-    if(!Array.isArray(calendar.editions)||calendar.editions.some(e=>e.id===BINGO_FLASH.id||Math.abs(e.startAt-(now+300000))<WEEK))return {created:false};
-    const next={id:BINGO_FLASH.id,startAt:now+300000,endAt:now+1800000,phase:'registration',players:{},drawn:[],queue:[],prizes:{},nextAt:null,createdAt:now,groups:[...new Set(groups)],notices:[]};
+    if(!Array.isArray(calendar.editions)||calendar.editions.some(e=>e.id===editionId||Math.abs(e.startAt-(now+300000))<WEEK))return {created:false};
+    const next={id:editionId,startAt:now+300000,endAt:now+1800000,phase:'registration',players:{},drawn:[],queue:[],prizes:{},nextAt:null,createdAt:now,groups:[...new Set(groups)],notices:[]};
     addFlashNotice(next,'registration','🎰 *BINGO RELÂMPAGO — ALPHA V2*\n🎟️ R$ 1.000 por cartela • uma por jogador.\n⏳ Inscrições até '+edDate(next.startAt)+' (Brasília).\n!bingo para comprar • !cartela para acompanhar.\nCartela 3×3, centro livre, 75 números, uma bola a cada 15s.\n🥇 R$ 30.000 + 3 caixas épicas\n🥈 R$ 15.000 + 2 caixas raras\n🥉 R$ 10.000 + 1 caixa rara\nCartela cheia por ordem de conclusão; empate na mesma bola por sorteio.\nEm caso de cancelamento, valor da cartela devolvido.');
     calendar.editions=[...calendar.editions,{id:next.id,startAt:next.startAt}].slice(-24);
     await writeSetting(c,BINGO_CALENDAR,calendar);await writeSetting(c,BINGO_KEY,next);
@@ -141,14 +142,14 @@ export async function flashBingoPendingNotices(pool,{env=process.env}={}){
   if(!flashRules(env))return [];
   check(env,'bingo');
   const s=await readSetting(pool,BINGO_KEY);
-  if(s?.id!==BINGO_FLASH.id)return [];
+  if(!isFlashBingoId(s?.id))return [];
   return (s.notices||[]).filter(n=>n.id!=='registration'||s.phase==='registration').filter(n=>n.id!=='start'||s.phase==='running').flatMap(n=>(s.groups||[]).filter(jid=>!n.delivered?.[jid]).map(jid=>({id:n.id,jid,text:n.text})));
 }
 export async function markFlashBingoNotice(pool,{id,jid,env=process.env}={}){
   if(!flashRules(env))return false;
   return financeTx(pool,env,'bingo',async c=>{
     const s=await readSetting(c,BINGO_KEY,true);
-    const n=s?.id===BINGO_FLASH.id&&(s.groups||[]).includes(jid)&&s.notices?.find(x=>x.id===id);
+    const n=isFlashBingoId(s?.id)&&(s.groups||[]).includes(jid)&&s.notices?.find(x=>x.id===id);
     if(!n)return false;
     n.delivered[jid]=true;await writeSetting(c,BINGO_KEY,s);return true;
   });
@@ -158,8 +159,8 @@ export async function buyBingoV2Ticket(pool,jid,{now=Date.now(),env=process.env,
   if(typeof jid!=='string'||!jid)throw Error('Jogador inválido');
   return financeTx(pool,env,'bingo',async c=>{
     const state=await readSetting(c,BINGO_KEY,true);
-    if(!state||state.id!==BINGO_FLASH.id&&env.ALPHA_REBOOT_BINGO_RELEASE!=='approved-isolated-v2')throw Error('Nenhum Bingo V2 agendado');
-    const flash=state.id===BINGO_FLASH.id;
+    if(!state||!isFlashBingoId(state.id)&&env.ALPHA_REBOOT_BINGO_RELEASE!=='approved-isolated-v2')throw Error('Nenhum Bingo V2 agendado');
+    const flash=isFlashBingoId(state.id);
     const rules=flash?BINGO_FLASH:V2_BINGO;
     if(flash&&!flashRules(env))throw Error('Bingo Relâmpago indisponível');
     if(state.players?.[jid])return {alreadyOwned:true,...bingoPublic(state,jid)};
@@ -193,7 +194,7 @@ export async function stepBingoV2Draw(pool,{now=Date.now(),env=process.env,rng=r
   return financeTx(pool,env,'bingo',async c=>{
     const state=await readSetting(c,BINGO_KEY,true);
     if(!state)throw Error('Não existe edição V2');
-    if(state.id===BINGO_FLASH.id){if(!flashRules(env))throw Error('Bingo Relâmpago indisponível');return stepFlashBingo(c,state,now,rng);}
+    if(isFlashBingoId(state.id)){if(!flashRules(env))throw Error('Bingo Relâmpago indisponível');return stepFlashBingo(c,state,now,rng);}
     assertBingoV2Release(env);
     if(state.phase==='completed'||state.phase==='cancelled')
       return {phase:state.phase,drawn:state.drawn.length,paid:[]};

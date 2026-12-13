@@ -3,7 +3,7 @@
 // Transações e lock cruzado são responsabilidade do serviço financeiro compartilhado.
 import {assertRebootDatabaseTarget,assertRebootWhatsappPermission,classesOnlyRebootEnabled}
  from './reboot-classes-policy.js';
-import {BINGO_FLASH,flashRules,flashLaunchAllowed} from './reboot-bingo-flash-20261130.js';
+import {flashLaunchId,flashRules,flashLaunchAllowed} from './reboot-bingo-flash-20261130.js';
 import {createFlashBingoV2Edition,flashBingoPendingNotices,markFlashBingoNotice,bingoV2Status,auctionV2Status,stepBingoV2Draw,closeAuctionV2Lot}
  from './reboot-events-service.js';
 
@@ -57,12 +57,13 @@ export async function tickRebootEventsV2(pool,{env=process.env,now=Date.now()}={
 export async function tickFlashBingo(pool,{env=process.env,now=Date.now(),transport,log=console}={}){
  if(!flashRules(env)||!transport?.isConnected?.())return {nextInMs:1000};
  let state=await bingoV2Status(pool,null,{env});
- if((!state.available||!state.flash)&&flashLaunchAllowed(now,env)){
+ const launchId=flashLaunchId(now,env);
+ if(launchId&&state.id!==launchId&&(!state.available||['completed','cancelled'].includes(state.phase))){
    const groups=await transport.groups();
    if(groups.length)await createFlashBingoV2Edition(pool,{now,env,groups});
    state=await bingoV2Status(pool,null,{env});
  }
- if(!state.flash)return {nextInMs:flashLaunchAllowed(now,env)?5000:IDLE_MS,done:!flashLaunchAllowed(now,env)};
+ if(!state.flash||(launchId&&state.id!==launchId&&['completed','cancelled'].includes(state.phase)))return {nextInMs:flashLaunchAllowed(now,env)?5000:IDLE_MS,done:!flashLaunchAllowed(now,env)};
  let next=IDLE_MS;
  if(['registration','running'].includes(state.phase)){
    const due=state.phase==='registration'?state.startAt:(state.nextAt||now);

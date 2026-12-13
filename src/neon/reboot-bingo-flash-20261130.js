@@ -6,9 +6,16 @@ export function flashRules(env=process.env){
   if(!classesOnlyRebootEnabled(env)||env.ALPHA_REBOOT_DB_CONFIRMED!=='existing-aiven-cutover')return false;
   assertRebootDatabaseTarget(env);assertRebootWhatsappPermission(env);return true;
 }
-export function flashLaunchAllowed(now,env=process.env){
-  return flashRules(env)&&now>=Date.parse('2026-11-30T00:00:00-03:00')&&now<Date.parse('2026-11-30T19:30:00-03:00');
+// Edição de 13/12: mesmas regras aprovadas da V2, novo identificador e janela única.
+export const BINGO_FLASH_DEC13_ID='bingo_v2_20261213_relampago';
+export const isFlashBingoId=id=>id===BINGO_FLASH.id||id===BINGO_FLASH_DEC13_ID;
+export function flashLaunchId(now,env=process.env){
+  if(!flashRules(env))return null;
+  if(now>=Date.parse('2026-12-13T15:00:00-03:00')&&now<Date.parse('2026-12-13T19:00:00-03:00'))return BINGO_FLASH_DEC13_ID;
+  if(now>=Date.parse('2026-11-30T00:00:00-03:00')&&now<Date.parse('2026-11-30T19:30:00-03:00'))return BINGO_FLASH.id;
+  return null;
 }
+export function flashLaunchAllowed(now,env=process.env){return Boolean(flashLaunchId(now,env));}
 export function flashRanks(state,rng){
   const existing=Object.values(state.prizes||{}),used=new Set(existing.map(p=>p.jid)),drawn=new Set(state.drawn||[]);
   const eligible=Object.entries(state.players||{}).filter(([jid,p])=>!used.has(jid)&&p.card.length===9&&p.card.every(n=>n===null||drawn.has(n)));
