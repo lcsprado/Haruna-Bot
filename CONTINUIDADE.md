@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 13/12 — Exclusão de clã: autorização e validação em andamento
+- Proprietário autorizou aplicação do PR #542. Candidato inicial 371ac818: job clan-members aprovado; três jobs falharam pela mesma divergência de cache Web, corrigida em 15f60edf. Adicionado teste PostgreSQL descartável com concorrência, saldo insuficiente, bloqueio durante Cerco, rollback e saída gratuita; CI novo pendente. Cerco #9 ainda ativo na rodada 6 às 20h28 BRT; Render #540 live. Sem merge, deploy ou escrita no banco. Próximo: confirmar encerramento e CI, integrar e publicar backend/Web de forma coordenada. PR #541 separado; preservar demais alterações.
+
 ## 13/12 — Taxa de exclusão de clã V2 (candidato)
 - Proprietário solicitou taxa de R$ 10 milhões virtuais para excluir clã. Implementação: carteira pessoal do último líder, confirmação explícita vinculada ao clã, débito condicionado ao saldo e exclusão na mesma transação; saída de membro sem taxa, líder com outros membros mantém bloqueio; impedir exclusão em Cerco ativo/pendente. Exclusão anterior tem cascatas de histórico e fortaleza, preservadas fora da partida. Backend compartilhado WA/Web, confirmação em ambos e versão PWA. Base oficial 989804f6; Render #540 live; Cerco ativo na consulta. PR #541 de agenda separado. Testes de fluxo e simulação transacional; CI e homologação PostgreSQL real pendentes. Sem alteração de produção, saldo, clã ou Cerco. Próximo: validar CI, integração com PRs simultâneos e publicação mediante autorização e fim da partida.
 

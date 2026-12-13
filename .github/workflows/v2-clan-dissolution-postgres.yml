@@ -1,0 +1,42 @@
+name: V2 - exclusão de clã PostgreSQL
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/progression.js'
+      - 'test/clan-dissolution-fee-20261213*'
+      - '.github/workflows/v2-clan-dissolution-postgres.yml'
+permissions:
+  contents: read
+jobs:
+  clan-dissolution-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: alpha_ci
+          POSTGRES_PASSWORD: disposable_clan_ci
+          POSTGRES_DB: alpha_clan_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alpha_ci -d alpha_clan_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ALPHA_CLAN_TEST_DATABASE_URL: postgresql://alpha_ci:disposable_clan_ci@127.0.0.1:5432/alpha_clan_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p "$RUNNER_TEMP/alpha-clan-pg"
+          npm install --prefix "$RUNNER_TEMP/alpha-clan-pg" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund pg@8.13.0
+          ln -s "$RUNNER_TEMP/alpha-clan-pg/node_modules" "$GITHUB_WORKSPACE/node_modules"
+      - run: node --test test/clan-dissolution-fee-20261213.integration.test.mjs
