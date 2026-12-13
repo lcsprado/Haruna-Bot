@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 13/12 — Cerco de domingo transferido para 21h (candidato)
+- Proprietário solicitou mudar excepcionalmente hoje de 20h para 21h BRT. Preserva cancelamento integral de sábado 12/12, janela de abertura 21h–21h15 de domingo, sábados seguintes 13h, deduplicação desde sábado, regras e recompensas. Backend, avisos, Web/PWA e testes de fronteira/UTC ajustados. Base 989804f6, Render #540 live; consulta inicial sem Cerco/Boss ativo e uma RaidLote running. CI e publicação pendentes. Sem alteração de dados. Próximo: validar, publicar backend e Web, confirmar saúde e abertura natural. Rollback restauraria 20h, não realizar durante janela antiga sem considerar risco.
+
 ## 13/12 — PR #540 live e Bingo solo liquidado
 - Render dep-dcfe540m7kps73e3gro0 live 15h23m59s BRT, SHA 27622bcb9cab1139fdbd8eb4567b04c25809c693. Banco confirmou edição de 13/12 completed com 26 bolas históricas, primeiro prêmio de 30.000 e 3 caixas épicas e exatamente uma transação de recompensa. Sem concessão direta. CI 18 success, 1 skipped. Aviso final nos grupos e retomada efetiva da RaidLote ainda não confirmados na última consulta; RaidLote permanece running. Cerco preservado. Vulnerabilidade alta preexistente fora do escopo. Próximo: conferir avisos e retomada natural sem mutações de teste.
 

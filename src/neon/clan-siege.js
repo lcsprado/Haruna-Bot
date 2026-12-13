@@ -16,7 +16,7 @@ const TEAM_TACTICS_VERSION=2; // novas guerras apenas; partidas antigas preserva
 const DAILY_CREATED_BY='system:siege-daily-20h'; // Identificador histórico preservado para idempotência e premiações antigas.
 const SIEGE_NEW_HOUR_FROM='2026-12-12'; // Horário semanal aprovado a partir deste sábado.
 const SIEGE_DEC12_CANCELLED_DATE='2026-12-12'; // Adiado pelo proprietário; não abrir hoje.
-const SIEGE_DEC13_RESCHEDULED_DATE='2026-12-13'; // Reposição única no domingo, 20h BRT.
+const SIEGE_DEC13_RESCHEDULED_DATE='2026-12-13'; // Reposição única no domingo, 21h BRT.
 const DAILY_OPEN_GRACE_MS=15*60*1000; // Janela de recuperação da abertura automática.
 const EXTRA_SIEGE_DATE='2026-11-08'; // Exceção única: domingo, 19h, após cancelamento técnico em 07/11.
 const RECOVERY_SIEGE_DATE='2026-11-28'; // segunda janela excepcional, sem duplicar a guerra semanal
@@ -38,7 +38,7 @@ export function siegeDailySchedule(nowMs=now()){
   const day=[parts.year,parts.month,parts.day].join('-');
   const special=day===EXTRA_SIEGE_DATE;
   const isSaturday=parts.weekday==='Sat';
-  const startsAt=Date.parse(day+'T'+(special?'19:00:00':day===SIEGE_DEC13_RESCHEDULED_DATE?'20:00:00':day>=SIEGE_NEW_HOUR_FROM?'13:00:00':'21:30:00')+'-03:00');
+  const startsAt=Date.parse(day+'T'+(special?'19:00:00':day===SIEGE_DEC13_RESCHEDULED_DATE?'21:00:00':day>=SIEGE_NEW_HOUR_FROM?'13:00:00':'21:30:00')+'-03:00');
   // Exceção de 08/11 às 19h; nenhum novo Cerco em 07/11 após cancelamento.
   const eligibleDate=special||day===SIEGE_DEC13_RESCHEDULED_DATE||(isSaturday&&day!==CANCELLED_SIEGE_DATE&&day!==SIEGE_DEC12_CANCELLED_DATE);
   const recoveryAt=day===RECOVERY_SIEGE_DATE?Date.parse(day+'T22:00:00-03:00'):0;
@@ -244,7 +244,7 @@ export async function startDailyClanSiege(nowMs=now()){
         [match.id,jid,team.id]);
     await notice(conn,chat,[
       '🏰 *CERCO AO CASTELO — GUERRA SEMANAL INICIADA!*',
-      '⏰ Início programado: *'+(schedule.recovery?'sábado 28/11 às 22h':schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':schedule.day===SIEGE_DEC13_RESCHEDULED_DATE?'domingo 13/12 às 20h':(schedule.day>=SIEGE_NEW_HOUR_FROM?'sábado às 13h':'sábado às 21h30'))+'*, horário de Brasília.',
+      '⏰ Início programado: *'+(schedule.recovery?'sábado 28/11 às 22h':schedule.day===EXTRA_SIEGE_DATE?'domingo 08/11 às 19h':schedule.day===SIEGE_DEC13_RESCHEDULED_DATE?'domingo 13/12 às 21h':(schedule.day>=SIEGE_NEW_HOUR_FROM?'sábado às 13h':'sábado às 21h30'))+'*, horário de Brasília.',
       '🔵 '+teams[0].name+' × 🔴 '+teams[1].name,
       schedule.day===SIEGE_HELMET_REWARD_DATE?'🪖 Prêmio exclusivo de hoje: Elmo da Sentinela de Ferro (épico, +45 DEF e +120 HP) para cada campeão com no mínimo 2 rodadas.':'',
       '🏰 Fortalezas: Azul '+blueFortress.maxHp+' HP / +'+Math.round(blueFortress.attackPct*100)+'% ATK / -'+(blueFortress.defensePct*100).toFixed(1)+'% dano; Vermelho '+redFortress.maxHp+' HP / +'+Math.round(redFortress.attackPct*100)+'% ATK / -'+(redFortress.defensePct*100).toFixed(1)+'% dano.',
@@ -600,11 +600,11 @@ export async function clanSiegeFortressUpgrade(session,stat){
 }
 export async function clanSiegeChallenge(session){
   gate();group(session);
-  throw new Error('O Cerco começa automaticamente somente aos sábados, 13h de Brasília. Não é preciso desafiar.'+([SIEGE_DEC12_CANCELLED_DATE,SIEGE_DEC13_RESCHEDULED_DATE].includes(siegeDailySchedule().day)?' Excepcionalmente nesta semana, domingo 13/12, às 20h; sábado cancelado.':''));
+  throw new Error('O Cerco começa automaticamente somente aos sábados, 13h de Brasília. Não é preciso desafiar.'+([SIEGE_DEC12_CANCELLED_DATE,SIEGE_DEC13_RESCHEDULED_DATE].includes(siegeDailySchedule().day)?' Excepcionalmente nesta semana, domingo 13/12, às 21h; sábado cancelado.':''));
 }
 export async function clanSiegeAccept(session){
   gate();group(session);
-  throw new Error('Aceitação manual desativada. O Cerco começa automaticamente aos sábados, 13h, horário de Brasília.'+([SIEGE_DEC12_CANCELLED_DATE,SIEGE_DEC13_RESCHEDULED_DATE].includes(siegeDailySchedule().day)?' Excepcionalmente nesta semana, domingo 13/12, às 20h; sábado cancelado.':''));
+  throw new Error('Aceitação manual desativada. O Cerco começa automaticamente aos sábados, 13h, horário de Brasília.'+([SIEGE_DEC12_CANCELLED_DATE,SIEGE_DEC13_RESCHEDULED_DATE].includes(siegeDailySchedule().day)?' Excepcionalmente nesta semana, domingo 13/12, às 21h; sábado cancelado.':''));
 }
 export async function clanSiegeMove(session,action,target='castle'){
   gate();session=await authorizedSiegeSession(session);const chat=group(session);await ensureClanSiegeSchema();
