@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 13/12 — PR #540 integrado, publicação solicitada (15h23 BRT)
+- Proprietário autorizou encerrar a edição em andamento e premiar o único inscrito. Candidato 886018ab: homologação PostgreSQL específica, sintaxe e deduplicação aprovadas antes do merge; auditoria integral concluída depois, CI final 18 success, 1 skipped, zero falhas. Squash 27622bcb9cab1139fdbd8eb4567b04c25809c693; blobs de serviço e teste idênticos ao candidato. Render oficial dep-dcfe540m7kps73e3gro0 iniciado às 15h23m13s, build aprovado, atualização em andamento. Uma RaidLote running, nenhum Boss Auto ou Cerco ativo nas tabelas consultadas. Bingo ainda running na consulta inicial, 25 bolas, zero prêmios. Sem concessão direta ou manipulação do banco; pagamento pelo serviço transacional. Vulnerabilidade alta preexistente fora do escopo. Próximo: confirmar live, WhatsApp, prêmio e recibo únicos, avisos finais e retomada da RaidLote. Rollback #539 restauraria sorteio solo, preservar recibos.
+
 ## 13/12 — Bingo Relâmpago: participante único sem sorteio (candidato)
 - Proprietário solicitou encerramento sem flood e apenas prêmio do primeiro lugar se houver um inscrito. Consulta produtiva: edição 13/12 running, um inscrito, 12 bolas, zero prêmios; Render #539 live, HEAD 97f07b40. Candidato preserva taxa, pagamento transacional/recibo e regras de múltiplos jogadores; final único por grupo, sem bolas novas ou avisos pendentes de sorteio, inclusive retomada de edição solo running. Preserva prazo/cancelamento e dados já liquidados. Testes PostgreSQL descartáveis ajustados para concorrência, prêmio único, ausência de bolas e retomada. CI e publicação pendentes; sem alteração de dados produtivos ou deploy. Próximo: validar CI e publicar apenas com autorização, respeitando atividades em curso.
 
