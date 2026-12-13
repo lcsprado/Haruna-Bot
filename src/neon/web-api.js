@@ -1421,7 +1421,7 @@ async function runAction(session,name,body={}){
     case 'cltUber.hire': return hireCltUberDriver(jid,String(body.input||body.id||''))
     case 'clan.create': return createClan(jid,String(body.name||''))
     case 'clan.accept': return acceptClanInvite(jid)
-    case 'clan.leave': return leaveClan(jid)
+    case 'clan.leave': return leaveClan(jid,{confirmedClanId:typeof body.confirmedClanId==='string'?body.confirmedClanId:null})
     case 'clan.donate': return donateClan(jid,positiveInt(body.amount,'Valor'))
     case 'clan.invite': {
       const member=await groupTarget(session,body.targetJid)

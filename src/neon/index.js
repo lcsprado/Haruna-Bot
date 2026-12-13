@@ -9977,8 +9977,9 @@ await reply('🚪 Marque o membro que deseja expulsar.')
 return true
 }
 if((leader && input==='7') || (!leader && input==='5')){
-setQuickFlow(chat,sender,'clan_leave_confirm',{},90000)
-await reply('🏴 Tem certeza que deseja sair do clã?\n\n1️⃣ Sim\n2️⃣ Não')
+const dissolve=leader&&Number(clan.members)===1
+setQuickFlow(chat,sender,'clan_leave_confirm',{confirmedClanId:dissolve?String(clan.id):null},90000)
+await reply(dissolve?'⚠️ Excluir o clã é irreversível e custa R$ 10.000.000 da sua carteira.\n\n1️⃣ Confirmar exclusão e pagamento\n2️⃣ Cancelar':'🏴 Tem certeza que deseja sair do clã?\n\n1️⃣ Sim\n2️⃣ Não')
 return true
 }
 await reply('🏴 Escolha uma das opções exibidas.')
@@ -10067,9 +10068,9 @@ if(input!=='1'){
 await reply('Escolha *1 Sim* ou *2 Não*.')
 return true
 }
-const r=await leaveClan(sender)
+const r=await leaveClan(sender,{confirmedClanId:flow.data?.confirmedClanId??null})
 clearQuickFlow(chat,sender)
-await reply(r.dissolved?`🏴 O clã *${r.name}* foi encerrado.`:`🏴 Você saiu do clã *${r.name}*.`)
+await reply(r.dissolved?`🏴 O clã *${r.name}* foi encerrado. Taxa paga: R$ ${fmt(r.fee)}.`:`🏴 Você saiu do clã *${r.name}*.`)
 return true
 }
 if(flow.stage==='group_config'){
@@ -13418,7 +13419,7 @@ ${prefix}claaceitar — aceitar convite
 ${prefix}cladoar 1000 — doar ao cofre
 ${prefix}clapromover @pessoa — transferir liderança
 ${prefix}claexpulsar @pessoa — expulsar membro
-${prefix}saircla — sair do clã
+${prefix}saircla — sair do clã (excluir como último líder custa R$ 10.000.000)
 ${prefix}clas — ranking de clãs
 ${prefix}rankdoacoes — ranking histórico dos clãs + doadores recentes
 ${prefix}rankdoacoes cla — doações do seu clã
@@ -13486,9 +13487,13 @@ await reply(
 ⭐ Nível do clã: ${r.level}`
 )
 } else if(['saircla','sairclã'].includes(cmd)){
+const clan=await getClanForUser(sender)
+if(clan?.role==='leader'&&Number(clan.members)===1){
+setQuickFlow(chat,sender,'clan_leave_confirm',{confirmedClanId:String(clan.id)},90000)
+return await reply('⚠️ Excluir o clã é irreversível e custa R$ 10.000.000 da sua carteira.\n\n1️⃣ Confirmar exclusão e pagamento\n2️⃣ Cancelar')
+}
 const r=await leaveClan(sender)
-if(r.dissolved) await reply(`🏴 O clã *${r.name}* foi encerrado porque você era o único membro.`)
-else await reply(`🏴 Você saiu do clã *${r.name}*.`)
+await reply(`🏴 Você saiu do clã *${r.name}*.`)
 } else if(['rankdoacoes','rankingdoacoes','topdoadores','cladoadores','rankdoacoesclas'].includes(cmd)){
 const mode=cmd==='cladoadores'?'cla':cmd==='rankdoacoesclas'?'clas':cmd==='topdoadores'?'jogadores':String(args[0]||'').trim().toLowerCase()
 if(['clas','clãs','todosclas','geralclas'].includes(mode)){

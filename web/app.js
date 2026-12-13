@@ -2882,8 +2882,9 @@ function renderClan(){
   const members=Array.isArray(ex.clanMembers)?ex.clanMembers:[];
   const invitees=Array.isArray(ex.clanInvitable)?ex.clanInvitable:[];
   const leader=clan?.role==='leader';
+  const dissolve=leader&&Number(clan?.members)===1;
   const actions=clan
-    ? '<button class="btn good" data-clan-donate>Doar</button><button class="btn danger" data-clan-leave>Sair do clã</button>'
+    ? '<button class="btn good" data-clan-donate>Doar</button><button class="btn danger" data-clan-leave="'+(dissolve?esc(String(clan.id)):'')+'">'+(dissolve?'Excluir clã · R$ 10.000.000':'Sair do clã')+'</button>'
     : '<button class="btn primary" data-clan-create>Criar clã</button><button class="btn good" data-clan-accept>Aceitar convite</button>';
   const rows=members.map(m=>{
     const self=m.jid===ui.data?.identity?.jid;
@@ -4155,7 +4156,11 @@ function bind(){
     if(name) doAction('clan.create',{name},{});
   });
   document.querySelectorAll('[data-clan-accept]').forEach(x=>x.onclick=()=>doAction('clan.accept',{},{}));
-  document.querySelectorAll('[data-clan-leave]').forEach(x=>x.onclick=()=>doAction('clan.leave',{},{}));
+  document.querySelectorAll('[data-clan-leave]').forEach(x=>x.onclick=()=>{
+    const confirmedClanId=x.dataset.clanLeave;
+    if(confirmedClanId&&!confirm('Excluir o clã é irreversível. Serão cobrados R$ 10.000.000 da sua carteira. Confirmar?'))return;
+    doAction('clan.leave',confirmedClanId?{confirmedClanId}:{},{});
+  });
   document.querySelectorAll('[data-clan-donate]').forEach(x=>x.onclick=()=>{
     const amount=Number(prompt('Valor da doação ao clã:','1000'));
     if(amount>0) doAction('clan.donate',{amount},{});

@@ -498,21 +498,37 @@ export async function kickClanMember(jid,targetJid){
   return {name:clan.name,targetJid}
 }
 
-export async function leaveClan(jid){
-  const clan=await getClanForUser(jid)
-  if(!clan) throw new Error('Você não pertence a um clã.')
+export const CLAN_DISSOLUTION_FEE=10_000_000
 
+export async function leaveClan(jid,{confirmedClanId=null}={}){
   return tx(async c=>{
+    // Read the current membership under lock to prevent a stale or duplicate charge.
+    const membership=await c.query(
+      'SELECT c.id,c.name,c.owner_jid,cm.role FROM clan_members cm JOIN clans c ON c.id=cm.clan_id WHERE cm.jid=$1 FOR UPDATE OF cm,c',
+      [jid]
+    )
+    const clan=membership.rows[0]
+    if(!clan) throw new Error('Você não pertence a um clã.')
+    if(confirmedClanId!==null&&(String(confirmedClanId)!==String(clan.id)||clan.role!=='leader')){
+      throw new Error('A liderança ou o clã mudou. Abra uma nova confirmação.')
+    }
     const countR=await c.query('SELECT COUNT(*)::int AS n FROM clan_members WHERE clan_id=$1',[clan.id])
     const count=Number(countR.rows[0]?.n||0)
-    if(clan.role==='leader' && count>1){
+    if(clan.role==='leader' && count!==1){
       throw new Error('O líder não pode sair enquanto houver outros membros no clã.')
     }
     if(clan.role==='leader'){
-      await c.query('DELETE FROM clans WHERE id=$1',[clan.id])
-      return {dissolved:true,name:clan.name}
+      if(String(clan.owner_jid)!==String(jid))throw new Error('Somente o líder pode excluir o clã.')
+      if(confirmedClanId===null)throw new Error('Excluir o clã custa R$ 10.000.000 da sua carteira. Confirme a exclusão no menu atualizado.')
+      const siege=await c.query("SELECT 1 FROM alpha_siege_matches WHERE (blue_clan_id=$1 OR red_clan_id=$1) AND status IN ('pending','active') LIMIT 1",[clan.id])
+      if(siege.rowCount)throw new Error('Não é possível excluir um clã com Cerco pendente ou ativo.')
+      const debit=await c.query('UPDATE wallets SET cash=cash-$1 WHERE jid=$2 AND cash >= $1 RETURNING cash',[CLAN_DISSOLUTION_FEE,jid])
+      if(!debit.rowCount)throw new Error('Saldo insuficiente na carteira. Excluir o clã custa R$ 10.000.000.')
+      const deleted=await c.query('DELETE FROM clans WHERE id=$1 RETURNING id',[clan.id])
+      if(!deleted.rowCount)throw new Error('Clã não encontrado. A cobrança foi cancelada.')
+      return {dissolved:true,name:clan.name,fee:CLAN_DISSOLUTION_FEE}
     }
-    await c.query('DELETE FROM clan_members WHERE jid=$1',[jid])
+    await c.query('DELETE FROM clan_members WHERE jid=$1 AND clan_id=$2',[jid,clan.id])
     return {dissolved:false,name:clan.name}
   })
 }

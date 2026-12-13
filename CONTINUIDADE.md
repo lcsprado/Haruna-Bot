@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 13/12 — Taxa de exclusão de clã V2 (candidato)
+- Proprietário solicitou taxa de R$ 10 milhões virtuais para excluir clã. Implementação: carteira pessoal do último líder, confirmação explícita vinculada ao clã, débito condicionado ao saldo e exclusão na mesma transação; saída de membro sem taxa, líder com outros membros mantém bloqueio; impedir exclusão em Cerco ativo/pendente. Exclusão anterior tem cascatas de histórico e fortaleza, preservadas fora da partida. Backend compartilhado WA/Web, confirmação em ambos e versão PWA. Base oficial 989804f6; Render #540 live; Cerco ativo na consulta. PR #541 de agenda separado. Testes de fluxo e simulação transacional; CI e homologação PostgreSQL real pendentes. Sem alteração de produção, saldo, clã ou Cerco. Próximo: validar CI, integração com PRs simultâneos e publicação mediante autorização e fim da partida.
+
 ## 13/12 — PR #540 live e Bingo solo liquidado
 - Render dep-dcfe540m7kps73e3gro0 live 15h23m59s BRT, SHA 27622bcb9cab1139fdbd8eb4567b04c25809c693. Banco confirmou edição de 13/12 completed com 26 bolas históricas, primeiro prêmio de 30.000 e 3 caixas épicas e exatamente uma transação de recompensa. Sem concessão direta. CI 18 success, 1 skipped. Aviso final nos grupos e retomada efetiva da RaidLote ainda não confirmados na última consulta; RaidLote permanece running. Cerco preservado. Vulnerabilidade alta preexistente fora do escopo. Próximo: conferir avisos e retomada natural sem mutações de teste.
 

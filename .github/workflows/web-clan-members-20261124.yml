@@ -4,6 +4,10 @@ on:
     branches: [whatsapp-only]
     paths:
       - 'src/neon/web-api.js'
+      - 'src/neon/progression.js'
+      - 'src/neon/index.js'
+      - 'web/app.js'
+      - 'test/clan-dissolution-fee-20261213.test.mjs'
       - 'test/web-clan-members-20261124.test.mjs'
       - '.github/workflows/web-clan-members-20261124.yml'
 permissions:
@@ -20,4 +24,8 @@ jobs:
       - name: Validar sintaxe
         run: node --check src/neon/web-api.js
       - name: Validar membros, convites e sanitizacao
-        run: node --test test/web-clan-members-20261124.test.mjs
+        run: |
+          node --check src/neon/progression.js
+          node --check src/neon/index.js
+          node --check web/app.js
+          node --test test/web-clan-members-20261124.test.mjs test/clan-dissolution-fee-20261213.test.mjs
