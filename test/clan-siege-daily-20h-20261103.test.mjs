@@ -88,25 +88,25 @@ test('V2: sábados às 13h a partir de 12/12, janela de 15 minutos e UTC',()=>{
 });
 
 
-test('V2: sábado 12/12 cancelado, reposição domingo 13/12 às 20h BRT sem duplicar',()=>{
+test('V2: sábado 12/12 cancelado, reposição domingo 13/12 às 21h BRT sem duplicar',()=>{
   const day='2026-12-12';
   for(let minute=0;minute<1440;minute++){
     const t=ms(day+'T00:00:00-03:00')+minute*60000;
     assert.equal(siegeDailySchedule(t).opening,false);
   }
   const sunday='2026-12-13';
-  for(const time of ['13:00:00','19:59:59','20:15:00','20:20:00','21:30:00'])assert.equal(siegeDailySchedule(ms(sunday+'T'+time+'-03:00')).opening,false,time);
-  const start=siegeDailySchedule(ms(sunday+'T20:00:00-03:00'));
-  assert.equal(start.startsAt,ms(sunday+'T23:00:00Z'));
+  for(const time of ['13:00:00','19:59:59','20:00:00','20:14:59','20:15:00','20:20:00','20:59:59','21:15:00','21:30:00'])assert.equal(siegeDailySchedule(ms(sunday+'T'+time+'-03:00')).opening,false,time);
+  const start=siegeDailySchedule(ms(sunday+'T21:00:00-03:00'));
+  assert.equal(start.startsAt,ms('2026-12-14T00:00:00Z'));
   assert.equal(start.opening,true);
   assert.equal(start.dedupeFrom,ms(day+'T00:00:00-03:00'));
-  assert.equal(siegeDailySchedule(ms(sunday+'T20:14:59-03:00')).opening,true);
+  assert.equal(siegeDailySchedule(ms(sunday+'T21:14:59-03:00')).opening,true);
   assert.equal(siegeDailySchedule(ms('2026-12-19T20:00:00-03:00')).opening,false);
   assert.equal(siegeDailySchedule(ms('2026-12-19T13:00:00-03:00')).opening,true);
   assert.equal(siegeDailySchedule(ms('2026-12-20T20:00:00-03:00')).opening,false);
   assert.match(source,/\[chat,DAILY_CREATED_BY,schedule\.dedupeFrom,schedule\.endsAt\]/);
   const web=readFileSync(new URL('../web/clan-siege-ui.js',import.meta.url),'utf8');
-  assert.match(web,/DOMINGO 13\/12 ÀS 20H/);
+  assert.match(web,/DOMINGO 13\/12 ÀS 21H/);
   const version=JSON.parse(readFileSync(new URL('../web/version.json',import.meta.url),'utf8'));
-  assert.equal(version.nextSiege,'2026-12-13T20:00:00-03:00');
+  assert.equal(version.nextSiege,'2026-12-13T21:00:00-03:00');
 });
