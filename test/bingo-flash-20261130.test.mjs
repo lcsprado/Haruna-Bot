@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BINGO_FLASH,flashRanks,flashLaunchAllowed} from '../src/neon/reboot-bingo-flash-20261130.js';
+import {BINGO_FLASH,BINGO_FLASH_DEC13_ID,flashLaunchId,isFlashBingoId,flashRanks,flashLaunchAllowed} from '../src/neon/reboot-bingo-flash-20261130.js';
 import {V2_BINGO} from '../src/neon/reboot-bingo-policy.js';
 import {createFlashBingoV2Edition,buyBingoV2Ticket,bingoV2Status,stepBingoV2Draw,markFlashBingoNotice,flashBingoPendingNotices,createBingoV2Edition} from '../src/neon/reboot-events-service.js';
 const now=Date.parse('2026-11-30T13:00:00-03:00');
@@ -16,6 +16,12 @@ test('approved configuration and non-repeating full-card ranks; regular rules un
  assert.deepEqual(flashRanks({players,drawn:[1,2,3,4,5,6,7,8],prizes:{1:ranked[0],2:ranked[1],3:ranked[2]}},()=>0),[]);
  assert.equal(flashLaunchAllowed(now,env),true);
  assert.equal(flashLaunchAllowed(now+86400000,env),false);
+ const december=Date.parse('2026-12-13T15:10:00-03:00');
+ assert.equal(flashLaunchId(december,env),BINGO_FLASH_DEC13_ID);
+ assert.equal(flashLaunchAllowed(Date.parse('2026-12-13T14:59:59-03:00'),env),false);
+ assert.equal(flashLaunchAllowed(Date.parse('2026-12-13T19:00:00-03:00'),env),false);
+ assert.equal(flashLaunchAllowed(december+86400000,env),false);
+ assert.equal(isFlashBingoId(BINGO_FLASH.id),true);assert.equal(isFlashBingoId(BINGO_FLASH_DEC13_ID),true);assert.equal(isFlashBingoId('unknown'),false);
  assert.equal(flashLaunchAllowed(now,{...env,ALPHA_REBOOT_MODE:''}),false);
  assert.throws(()=>flashLaunchAllowed(now,{...env,DATABASE_URL:'postgresql://ci:ci@synthetic.aivencloud.com/alpha_old'}));
 });
@@ -58,6 +64,21 @@ test('PostgreSQL disposable: charge, duplicate, cancellation refund, concurrent 
   assert.deepEqual((await pool.query('SELECT jid,item_id,quantity::int AS quantity FROM inventories ORDER BY jid')).rows,[{jid:'a',item_id:'caixa_epica',quantity:3},{jid:'b',item_id:'caixa_rara',quantity:2},{jid:'c',item_id:'caixa_rara',quantity:1}]);
   assert.equal(Number((await pool.query("SELECT count(*) FROM transactions WHERE type='bingo_v2_reward'")).rows[0].count),3);
   await stepBingoV2Draw(pool,{now:now+600000,env});assert.equal(Number((await pool.query("SELECT count(*) FROM transactions WHERE type='bingo_v2_reward'")).rows[0].count),3);
+  // A edição antiga encerrada não impede a nova; scheduler real usa o mesmo serviço.
+  const december=Date.parse('2026-12-13T15:10:00-03:00');
+  const {tickFlashBingo}=await import('../src/neon/reboot-events-scheduler.js');
+  const sent=[];const transport={isConnected:()=>true,groups:async()=>[group],send:async(jid,text)=>{sent.push({jid,text});return {key:{id:'ci'}}}};
+  await tickFlashBingo(pool,{now:december,env,transport,log:{info(){},warn(){}}});
+  const newStatus=await bingoV2Status(pool,'a',{env});assert.equal(newStatus.id,BINGO_FLASH_DEC13_ID);assert.equal(newStatus.phase,'registration');assert.equal(newStatus.card,null);assert.deepEqual(newStatus.prizes,{});assert.equal(newStatus.startAt,december+300000);assert.equal(sent.length,1);
+  assert.equal((await createFlashBingoV2Edition(pool,{now:december+1000,env,groups:[group]})).created,false);
+  const card2=await buyBingoV2Ticket(pool,'a',{now:december,env,rng:()=>0});assert.equal(card2.price,1000);assert.equal(card2.id,BINGO_FLASH_DEC13_ID);
+  assert.equal((await stepBingoV2Draw(pool,{now:december+300000,env,rng:()=>0})).phase,'running');
+  for(let i=1;i<=75;i++){const r=await stepBingoV2Draw(pool,{now:december+300000+i*15000,env,rng:()=>0});if(r.phase==='completed')break;}
+  assert.equal((await bingoV2Status(pool,'a',{env})).phase,'completed');
+  assert.equal(Number((await pool.query("SELECT count(*) FROM transactions WHERE type='bingo_v2_reward'")).rows[0].count),4);
+  const history=(await pool.query("SELECT value FROM trevo_settings WHERE key='alpha_reboot_v2_bingo_calendar'")).rows[0].value.editions;
+  assert.deepEqual(history.map(e=>e.id),[BINGO_FLASH.id,BINGO_FLASH_DEC13_ID]);
+  assert.equal((await createFlashBingoV2Edition(pool,{now:december+600000,env,groups:[group]})).created,false);
  }finally{await pool.end();}
 });
 
