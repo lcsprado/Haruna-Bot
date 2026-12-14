@@ -86,7 +86,7 @@ test('forja de escudo executa em transação isolada sem ReferenceError, consumi
     if(q.startsWith('SELECT stars,level FROM equipment_star_forges'))return {rows:[]}
     if(q.includes('FROM equipment_enchantments'))return {rows:[]}
     if(q.startsWith('SELECT quantity FROM equipment_upgrade_copies'))return {rows:[{quantity:0}]}
-    if(q.startsWith('SELECT weapon_id,armor_id,shield_id FROM stats'))return {rows:[{shield_id:'escudo_runico'}]}
+    if(q.startsWith('SELECT weapon_id,armor_id,shield_id,boot_id,helmet_id FROM stats'))return {rows:[{shield_id:'escudo_runico'}]}
     if(q.includes('FROM bound_inventory_items'))return {rows:[{qty:0}]}
     if(q.includes('SUM(quantity)')&&q.includes('FROM equipment_upgrade_copies'))return {rows:[{qty:0}]}
     if(q.startsWith('SELECT cash FROM wallets'))return {rows:[{cash:100000}]}
@@ -130,7 +130,7 @@ test('forja de escudo protege equipamento vinculado/equipado sem cobrar taxa',as
     if(q.startsWith('SELECT stars,level FROM equipment_star_forges'))return {rows:[]}
     if(q.includes('FROM equipment_enchantments'))return {rows:[]}
     if(q.startsWith('SELECT quantity FROM equipment_upgrade_copies'))return {rows:[{quantity:0}]}
-    if(q.startsWith('SELECT weapon_id,armor_id,shield_id FROM stats'))return {rows:[{shield_id:'escudo_runico'}]}
+    if(q.startsWith('SELECT weapon_id,armor_id,shield_id,boot_id,helmet_id FROM stats'))return {rows:[{shield_id:'escudo_runico'}]}
     if(q.includes('FROM bound_inventory_items'))return {rows:[{qty:4}]}
     throw new Error('SQL não simulado: '+q.slice(0,150))
   }}

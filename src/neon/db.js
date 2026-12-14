@@ -2552,8 +2552,8 @@ armadura_deus_eclipse:{raidLevel:70,materialId:'essencia_eclipse',materialName:'
 export const RAID_GEAR_FORGE_ORIGINS=Object.freeze({...RAID_WEAPON_FORGE_ORIGINS,...RAID_ARMOR_FORGE_ORIGINS,
 ...Object.fromEntries(PECADOS_GEAR_IDS.map(id=>[id,Object.freeze({raidLevel:75,materialId:COLLAB_FRAGMENT_ITEM,materialName:'Fragmento da Ascensão',collab:true})]))})
 // As estrelas de itens comuns da loja usam o mesmo multiplicador das armas de Raid.
-const SHOP_FORGE5_STATS_IDS=new Set([...REGULAR_SHOP_IDS].filter(id=>['weapon','armor'].includes(EQUIPMENT[id]?.category)&&!RAID_GEAR_FORGE_ORIGINS[id]))
-/* V2: catalogued weapons and armor are forgeable when actually owned.
+const SHOP_FORGE5_STATS_IDS=new Set([...REGULAR_SHOP_IDS].filter(id=>(['weapon','armor'].includes(EQUIPMENT[id]?.category)||(classesOnlyRebootEnabled()&&['boots','helmet'].includes(EQUIPMENT[id]?.category)))&&!RAID_GEAR_FORGE_ORIGINS[id]))
+/* V2: catalogued weapons, armor, boots and helmets are forgeable when actually owned.
    Existing raid origins, shops, collab restrictions and drop pools stay intact. */
 const V2_OTHER_FORGE_TIERS=Object.freeze({
  colete_vital:'manto_fenix',couraca_predador:'armadura_eclipse',
@@ -2562,7 +2562,7 @@ const V2_OTHER_FORGE_TIERS=Object.freeze({
  armadura_vigia_crepusculo_20261027:'armadura_divina'
 })
 const V2_EXTRA_FORGE_ORIGINS=Object.freeze(classesOnlyRebootEnabled()?Object.fromEntries(
- Object.entries(EQUIPMENT).filter(([id,gear])=>['weapon','armor'].includes(gear.category)&&
+ Object.entries(EQUIPMENT).filter(([id,gear])=>['weapon','armor','boots','helmet'].includes(gear.category)&&
  !isRebootCollabItemId(id)&&!RAID_GEAR_FORGE_ORIGINS[id]&&!SHOP_FORGE5_STATS_IDS.has(id))
  .map(([id])=>[id,RAID_GEAR_FORGE_ORIGINS[V2_OTHER_FORGE_TIERS[id]||'exterminadora_eclipse']])
 ):{})
@@ -2581,7 +2581,7 @@ const eq=EQUIPMENT[itemId]
 if(!eq) return null
 level=Math.max(1,Math.min(EQUIPMENT_MAX_LEVEL,Number(level)||1))
 const multipliers=[1,1.10,1.22,1.36,1.52,1.70,1.90,2.10,2.30,2.50]
-const starLevel=(['weapon','armor'].includes(eq.category)&&(RAID_GEAR_FORGE_ORIGINS[itemId]||V2_EXTRA_FORGE_ORIGINS[itemId]||SHOP_FORGE5_STATS_IDS.has(itemId))||eq.category==='shield'&&ANTI_CRIT_SHIELDS.some(g=>g.id===itemId)||WEEKLY_GOLEM_V2_GEAR_IDS.includes(itemId)||POCO_ABISMO_GEAR_IDS.includes(itemId)) ?Math.max(1,Math.min(5,Math.trunc(Number(stars)||1))):1
+const starLevel=((['weapon','armor'].includes(eq.category)||classesOnlyRebootEnabled()&&['boots','helmet'].includes(eq.category))&&(RAID_GEAR_FORGE_ORIGINS[itemId]||V2_EXTRA_FORGE_ORIGINS[itemId]||SHOP_FORGE5_STATS_IDS.has(itemId))||eq.category==='shield'&&ANTI_CRIT_SHIELDS.some(g=>g.id===itemId)||WEEKLY_GOLEM_V2_GEAR_IDS.includes(itemId)||POCO_ABISMO_GEAR_IDS.includes(itemId)) ?Math.max(1,Math.min(5,Math.trunc(Number(stars)||1))):1
 const starMult=1+.04*(starLevel-1)
 const mult=classesOnlyRebootEnabled()?equipmentGrowthMultiplier(level,starLevel,true,itemId)/starMult:multipliers[level-1]
 return {
@@ -2618,7 +2618,7 @@ const ids=listForgeEquipmentIds()
 const extraMaterials=Object.fromEntries(Object.entries({...RAID_GEAR_FORGE_ORIGINS,...V2_EXTRA_FORGE_ORIGINS}).map(([id,origin])=>[id,origin.materialId]))
 const {rows}=await db.query(`
 SELECT inv.item_id,inv.quantity,i.name,i.category,i.rarity,
-(eq.weapon_id=inv.item_id OR eq.armor_id=inv.item_id OR eq.shield_id=inv.item_id) AS equipped,
+(eq.weapon_id=inv.item_id OR eq.armor_id=inv.item_id OR eq.shield_id=inv.item_id OR eq.boot_id=inv.item_id OR eq.helmet_id=inv.item_id) AS equipped,
 COALESCE(up.level,1)::int AS level,
 COALESCE(lv10.quantity,0)::int AS level10_copies,
 COALESCE(st.level,0)::int AS forged_level,
@@ -2751,8 +2751,8 @@ const donors=shieldForge?0:collab?sevenSinsForgePlan({stars}).donorUpgradeRows:(
 const paid=(await c.query('SELECT quantity FROM equipment_upgrade_copies WHERE jid=$1 AND item_id=$2 AND level=10 FOR UPDATE',[jid,itemId])).rows[0]
 if(Number(paid?.quantity||0)<donors)throw new Error(`Precisa de ${donors} cópia(s) comum(ns) Lv.10; disponíveis: ${Number(paid?.quantity||0)}.`)
 if(!collab){
-const eq=(await c.query('SELECT weapon_id,armor_id,shield_id FROM stats WHERE jid=$1 FOR UPDATE',[jid])).rows[0]
-const equipped=eq?.weapon_id===itemId||eq?.armor_id===itemId||eq?.shield_id===itemId
+const eq=(await c.query('SELECT weapon_id,armor_id,shield_id,boot_id,helmet_id FROM stats WHERE jid=$1 FOR UPDATE',[jid])).rows[0]
+const equipped=[eq?.weapon_id,eq?.armor_id,eq?.shield_id,eq?.boot_id,eq?.helmet_id].includes(itemId)
 const bound=(await c.query('SELECT COALESCE(SUM(quantity),0)::int qty FROM bound_inventory_items WHERE jid=$1 AND item_id=$2',[jid,itemId])).rows[0]
 if(Number(item.quantity)-Number(bound?.qty||0)-(equipped?1:0)<1)throw new Error('A cópia equipada ou vinculada está protegida.')
 // Escudos usam bound/equipped da mesma transacao; manter esta validacao no escopo.
@@ -2812,12 +2812,12 @@ async function autoForgeInventoryQuoteClient(c,jid,itemId,lock=false){
    c.query('SELECT level,quantity FROM equipment_upgrade_copies WHERE jid=$1 AND item_id=$2 ORDER BY level'+suffix,[jid,itemId]),
    c.query('SELECT stars,level FROM equipment_star_forges WHERE jid=$1 AND item_id=$2'+suffix,[jid,itemId]),
    c.query('SELECT quantity FROM bound_inventory_items WHERE jid=$1 AND item_id=$2'+suffix,[jid,itemId]),
-   c.query('SELECT weapon_id,armor_id,shield_id FROM stats WHERE jid=$1'+suffix,[jid]),
+   c.query('SELECT weapon_id,armor_id,shield_id,boot_id,helmet_id FROM stats WHERE jid=$1'+suffix,[jid]),
    c.query('SELECT cash,bank FROM wallets WHERE jid=$1'+suffix,[jid]),
    origin?c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2'+suffix,[jid,origin.materialId]):Promise.resolve({rows:[{quantity:0}]})
  ])
  const eq=profile.rows[0]||{}
- const equipped=[eq.weapon_id,eq.armor_id,eq.shield_id].includes(itemId)
+ const equipped=[eq.weapon_id,eq.armor_id,eq.shield_id,eq.boot_id,eq.helmet_id].includes(itemId)
  const cash=Number(money.rows[0]?.cash||0),bank=Number(money.rows[0]?.bank||0)
  const fees=shield?Object.fromEntries([1,2,3,4].map(s=>[s,shieldForgeCost(itemId,s)])):{}
  return planInventoryAutoForge({

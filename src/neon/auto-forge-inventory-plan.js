@@ -28,7 +28,7 @@ export function planInventoryAutoForge(input){
   const stars=forged?ints(forged.stars,'estrelas'):1
   const forgedLevel=forged?ints(forged.level,'nivel forjado'):0
   const isShield=category==='shield',isCollab=Boolean(input.collab)
-  if(!['weapon','armor','shield'].includes(category)||!itemId||stars<1||stars>5||stars===5||quantity<1||upgradeBase<1)
+  if(!['weapon','armor','shield','boots','helmet'].includes(category)||!itemId||stars<1||stars>5||stars===5||quantity<1||upgradeBase<1)
     return null
   if(forged&&(forgedLevel<1||forgedLevel>10))return null
   const bound=ints(input.bound,'copias vinculadas'),equipped=Boolean(input.equipped)
