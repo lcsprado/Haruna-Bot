@@ -1,0 +1,45 @@
+name: V2 player admission PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'src/neon/v2-player-admission.js'
+      - 'src/neon/db.js'
+      - 'src/neon/index.js'
+      - 'test/v2-player-admission-postgres.test.mjs'
+      - '.github/workflows/v2-player-admission.yml'
+  workflow_dispatch:
+jobs:
+  admission:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-ci
+          POSTGRES_DB: alpha_admission_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated PostgreSQL test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/admission-deps" --ignore-scripts pg@8
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/admission-deps/node_modules/pg" node_modules/pg
+      - name: Syntax and PostgreSQL admission tests
+        env:
+          ALPHA_ADMISSION_TEST_DATABASE_URL: postgresql://postgres:disposable-ci@localhost:5432/alpha_admission_test
+        run: |
+          node --check src/neon/db.js
+          node --check src/neon/index.js
+          node --check src/neon/v2-player-admission.js
+          node --test test/v2-player-admission-postgres.test.mjs
