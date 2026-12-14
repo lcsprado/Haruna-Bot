@@ -126,9 +126,10 @@ test('unrelated progression and daily data remain frozen while approved hero mec
   // Revisão autorizada de 26/11: orçamento fixo V2 de 20 mil, somente quadros a partir de 27/11.
   // Revisão 27/11: commit 3997dbd40831c2ce64ac56a7b7bce253baebb092 aplica orçamento por nível congelado a partir de 28/11, mantém quadros anteriores e alinha resgate e exibição.
   // Natal 01/12: crédito sazonal opt-in após conclusão resgatada; mantém orçamento e rotação. 
+  // Arena 14/12: extrair o crédito diário para permitir liquidação atômica, mantendo os valores e regras.
   // A proteção continua estrita: qualquer alteração futura exige revisão do teste.
   const expected={
-    'daily-v2.js':'e1e106621c3906d7011ed5ca4f974cd314a58936665180a6f69b948ef461c0be'
+    'daily-v2.js':'a1b466b8c091b0f04b2fde458adf223027da97cf1be65334a1dbf47449167af7'
   }
   // A mudança em progression.js é autorizada SOMENTE no caminho opt-in da V2.
   const progression=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8')
