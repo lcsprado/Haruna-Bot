@@ -1,0 +1,50 @@
+name: V2 Arena Alpha guardians
+on:
+  pull_request:
+    paths:
+      - 'src/neon/v2-arena-policy.js'
+      - 'src/neon/db.js'
+      - 'src/neon/daily-v2.js'
+      - 'src/neon/index.js'
+      - 'src/neon/web-api.js'
+      - 'web/app.js'
+      - 'test/v2-arena-*.test.mjs'
+      - '.github/workflows/v2-arena-guardians.yml'
+  workflow_dispatch:
+jobs:
+  arena:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-ci
+          POSTGRES_DB: alpha_reboot_arena_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ALPHA_REBOOT_MODE: classes_only
+      ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      DATABASE_URL: postgresql://postgres:disposable-ci@localhost:5432/alpha_reboot_arena_test
+      ALPHA_ARENA_TEST_DATABASE_URL: postgresql://postgres:disposable-ci@localhost:5432/alpha_reboot_arena_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install project dependencies
+        run: npm ci --ignore-scripts
+      - name: Syntax and arena unit/integration tests
+        run: |
+          node --check src/neon/db.js
+          node --check src/neon/daily-v2.js
+          node --check src/neon/index.js
+          node --check src/neon/web-api.js
+          node --check web/app.js
+          node --test test/v2-arena-policy.test.mjs test/v2-arena-postgres.test.mjs
