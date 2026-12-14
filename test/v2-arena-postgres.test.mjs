@@ -28,7 +28,7 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    await db.query("UPDATE users SET level=70 WHERE jid=$1",[jid])
    await db.query("UPDATE stats SET hp=700,max_hp=700,atk=200,def=160,spd=50,weapon_id='exterminadora_eclipse',armor_id='armadura_deus_eclipse',class_id='paladin',class_applied=true WHERE jid=$1",[jid])
    const preview=await getArenaOptions(jid)
-   assert.equal(preview.remaining,5)
+   assert.equal(preview.remaining,6)
    assert.equal(preview.opponents[0].equipment.armor.level,1)
    assert.equal(preview.opponents[2].equipment.armor.level,10)
    assert.equal(preview.opponents[0].equipment.armor.itemId,'armadura_deus_eclipse')
@@ -36,8 +36,10 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    assert.equal(preview.opponents[2].level,450)
    let result=await arenaBattle(jid,'easy')
    assert.equal(result.ok,true);assert.equal(result.arena,true)
-   assert.equal(result.remainingAttempts,4)
-   assert.equal(result.reward,0)
+   assert.equal(result.remainingAttempts,5)
+   assert.equal(result.reward,result.won?5000:0)
+   assert.equal(result.fragments,result.won?2:0)
+   assert.equal(result.achievement,result.won?'Desafiante da Arena':null)
    assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n,1)
    assert.equal((await db.query("SELECT win,loss FROM stats WHERE jid=$1",[jid])).rows[0].win,0)
    assert.equal((await db.query("SELECT win,loss FROM stats WHERE jid=$1",[jid])).rows[0].loss,0)
@@ -45,9 +47,9 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    assert.equal((await db.query("SELECT count(*)::int AS n FROM daily_activity_events WHERE jid=$1 AND source_key LIKE 'arena:%'",[jid])).rows[0].n,result.won?1:0)
    let blocked=await arenaBattle(jid,'hard')
    assert.equal(blocked.ok,false);assert.ok(blocked.remaining>0)
-   assert.equal((await getArenaOptions(jid)).remaining,4)
+   assert.equal((await getArenaOptions(jid)).remaining,5)
    const day=brazilProgressionDay()
-   await db.query("UPDATE trevo_settings SET value=$1::jsonb WHERE key=$2",[JSON.stringify({day,used:4}),'v2_arena_daily:'+jid])
+   await db.query("UPDATE trevo_settings SET value=$1::jsonb WHERE key=$2",[JSON.stringify({day,used:5}),'v2_arena_daily:'+jid])
    await db.query("DELETE FROM cooldowns WHERE key=$1",['battle:'+jid])
    await db.query("UPDATE stats SET hp=max_hp WHERE jid=$1",[jid])
    const both=await Promise.all([arenaBattle(jid,'medium'),arenaBattle(jid,'hard')])
@@ -58,7 +60,8 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    assert.equal((await db.query("SELECT count(*)::int AS n FROM transactions WHERE type='battle_reward'")).rows[0].n,0)
    const actual=both.find(x=>x.ok)
    const rewards=(await db.query("SELECT COALESCE(sum(amount),0)::int AS amount FROM transactions WHERE type='arena_reward'")).rows[0]
-   assert.equal(rewards.amount,actual.reward)
+   assert.equal(rewards.amount,result.reward+actual.reward)
+   assert.equal(Number((await db.query("SELECT COALESCE(sum(quantity),0)::int AS n FROM inventories WHERE jid=$1 AND item_id='fragmento_universal_raid'",[jid])).rows[0].n),result.fragments+actual.fragments)
    // Synthetic endgame fixture, not a copy of any production account.
    // Multiple full-health challenges against a strong level-300 build must
    // leave the fixed level-450 Abyss guardian unbeaten in this regression.
@@ -86,6 +89,7 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
      await db.query("UPDATE stats SET hp=4000 WHERE jid=$1",[jid])
      const duel=await arenaBattle(jid,'hard')
      assert.equal(duel.ok,true);assert.equal(duel.won,false)
+     assert.equal(duel.reward,0);assert.equal(duel.petXpGain,0);assert.equal(duel.fragments,0);assert.equal(duel.achievement,null)
      assert.equal(duel.opening.defender.hp,duel.opening.defender.maxHp)
    }
  }finally{await db.end()}
