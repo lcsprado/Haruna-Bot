@@ -67,7 +67,15 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    for(const item of ['machado_trovao_astral_20261030','couraca_eclipse_real_20261030','bota_relampago','elmo_sentinela_cerco_20261128','escudo_runico']){
      await db.query("INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10",[jid,item])
    }
-   for(let i=0;i<10;i++){
+   await db.query("INSERT INTO player_class_levels(jid,class_id,level,xp) VALUES($1,'paladin',100,0),($1,'archer',100,0) ON CONFLICT(jid,class_id) DO UPDATE SET level=100",[jid])
+   await db.query("INSERT INTO player_awakenings(jid,stage) VALUES($1,5) ON CONFLICT(jid) DO UPDATE SET stage=5",[jid])
+   await db.query("INSERT INTO pets(jid,species,name,level,hp,max_hp,energy) VALUES($1,'fenix_alpha','Fixture pet',100,3000,3000,100)",[jid])
+   await db.query("INSERT INTO equipment_star_forges(jid,item_id,stars,level) VALUES($1,'machado_trovao_astral_20261030',2,10)",[jid])
+   await db.query("INSERT INTO equipment_enchantments(jid,item_id,stone_id,quantity) VALUES($1,'machado_trovao_astral_20261030','pedra_potencia_lendaria_alpha',2),($1,'couraca_eclipse_real_20261030','pedra_protecao_lendaria_alpha',2),($1,'couraca_eclipse_real_20261030','pedra_fortaleza_lendaria_alpha',1)",[jid])
+   // Exercise both D5 classes at their maximum class level, with a real pet
+   // and realistic forged/enchanted equipment; no production records copied.
+   for(let i=0;i<20;i++){
+     await db.query("UPDATE stats SET class_id=$2 WHERE jid=$1",[jid,i<10?'paladin':'archer'])
      await db.query("UPDATE trevo_settings SET value=$1::jsonb WHERE key=$2",[JSON.stringify({day,used:0}),'v2_arena_daily:'+jid])
      await db.query("DELETE FROM cooldowns WHERE key=$1",['battle:'+jid])
      await db.query("UPDATE stats SET hp=4000 WHERE jid=$1",[jid])
