@@ -1,0 +1,19 @@
+name: V2 - Comparativo PvP WhatsApp
+on:
+  pull_request:
+    paths:
+      - 'src/neon/pvp-compare.js'
+      - 'src/neon/db.js'
+      - 'src/neon/index.js'
+      - 'test/v2-pvp-compare.test.mjs'
+      - '.github/workflows/v2-pvp-compare.yml'
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/neon/index.js && node --check src/neon/db.js && node --check src/neon/pvp-compare.js
+      - run: node --test test/v2-pvp-compare.test.mjs
