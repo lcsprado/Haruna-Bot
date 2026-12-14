@@ -1359,6 +1359,7 @@ await reply(
 Um bot completo para o grupo — não só RPG.
 🚀 *NOVIDADES ${classesOnlyRebootEnabled()?'2.0':'3.0'}*
 🌐 *!web* — RPG visual no navegador, conectado ao mesmo personagem
+${classesOnlyRebootEnabled()?'⚔️ *!batalhar alpha* — Arena Alpha: três guardiões NPC\n':''}
 💎 *!encantamentos* / *!encantar*${classesOnlyRebootEnabled()?' / *!uparencanto*':''} — pedras e aprimoramento
 📜 *!contratos* — missões rotativas de 4 em 4 horas
 ⛏️ *!minerar* • ⚔️ *!raidlote* — expedições de 4h e Raids automáticas
@@ -5688,6 +5689,7 @@ ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do c
 *!reliquias* — equipar 1 insígnia de evento por vez
 *!despertar evoluir* — paga e recebe bônus base ao cumprir os desafios
 *!batalhar @pessoa* — desafia outro jogador${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
+${classesOnlyRebootEnabled()?'*!batalhar alpha* ou *!batalhar @AlphaBot* — Arena Alpha (Lv.21+): 1 Fácil, 2 Médio, 3 Hard, 0 Sair. Cinco tentativas/dia; recarga de 10 min com PvP. Vitória vale missão diária, sem ranking.\n':''}
 *!dungeon* — entra em uma dungeon e ganha dinheiro/XP
 *!curar* — recupera HP usando cura disponível
 *!roubar @pessoa* / *!fazoL @pessoa* — tenta roubar
@@ -8174,7 +8176,7 @@ await reply(
 `⚔️ *RPG*
 1️⃣ Status
 2️⃣ Dungeon
-3️⃣ Batalhar com alguém
+3️⃣ Batalhar com alguém${classesOnlyRebootEnabled()?' ou Arena Alpha':''}
 4️⃣ Roubar alguém
 5️⃣ Ranking RPG
 6️⃣ ⚔️ Raids cooperativas
@@ -9704,7 +9706,7 @@ return true
 }
 if(input==='3'){
 setQuickFlow(chat,sender,'battle_target',{},90000)
-await reply('⚔️ Agora *marque a pessoa* que você quer desafiar.')
+await reply(classesOnlyRebootEnabled()?'⚔️ Marque a pessoa, o próprio Alpha Bot ou digite *alpha* para a Arena.':'⚔️ Agora *marque a pessoa* que você quer desafiar.')
 return true
 }
 if(input==='4'){
@@ -12432,7 +12434,7 @@ await reply(
 `⚔️ *RPG*
 1️⃣ Status
 2️⃣ Dungeon
-3️⃣ Batalhar com alguém
+3️⃣ Batalhar com alguém${classesOnlyRebootEnabled()?' ou Arena Alpha':''}
 4️⃣ Roubar alguém
 5️⃣ Ranking RPG
 6️⃣ ⚔️ Raids cooperativas
@@ -13140,6 +13142,7 @@ return await reply(
  +shopCommand(35,99)+'\n'
  +'*!comprar N Q* — compra Q unidades do item N na loja. Limite de 99 por compra.\n'
  +'*!atalhos loja* — mostra todos os números, nomes e preços dos itens vendidos.\n\n'
+ +(classesOnlyRebootEnabled()?'⚔️ *ARENA ALPHA*\n*!batalhar alpha* — escolha 1 Fácil, 2 Médio, 3 Hard ou 0 Sair. Cinco tentativas por dia; 10 min de recarga compartilhada com PvP.\n\n':'')
  +'🎒 *INVENTÁRIO E EQUIPAMENTOS*\n'
  +'*!curarpet* — usa automaticamente a poção adequada para curar o pet.\n'
  +'*!forja5* — calcula e confirma a forja automática da loja até ★5 Lv.10.\n'
