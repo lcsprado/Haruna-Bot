@@ -370,7 +370,10 @@ throw err
 }
 const reply=async message=>{
 if(quietVharzun){
- if(vharzunPrivateNotice(message))await sock.sendMessage(jid,{text:message}).catch(err=>console.warn('[Vharzun] aviso privado falhou',err?.message||err))
+ if(vharzunPrivateNotice(message)&&typeof bossAutoReply==='function'){
+  try{await Promise.race([Promise.resolve().then(()=>bossAutoReply(jid,message)),new Promise(resolve=>{const timer=setTimeout(resolve,2500);timer.unref?.()})])}
+  catch(err){console.warn('[Vharzun] aviso privado falhou',err?.message||err)}
+ }
  return
 }
 try{
@@ -413,6 +416,7 @@ await new Promise(resolve=>setTimeout(resolve,1800))
 continue
 }
 runner.lastProgressAt=Date.now()
+if(r?.eventId===VHARZUN.id){quietVharzun=true;target='event'}
 if(r?.cooldown){
 i--
 await new Promise(resolve=>setTimeout(resolve,Math.max(250,Number(r.remainingMs||1000))))
@@ -595,7 +599,7 @@ await reply(`⚔️ *SESSÃO DE BOSS CONCLUÍDA!*\n\n🥊 Ataques: *${attacks}*\
 }catch(err){
   // Outro jogador pode ter derrotado o Boss entre dois ataques automáticos.
   // O resultado é lido do snapshot liquidado; nunca pagamos novamente aqui.
-  if(isNaturalBossEndError(err)&&sessionMode){
+  if((isNaturalBossEndError(err)||(quietVharzun&&/Boss de Evento não está disponível/.test(String(err?.message||err))))&&sessionMode){
     try{
       const stateChat=sessionMode==='weekly'?'__alpha_global_weekly_boss__':
         sessionMode==='event'?'__alpha_global_boss_event__':chat
@@ -3401,7 +3405,7 @@ const contribution=totalRegistered>0
 const estimated=p.estimatedAttacks>0
 ?' + ~'+fmt(p.estimatedAttacks)+' estimados pela falha'
 :''
-return medal+' *'+p.name+'* — '+fmt(p.damage)+' dano'+contribution+
+return medal+' *'+p.name+'* — '+fmt(p.damage)+' dano'+contribution+(vharzunActive&&p.damage>=VHARZUN.minDamage?' ✅':'')+
 '\n   ⚔️ '+fmt(p.realAttacks)+' golpes registrados'+estimated
 }).join('\n'):'_Ainda não há dano registrado._'
 const extra=participants.length>10?'\n... e mais '+(participants.length-10)+' participantes.':''
@@ -4101,6 +4105,7 @@ if(natalGuardianRuntimeEnabled()){
 // Vharzûn: explicit configuration, disabled until the owner approves a date.
 const vharzunWindow=vharzunSchedule()
 if(vharzunWindow){
+ let startDone=false,resultDone=false,stopVharzun=()=>{}
  const notice=async(kind,body)=>{
   const groups=await activeEventGroups()
   if(!groups.length)return false
@@ -4120,19 +4125,24 @@ if(vharzunWindow){
   return true
  }
  const tick=async()=>{
+  if(resultDone)return true
   const r=await tickVharzun()
   if(trevoHealth.whatsapp!=='open')return false
   if(r.status==='active'){
    bossProgressKnownActiveUntil=Math.max(bossProgressKnownActiveUntil,vharzunWindow.end)
-   return notice('start','🐉 *VHARZÛN — O DEVORADOR DAS PROFUNDEZAS*\n❤️ 8.000.000 HP • 24h\n⛏️ Noxaris: vitória e 300.000 dano individual.\n⚔️ !boss e !atacar • Boletim a cada 30 minutos.')
+   if(startDone)return true
+   startDone=await notice('start','🐉 *VHARZÛN — O DEVORADOR DAS PROFUNDEZAS*\n❤️ 8.000.000 HP • 24h\n⛏️ Noxaris: vitória e 300.000 dano individual.\n⚔️ !boss e !atacar • Boletim a cada 30 minutos.')
+   return startDone
   }
   if(r.status==='ended'){
    const rank=(r.result.rewards||[]).map(p=>p.position+'º '+String(p.name).replace(/[\r\n*_~]/g,' ').slice(0,60)+' — '+fmt(p.damage)+' dano • R$ '+fmt(p.cash)+' • '+fmt(p.exp)+' XP'+(p.drops?.length?'\n🎁 '+p.drops.map(d=>d.name).join(' + '):'')).join('\n')
-   return notice('result','🐉 *VHARZÛN ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!\n'+rank+'\nPrêmios creditados. Use !picaretas.':'⏰ Boss resistiu com '+fmt(r.result.remainingHp)+' HP. Nenhum prêmio distribuído.'))
+   resultDone=await notice('result','🐉 *VHARZÛN ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!\n'+rank+'\nPrêmios creditados. Use !picaretas.':'⏰ Boss resistiu com '+fmt(r.result.remainingHp)+' HP. Nenhum prêmio distribuído.'))
+   if(resultDone)stopVharzun()
+   return resultDone
   }
   return r.status==='missed'||r.status==='blocked'
  }
- const start=setTimeout(()=>{datedEventStops.push(scheduleUntil(tick,vharzunWindow.end,{intervalMs:20000,startupMs:0}))},Math.max(0,vharzunWindow.start-Date.now()))
+ const start=setTimeout(()=>{stopVharzun=scheduleUntil(tick,vharzunWindow.end,{intervalMs:20000,startupMs:0});datedEventStops.push(stopVharzun)},Math.max(0,vharzunWindow.start-Date.now()))
  start.unref?.()
  datedEventStops.push(()=>clearTimeout(start))
 }

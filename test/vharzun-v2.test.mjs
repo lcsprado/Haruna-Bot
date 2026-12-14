@@ -48,7 +48,7 @@ test('bulletin slots: no duplicate opening slot, no post-deadline progress; rout
  for(const m of ['AUTOCURA','TROCA AUTOMÁTICA DE PET','FASE 2','BOLETIM FINAL DOS PETS','BOSS ENCERRADO'])assert.equal(vharzunPrivateNotice(m),false)
  assert.equal(vharzunPrivateNotice('VOCÊ CAIU NO BOSS'),true)
  const router=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
- assert.match(router,/if\(quietVharzun\)/);assert.match(router,/vharzunBulletinDue\(current,windowStart,now\)/)
+ assert.match(router,/if\(quietVharzun\)/);assert.match(router,/bossAutoReply\(jid,message\)/);assert.match(router,/if\(resultDone\)stopVharzun\(\)/);assert.match(router,/vharzunBulletinDue\(current,windowStart,now\)/)
  assert.match(router,/boss_progress_30m:/);assert.match(router,/ON CONFLICT\(key\) DO NOTHING RETURNING key/)
 })
 test('Web snapshot excludes account IDs and only exposes the active event',async()=>{

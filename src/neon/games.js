@@ -3840,7 +3840,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const bossLastAttackAt=Number(existingParticipant.lastAttackAt||0)
     const bossNow=Date.now()
     if(bossLastAttackAt && bossNow-bossLastAttackAt<bossCadenceMs-250){
-      return {cooldown:true,remainingMs:Math.max(250,bossCadenceMs-(bossNow-bossLastAttackAt)),mode:s.mode||'common',hp:Number(s.hp||0),maxHp:Number(s.maxHp||0)}
+      return {cooldown:true,remainingMs:Math.max(250,bossCadenceMs-(bossNow-bossLastAttackAt)),mode:s.mode||'common',hp:Number(s.hp||0),maxHp:Number(s.maxHp||0),...(s.eventId===VHARZUN.id?{eventId:s.eventId,endsAt:Number(s.endsAt)}:{})}
     }
     // O óleo só é consumido no primeiro ataque válido de cada Boss por jogador.
     // Não acumula, não multiplica dano do pet e dura somente até este Boss terminar.
