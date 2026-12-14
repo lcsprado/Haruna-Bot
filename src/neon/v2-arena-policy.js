@@ -61,3 +61,25 @@ export function isArenaBotMention(target,identities){
  const norm=x=>String(x||'').replace(/:\d+(?=@)/,'')
  return Boolean(target)&&identities.some(id=>id&&norm(id)===norm(target))
 }
+
+// Flavor only: no combat, account, reward or quota changes.
+export const ALPHA_ARENA_TAUNTS=Object.freeze([
+ '👑 Meu caro, batalhar contra você não vale o meu esforço. Treine mais.',
+ '😏 Coragem você tem. Poder de combate, nem tanto.',
+ '⚔️ Derrote meus três guardiões primeiro. Depois conversamos.',
+ '🥱 Isso é um desafio ou um pedido de ajuda?',
+ '🔥 Não confunda seu nível com o meu poder.',
+ '💀 Já enfrentei poções de cura mais ameaçadoras que você.',
+ '👑 Você ainda não conquistou o direito de me enfrentar.',
+ '😏 Meu trono não está em disputa. Comece pela Arena.',
+ '⚔️ Minha espada nem saiu da bainha e você já quer desafiar o Alpha?',
+ '👑 Um guerreiro digno precisa de mais que um comando no WhatsApp.',
+ '🐉 Até meus guardiões estão curiosos para ver quanto tempo você aguenta.',
+ '🔥 Antes de desafiar o rei, aprenda a atravessar os portões.',
+ '🛡️ Kael, Drazhan e Valkhor cuidam dos aspirantes. Boa sorte.',
+ '🥱 Vou continuar no trono. Avise quando terminar o treinamento.',
+ '⚔️ A Arena é sua prova. Meu respeito, você terá que conquistar.'
+])
+export function alphaArenaTaunt(random=Math.random){
+ return ALPHA_ARENA_TAUNTS[Math.floor(random()*ALPHA_ARENA_TAUNTS.length)]
+}

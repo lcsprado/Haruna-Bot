@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 14/12 — Provocações do Alpha Bot na Arena (candidato)
+- Proprietário aprovou 15 frases aleatórias em tom de mestre supremo ao desafiar o Alpha, incluídas na mesma mensagem do menu dos três guardiões (sem flood). Cobre atalhos de batalha que já abrem a Arena e menções verificadas, mantém requisito Lv.21, tentativas, recompensas, HP, recarga e PvP intactos. Teste unitário de todas as 15 escolhas e uma única resposta do menu; regressões Arena existentes. Base 0eedbbc2, Render #549 live. Sem alteração Web ou financeira; diagnóstico PIX segue separado. CI pendente; sem merge/deploy. Publicação depende de autorização explícita.
+
 ## 14/12 — Diagnóstico PIX para o próprio bot
 - Relato de PIX após recusa correta de !compare contra a menção ao bot. SHA produtivo ce761078: compare usa arenaOwnMention e existência de conta; resolvePixRecipient valida somente sufixo canônico e transfer chama ensureUser no destinatário, sem excluir o bot. Consulta somente leitura confirmou transferência de R$2.000 com taxa R$40, conta destinatária antiga sem nome Lv.1, dois PIX recebidos somando R$6.767, nenhuma saída. Não houve criação de conta neste PIX; falha de elegibilidade anterior ao comparativo. Recomenda-se bloquear identidade própria do bot (menção bruta/canônica/aliases) e destinatários não admitidos, nos fluxos direto e interativo e na camada de transação quando possível, auditar outros comandos financeiros e tratar estorno com autorização e trilha idempotente. Nenhuma alteração de código, saldo ou conta executada nesta análise. Render #549 preservado.
 
