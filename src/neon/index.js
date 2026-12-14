@@ -1543,7 +1543,7 @@ function arenaOwnMention(sock,mention,aliases=[]){
 }
 async function showAlphaArenaMenu(chat,sender,reply){
  const state=await getArenaOptions(sender)
- if(Number(state.opponents[0]?.level)<ARENA_MIN_LEVEL)throw Error('A Arena Alpha libera no Lv.21.')
+ if(Number(state.opponents[0]?.playerLevel)<ARENA_MIN_LEVEL)throw Error('A Arena Alpha libera no Lv.21.')
  const lines=['⚔️ *ARENA ALPHA — TRÊS GUARDIÕES*','Tentativas disponíveis hoje: *'+state.remaining+'/'+state.limit+'*','']
  for(const [i,npc] of state.opponents.entries()){
   const w=npc.equipment.weapon,a=npc.equipment.armor
