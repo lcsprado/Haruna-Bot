@@ -36,7 +36,7 @@ export function arenaLoadout(level,difficulty){
  const playerLevel=Math.max(1,Math.floor(Number(level)||1))
  // Easy/medium support new players; the endgame ceilings never move with the challenger.
  // Hard remains a fixed future progression goal for everyone.
- const n=difficulty==='hard'?g.targetLevel:Math.min(playerLevel,g.targetLevel)
+ const n=difficulty==='hard'||playerLevel>=200?g.targetLevel:playerLevel
  const [tier,weapon,armor,boots,helmet,shield,pet]=TIERS.findLast(x=>x[0]<=n)
  const gear=n>=200?ENDGAME[difficulty]:{weapon,armor,boots,helmet,shield,pet}
  const gearLevel=n<200?(difficulty==='easy'?1:5):g.gearLevel
