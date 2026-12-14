@@ -11,7 +11,7 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
  process.env.DATABASE_URL=url
  process.env.ALPHA_REBOOT_MODE='classes_only'
  process.env.ALPHA_REBOOT_DB_CONFIRMED='isolated-v2'
- const {db,initDatabase,initCommunityPack,ensureUser,arenaBattle,getArenaOptions}=await import('../src/neon/db.js')
+ const {db,initDatabase,initCommunityPack,ensureUser,arenaBattle,getArenaOptions,getEquipmentInfo}=await import('../src/neon/db.js')
  const {initAwakening}=await import('../src/neon/awakening.js')
  const {initEnchantments}=await import('../src/neon/enchantments-alpha.js')
  const {initProgression}=await import('../src/neon/progression.js')
@@ -65,6 +65,11 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    await db.query("UPDATE users SET level=300 WHERE jid=$1",[jid])
    await db.query("UPDATE stats SET hp=4000,max_hp=3000,atk=700,def=400,spd=350,weapon_id='machado_trovao_astral_20261030',armor_id='couraca_eclipse_real_20261030',boot_id='bota_relampago',helmet_id='elmo_sentinela_cerco_20261128',shield_id='escudo_runico' WHERE jid=$1",[jid])
    for(const item of ['machado_trovao_astral_20261030','couraca_eclipse_real_20261030','bota_relampago','elmo_sentinela_cerco_20261128','escudo_runico']){
+     // Some event items are seeded by their original events in production.
+     // Use the actual runtime catalogue in this disposable fixture, not invented stats.
+     const gear=getEquipmentInfo(item)
+     assert.ok(gear,'Missing catalogue equipment '+item)
+     await db.query("INSERT INTO items(id,name,category,rarity,price,sellable,stackable) VALUES($1,$2,$3,'legendary',0,false,false) ON CONFLICT(id) DO NOTHING",[item,gear.name,gear.category])
      await db.query("INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10",[jid,item])
    }
    await db.query("INSERT INTO player_class_levels(jid,class_id,level,xp) VALUES($1,'paladin',100,0),($1,'archer',100,0) ON CONFLICT(jid,class_id) DO UPDATE SET level=100",[jid])
