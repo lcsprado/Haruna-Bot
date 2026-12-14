@@ -312,7 +312,14 @@ export async function progressDailyMissionV2(jid,type,amount=1,sourceKey=null,op
  // Boss já executa ensureUser no primeiro golpe da sessão (inclusive retomadas).
  // ensureRows mantém a conferência de existência em users antes de registrar XP.
  if(!options.skipEnsureUser) await ensureUser(jid)
- return tx(async c=>{
+ return tx(c=>progressDailyMissionV2InTransaction(c,jid,type,amount,sourceKey))
+}
+
+// Caller already holds the player lock; arena settlement and mission credit commit together.
+export async function progressDailyMissionV2InTransaction(c,jid,type,amount=1,sourceKey=null){
+ if(!['battle','dungeon','work','pet_train','boss_damage','raid_damage','game','shop'].includes(type))return null
+ amount=Math.floor(Number(amount))
+ if(!Number.isSafeInteger(amount)||amount<=0)return null
    const ctx=await ensureRows(c,jid)
    const key=sourceKey?String(sourceKey).slice(0,220):'valid:'+type+':'+Date.now()+':'+Math.random().toString(36).slice(2)
    const recorded=await c.query(`INSERT INTO daily_activity_events(jid,day_key,source_key,activity_type,amount)
@@ -338,7 +345,6 @@ export async function progressDailyMissionV2(jid,type,amount=1,sourceKey=null,op
    }
    const daily=await claimDailyInTx(c,jid,ctx.today)
    return {daily,changes}
- })
 }
 
 export async function claimDailyMissionsV2(jid){

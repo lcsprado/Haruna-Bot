@@ -1,3 +1,5 @@
+import {isArenaBotMention,ARENA_MIN_LEVEL} from './v2-arena-policy.js'
+import {arenaBattle,getArenaOptions} from './db.js'
 import {readPlayerAdmission,setPlayerAdmissionLimit} from './v2-player-admission.js'
 import {VHARZUN,VHARZUN_PHASES,vharzunSchedule,vharzunAvailable,vharzunBulletinDue,vharzunPrivateNotice} from './vharzun-v2.js'
 import {handleNatalCommand} from './natal-alpha-menu.js'
@@ -1532,6 +1534,28 @@ aliases.add(canonicalOwner)
 return {jid:canonicalOwner,aliases:[...aliases]}
 }
 return {jid:phoneJid || canonicalPlayerJid(jid),aliases:[...aliases]}
+}
+// Identify our own registered WhatsApp identity, never an arbitrary nickname.
+function arenaOwnMention(sock,mention,aliases=[]){
+ if(!classesOnlyRebootEnabled())return false
+ const own=[sock.user?.id,sock.user?.lid,sock.user?.phoneNumber]
+ return [mention,...aliases].some(id=>isArenaBotMention(id,own))
+}
+async function showAlphaArenaMenu(chat,sender,reply){
+ const state=await getArenaOptions(sender)
+ if(Number(state.opponents[0]?.playerLevel)<ARENA_MIN_LEVEL)throw Error('A Arena Alpha libera no Lv.21.')
+ const lines=['⚔️ *ARENA ALPHA — TRÊS GUARDIÕES*','Tentativas disponíveis hoje: *'+state.remaining+'/'+state.limit+'*','']
+ for(const [i,npc] of state.opponents.entries()){
+  const w=npc.equipment.weapon,a=npc.equipment.armor
+  lines.push((i+1)+'. *'+npc.name+'* — '+npc.label+' | Lv.'+npc.level,
+    '🗡️ '+w.name+' Lv.'+w.level+' • '+w.stars+'★',
+    '🥋 '+a.name+' Lv.'+a.level+' • '+a.stars+'★',
+    '💰 '+(npc.cash?'R$ '+fmt(npc.cash):'Sem dinheiro')+' • XP '+npc.xp,'')
+ }
+ lines.push('Vença para avançar a missão diária. HP e energia reais; sem ranking PvP.','Recarga de 10 minutos compartilhada com o PvP.','0. Sair')
+ if(state.remaining>0)setQuickFlow(chat,sender,'arena_select',{},90000)
+ else clearQuickFlow(chat,sender)
+ await reply(lines.join('\n'))
 }
 async function resolvePlayerJid(sock,chat,jid,msg=null) {
 return (await resolvePlayerIdentity(sock,chat,jid,msg)).jid
@@ -5044,6 +5068,21 @@ msg?.message?.buttonsResponseMessage?.selectedButtonId ||
 ''
 const rawInput=String(listSelection || body || '').trim()
 const input=rawInput.toLowerCase()
+if(flow.stage==='arena_select'){
+ if(!classesOnlyRebootEnabled()){clearQuickFlow(chat,sender);return true}
+ if(input==='0'){clearQuickFlow(chat,sender);await reply('Arena encerrada.');return true}
+ const difficulty={'1':'easy','2':'medium','3':'hard'}[input]
+ if(!difficulty){await reply('Escolha 1, 2, 3 ou 0 para sair.');return true}
+ if(isGroup&&!isOwner&&!(await groupModuleEnabled(chat,'rpg_enabled'))){clearQuickFlow(chat,sender);await reply('🔒 RPG desativado neste grupo.');return true}
+ if(!(await allowEventPlayerAction(chat,sender,isOwner)))return true
+ clearQuickFlow(chat,sender)
+ const r=await arenaBattle(sender,difficulty)
+ if(!r.ok){await reply(r.arenaLimit?'⚔️ As 5 tentativas de hoje acabaram.':'⏳ Você poderá batalhar novamente em '+duration(r.remaining)+'.');return true}
+ await notifyDailyActivity(r.mission,reply)
+ const report=formatCompactPvpBattleReport(r).replace('DUELO ALPHA','ARENA ALPHA')
+ await reply(report+'\n\n🎯 Tentativas restantes: '+r.remainingAttempts+'/5'+(r.petEnergyUsed?' • ⚡ -'+r.petEnergyUsed+' energia do pet':'')+(r.won?'\n✅ Vitória válida para a missão diária.':'')+'\nSem alteração no ranking PvP.')
+ return true
+}
 if(String(flow.stage||'').startsWith('collar_')){
  if(isGroup&&!isOwner&&!(await groupModuleEnabled(chat,'rpg_enabled'))){clearQuickFlow(chat,sender);await reply('🔒 RPG desativado neste grupo.');return true}
  if(getQuickFlow(chat,sender)!==flow)return true
@@ -9723,11 +9762,14 @@ return true
 }
 if(flow.stage==='battle_target'){
 const targetMention=mentionsOf(msg)[0]
+if(classesOnlyRebootEnabled()&&input==='alpha'){await showAlphaArenaMenu(chat,sender,reply);return true}
 if(!targetMention){
-await reply('⚔️ Marque uma pessoa usando @.')
+await reply('⚔️ Marque uma pessoa usando @ ou digite alpha para enfrentar a Arena.')
 return true
 }
+if(arenaOwnMention(sock,targetMention)){await showAlphaArenaMenu(chat,sender,reply);return true}
 const targetIdentity=await resolvePlayerIdentity(sock,chat,targetMention,msg)
+if(arenaOwnMention(sock,targetIdentity.jid,targetIdentity.aliases)){await showAlphaArenaMenu(chat,sender,reply);return true}
 const target=targetIdentity.jid
 if(!target?.endsWith('@s.whatsapp.net')){
 await reply('⚠️ Não consegui identificar essa pessoa. Peça para ela enviar qualquer comando e tente novamente.')
@@ -13416,11 +13458,14 @@ ${heroSheetStatus?formatPlayableHeroCombatSheet(heroSheetStatus,{compact:true}):
 )
 } else if(['batalhar','batalha','battle','duelo'].includes(cmd)){
 const targetMention=mentionsOf(msg)[0]
+if(classesOnlyRebootEnabled()&&['alpha','npc','arena'].includes(String(args[0]||'').toLowerCase()))return await showAlphaArenaMenu(chat,sender,reply)
 if(!targetMention){
 setQuickFlow(chat,sender,'battle_target',{},90000)
-return await reply('⚔️ Marque agora a pessoa que você quer desafiar.')
+return await reply(classesOnlyRebootEnabled()?'⚔️ Marque uma pessoa ou o próprio Alpha Bot. Também pode digitar alpha.':'⚔️ Marque agora a pessoa que você quer desafiar.')
 }
+if(arenaOwnMention(sock,targetMention))return await showAlphaArenaMenu(chat,sender,reply)
 const targetIdentity=await resolvePlayerIdentity(sock,chat,targetMention,msg)
+if(arenaOwnMention(sock,targetIdentity.jid,targetIdentity.aliases))return await showAlphaArenaMenu(chat,sender,reply)
 const target=targetIdentity.jid
 if(!target?.endsWith('@s.whatsapp.net')){
 return await reply('⚠️ Não consegui identificar essa pessoa. Peça para ela enviar qualquer comando e tente novamente.')

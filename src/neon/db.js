@@ -1,3 +1,5 @@
+import {ARENA_GUARDIANS,ARENA_DAILY_LIMIT,ARENA_PET_ENERGY,arenaLoadout,arenaBaseStats,arenaVirtualJid,arenaQuota,arenaReward} from './v2-arena-policy.js'
+import {brazilProgressionDay} from './reboot-combat-progression.js'
 import {initPlayerAdmission} from './v2-player-admission.js'
 import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus,awardNatalTimedActivity} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
@@ -3413,18 +3415,44 @@ await db.query('UPDATE stats SET hp=LEAST(hp,$2),updated_at='+nowSql+' WHERE jid
 }
 return {...p,...combat,class_scrolls:classScrolls,class_change_remaining:classChangeRemaining,class_change_days:classChangeRemaining>0?Math.ceil(classChangeRemaining/86400):0}
 }
+// The NPC ID is internal: never passed to ensureUser, inventory, wallet or player stats.
+export async function getArenaOptions(jid){
+ if(!classesOnlyRebootEnabled())throw Error('Arena indisponível nesta temporada.')
+ const row=(await db.query('SELECT level FROM users WHERE jid=$1 AND banned IS NOT TRUE',[jid])).rows[0]
+ if(!row)throw Error('Jogador não encontrado.')
+ const key='v2_arena_daily:'+jid
+ const prior=(await db.query('SELECT value FROM trevo_settings WHERE key=$1',[key])).rows[0]?.value
+ const quota=arenaQuota(prior,brazilProgressionDay())
+ const opponents=Object.keys(ARENA_GUARDIANS).map(difficulty=>{
+   const loadout=arenaLoadout(row.level,difficulty)
+   const equipment=Object.fromEntries(['weapon','armor','boots','helmet','shield'].map(slot=>{
+     const itemId=loadout[slot]
+     return [slot,itemId?equipmentStatsAtLevel(itemId,loadout.slots[slot].level,loadout.slots[slot].stars):null]
+   }))
+   return {...loadout,equipment}
+ })
+ return {...quota,limit:ARENA_DAILY_LIMIT,opponents}
+}
+export async function arenaBattle(attackerJid,difficulty){
+ if(!classesOnlyRebootEnabled())throw Error('Arena indisponível nesta temporada.')
+ return battle(attackerJid,arenaVirtualJid(difficulty),{arenaDifficulty:difficulty})
+}
 export async function battle(attackerJid, defenderJid, options={}) {
+const arena=options.arenaDifficulty!==undefined
+if(arena&&(!classesOnlyRebootEnabled()||defenderJid!==arenaVirtualJid(options.arenaDifficulty)))throw Error('Adversário virtual inválido.')
+if(!arena&&String(defenderJid).startsWith('arena-npc:'))throw Error('Use a Arena Alpha.')
 if(attackerJid===defenderJid) throw new Error('Você não pode batalhar contra si mesmo.')
-await ensureUser(defenderJid)
+if(!arena)await ensureUser(defenderJid)
 for(let attempt=1;attempt<=3;attempt++){
 try{
 return await transaction(async client=>{
 const now=Math.floor(Date.now()/1000)
-const sleeping=await client.query('SELECT ends_at FROM player_sleep WHERE jid=$1 AND ends_at>$2',[defenderJid,now])
-if(sleeping.rows.length) throw new Error('Essa pessoa está dormindo e não pode ser atacada agora.')
-const carpindo=await client.query('SELECT ends_at FROM player_carpinar WHERE jid=$1 AND ends_at>$2',[defenderJid,now])
-if(carpindo.rows.length) throw new Error('Essa pessoa está carpindo e não pode ser atacada agora.')
-const ids=[attackerJid,defenderJid].sort()
+const activityJid=arena?attackerJid:defenderJid
+const sleeping=await client.query('SELECT ends_at FROM player_sleep WHERE jid=$1 AND ends_at>$2',[activityJid,now])
+if(sleeping.rows.length) throw new Error(arena?'Você está dormindo.':'Essa pessoa está dormindo e não pode ser atacada agora.')
+const carpindo=await client.query('SELECT ends_at FROM player_carpinar WHERE jid=$1 AND ends_at>$2',[activityJid,now])
+if(carpindo.rows.length) throw new Error(arena?'Você está carpindo.':'Essa pessoa está carpindo e não pode ser atacada agora.')
+const ids=arena?[attackerJid]:[attackerJid,defenderJid].sort()
 const usersR={rows:[]},statsR={rows:[]}
 for(const id of ids){
 const result=await client.query(
@@ -3458,7 +3486,16 @@ const synergy=petTeamSynergy(team)
 return Number(synergy?.speed||0)
 }
 const a=statFor(attackerJid)
-const b=statFor(defenderJid)
+const arenaUser=arena?userFor(attackerJid):null
+if(arena&&(!a||!arenaUser))throw Error('Jogador não encontrado.')
+const loadout=arena?arenaLoadout(arenaUser.level,options.arenaDifficulty):null
+const arenaClass=arena?getPlayerClass(loadout.classId):null
+const npcBase=arena?arenaBaseStats(loadout.level,arenaClass):null
+const b=arena?{
+ jid:defenderJid,class_id:loadout.classId,class_applied:true,
+ ...npcBase,hp:npcBase.max_hp,
+ weapon_id:loadout.weapon,armor_id:loadout.armor,boot_id:loadout.boots,helmet_id:loadout.helmet,shield_id:loadout.shield
+}:statFor(defenderJid)
 // Somente herói desbloqueado participa. A classe tradicional continua intacta
 // e o herói não recebe o despertar da classe nem bônus extra por ter collab.
 const heroModes=classesOnlyRebootEnabled()?[]:(await client.query(`SELECT m.jid,m.hero_species,COALESCE(u.stage,1)::int AS mastery_stage,
@@ -3469,37 +3506,45 @@ const heroModes=classesOnlyRebootEnabled()?[]:(await client.query(`SELECT m.jid,
     AND EXISTS(SELECT 1 FROM pet_collection p WHERE p.jid=m.jid AND p.species=m.hero_species)`,[ids])).rows;
 const activeHero=jid=>heroModes.find(row=>row.jid===jid)||null;
 const awakeningRows=(await client.query('SELECT jid,stage FROM player_awakenings WHERE jid=ANY($1::text[])',[ids])).rows;
-const pvpAwakeningStage=jid=>Math.max(0,Math.min(5,Number(awakeningRows.find(row=>row.jid===jid)?.stage||0)));
+const pvpAwakeningStage=jid=>arena&&jid===defenderJid?loadout.awakening:Math.max(0,Math.min(5,Number(awakeningRows.find(row=>row.jid===jid)?.stage||0)));
 const aHero=activeHero(attackerJid),bHero=activeHero(defenderJid);
 const aHeroGear=aHero?heroCollabGearBonus(aHero.hero_species,a?.weapon_id,a?.armor_id,'pvp'):null;
 const bHeroGear=bHero?heroCollabGearBonus(bHero.hero_species,b?.weapon_id,b?.armor_id,'pvp'):null;
 const aHeroStats=aHero?heroCombatStats(a,aHero.hero_species,aHero.hero_level):null;
 const bHeroStats=bHero?heroCombatStats(b,bHero.hero_species,bHero.hero_level):null;
 const classProgress=(await client.query('SELECT jid,class_id,level FROM player_class_levels WHERE jid=ANY($1::text[])',[ids])).rows;
-const classLevel=st=>Number(classProgress.find(p=>p.jid===st.jid&&p.class_id===st.class_id)?.level||1);
+const classLevel=st=>arena&&st.jid===defenderJid?loadout.classLevel:Number(classProgress.find(p=>p.jid===st.jid&&p.class_id===st.class_id)?.level||1);
 const aClassStats=!aHero?classCombatStats(a,a.class_id,classLevel(a),Boolean(a.class_applied)):null;
 const bClassStats=!bHero?classCombatStats(b,b.class_id,classLevel(b),Boolean(b.class_applied)):null;
 const au=userFor(attackerJid)
-const bu=userFor(defenderJid)
+const bu=arena?{jid:defenderJid,push_name:loadout.name,level:loadout.level}:userFor(defenderJid)
 assertV2PvpAccess(au?.level,bu?.level)
-const pairVictory=await checkV2PvpPair(client,au,bu,{now:new Date(now*1000)})
+const pairVictory=arena?null:await checkV2PvpPair(client,au,bu,{now:new Date(now*1000)})
+const arenaKey=arena?'v2_arena_daily:'+attackerJid:null
+const quota=arena?arenaQuota((await client.query('SELECT value FROM trevo_settings WHERE key=$1 FOR UPDATE',[arenaKey])).rows[0]?.value,brazilProgressionDay(new Date(now*1000))):null
+if(arena&&!quota.remaining)return {ok:false,arenaLimit:true,remainingAttempts:0}
+if(arena){
+ const banned=(await client.query('SELECT banned FROM users WHERE jid=$1',[attackerJid])).rows[0]?.banned
+ if(banned)throw Error('Acesso indisponível.')
+}
 if(Number(bu?.level||1)<=20){
 throw new Error(`🛡️ PROTEÇÃO DE INICIANTE\n\n${bu?.push_name||'Esse jogador'} está no *Lv.${Number(bu?.level||1)}* e não pode ser atacado até completar o *Lv.20*.\n⚔️ O PvP contra ele é liberado a partir do *Lv.21*.`)
 }
 const ap=petFor(attackerJid)
-const bp=petFor(defenderJid)
-const aPetBonus=ap&&Number(ap.hp)>0&&Number(ap.energy)>0?petPvpSpecialty(ap.species,ap.level):null
+const bp=arena?{jid:defenderJid,name:loadout.pet.replaceAll('_',' '),species:loadout.pet,level:loadout.petLevel,hp:1,energy:100}:petFor(defenderJid)
+const arenaPetReady=!arena||Number(ap?.energy||0)>=ARENA_PET_ENERGY
+const aPetBonus=ap&&Number(ap.hp)>0&&Number(ap.energy)>0&&arenaPetReady?petPvpSpecialty(ap.species,ap.level):null
 const bPetBonus=bp&&Number(bp.hp)>0&&Number(bp.energy)>0?petPvpSpecialty(bp.species,bp.level):null
-const apSpd=ap&&Number(ap.hp)>0&&Number(ap.energy)>0?petSpeedBonus(ap.species,ap.level):0
+const apSpd=ap&&Number(ap.hp)>0&&Number(ap.energy)>0&&arenaPetReady?petSpeedBonus(ap.species,ap.level):0
 const bpSpd=bp&&Number(bp.hp)>0&&Number(bp.energy)>0?petSpeedBonus(bp.species,bp.level):0
-const aSynergy=petTeamSynergy(teamFor(attackerJid))||{}
+const aSynergy=arena&&!arenaPetReady?{}:petTeamSynergy(teamFor(attackerJid))||{}
 const bSynergy=petTeamSynergy(teamFor(defenderJid))||{}
 const aSynergySpd=Number(aSynergy.speed||0)
 const bSynergySpd=Number(bSynergy.speed||0)
 if(!a || !b) throw new Error('Não foi possível carregar os jogadores.')
 if(Number(a.hp)<=0) throw new Error('Você está sem HP. Use uma poção antes de batalhar.')
 if(Number(b.hp)<=0) throw new Error('O adversário está sem HP.')
-const expectedHp=classesOnlyRebootEnabled()?options.expectedHp:undefined
+const expectedHp=classesOnlyRebootEnabled()&&!arena?options.expectedHp:undefined
 if(expectedHp===undefined){
  const cd=await claimCooldown(client,`battle:${attackerJid}`,10*60)
  if(!cd.ok) return {ok:false,remaining:cd.remaining}
@@ -3525,9 +3570,11 @@ return stats
 }
 const aEn=eqEnch(attackerJid,[a.weapon_id,a.armor_id,a.boot_id,a.helmet_id])
 const bEn=eqEnch(defenderJid,[b.weapon_id,b.armor_id,b.boot_id,b.helmet_id])
-const eqLevel=(jid,itemId)=>Number(levelRows.find(r=>r.jid===jid&&r.item_id===itemId)?.level||1)
+if(arena)for(const id of loadout.stones){const stone=STONE_EFFECTS[id];if(stone)bEn[stone[0]]+=stone[1]}
+const npcSlot=itemId=>Object.keys(loadout.slots).find(slot=>loadout[slot]===itemId)
+const eqLevel=(jid,itemId)=>arena&&jid===defenderJid?(loadout.slots[npcSlot(itemId)]?.level||1):Number(levelRows.find(r=>r.jid===jid&&r.item_id===itemId)?.level||1)
 const starRows=(await client.query('SELECT jid,item_id,stars,level FROM equipment_star_forges WHERE jid=ANY($1::text[])',[[attackerJid,defenderJid]])).rows
-const starLevel=(jid,itemId)=>{const r=starRows.find(x=>x.jid===jid&&x.item_id===itemId);return r&&Number(r.level)===eqLevel(jid,itemId)?Number(r.stars):1}
+const starLevel=(jid,itemId)=>{if(arena&&jid===defenderJid)return loadout.slots[npcSlot(itemId)]?.stars||1;const r=starRows.find(x=>x.jid===jid&&x.item_id===itemId);return r&&Number(r.level)===eqLevel(jid,itemId)?Number(r.stars):1}
 const aeW=a.weapon_id?equipmentStatsAtLevel(a.weapon_id,eqLevel(attackerJid,a.weapon_id),starLevel(attackerJid,a.weapon_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
 const aeA=a.armor_id?equipmentStatsAtLevel(a.armor_id,eqLevel(attackerJid,a.armor_id),starLevel(attackerJid,a.armor_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
 const aeB=a.boot_id?equipmentStatsAtLevel(a.boot_id,eqLevel(attackerJid,a.boot_id),starLevel(attackerJid,a.boot_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
@@ -3538,6 +3585,7 @@ const beB=b.boot_id?equipmentStatsAtLevel(b.boot_id,eqLevel(defenderJid,b.boot_i
 const beH=b.helmet_id?equipmentStatsAtLevel(b.helmet_id,eqLevel(defenderJid,b.helmet_id),starLevel(defenderJid,b.helmet_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
 const aeS=a.shield_id?equipmentStatsAtLevel(a.shield_id,eqLevel(attackerJid,a.shield_id),starLevel(attackerJid,a.shield_id)):{critResist:0,critGuard:0}
 const beS=b.shield_id?equipmentStatsAtLevel(b.shield_id,eqLevel(defenderJid,b.shield_id),starLevel(defenderJid,b.shield_id)):{critResist:0,critGuard:0}
+if(arena)b.hp=Number(b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0)
 const A={
 jid:attackerJid,name:au?.push_name||'Jogador',generalLevel:Number(au?.level||0),
 hp:aHeroStats?heroEffectiveCombatHp(a,aHeroStats,Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)):classCombatHp(a.hp,Number(a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),enchantedMaxHp(Number(aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),aEn.hpPct)),maxHp:enchantedMaxHp(Number(aHeroStats?.maxHp??aClassStats?.maxHp??a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),aHeroStats?0:aEn.hpPct),
@@ -3734,6 +3782,31 @@ const persistentPvpHp=fighter=>fighter.heroId
 let winner=pvpWinnerByHealth(A,B)
 let loser=winner===A?B:A
 await recordV2PvpPairVictory(client,pairVictory,attackerJid,winner.jid)
+if(arena){
+ const won=winner===A
+ const award=arenaReward(options.arenaDifficulty,won)
+ const finalPlayerHp=won?Math.max(1,persistentPvpHp(A)):Math.max(1,Math.floor(A.heroPersistentMaxHp*.25))
+ await client.query('UPDATE stats SET hp=$1,updated_at='+nowSql+' WHERE jid=$2',[finalPlayerHp,attackerJid])
+ const petEnergyUsed=Boolean(aPetBonus||apSpd)&&arenaPetReady?ARENA_PET_ENERGY:0
+ if(petEnergyUsed){
+  await client.query('UPDATE pets SET energy=GREATEST(0,energy-$1) WHERE jid=$2',[petEnergyUsed,attackerJid])
+  await client.query('UPDATE pet_collection SET energy=GREATEST(0,energy-$1) WHERE jid=$2 AND active=TRUE',[petEnergyUsed,attackerJid])
+ }
+ await client.query('INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,'+nowSql+') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=EXCLUDED.updated_at',[arenaKey,JSON.stringify({day:quota.day,used:quota.used+1})])
+ let mission=null,winExp=null
+ if(won){
+  const {progressDailyMissionV2InTransaction}=await import('./daily-v2.js')
+  mission=await progressDailyMissionV2InTransaction(client,attackerJid,'battle',1,'arena:'+quota.day+':'+(quota.used+1))
+  if(award.cash){
+   await client.query('UPDATE wallets SET cash=cash+$1,updated_at='+nowSql+' WHERE jid=$2',[award.cash,attackerJid])
+   await client.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'arena_reward',$3)",[attackerJid,award.cash,loadout.id])
+  }
+  if(award.xp)winExp=await applyExp(client,attackerJid,award.xp,{preserveHp:true,ignoreXpBoost:true,ignoreGroupProgressionEvent:true})
+ }
+ const saved=(await client.query('SELECT hp,max_hp FROM stats WHERE jid=$1',[attackerJid])).rows[0]
+ const gearHp=Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)
+ return {ok:true,arena:true,won,difficulty:loadout.id,remainingAttempts:quota.remaining-1,petEnergyUsed,mission,winner,loser,reward:award.cash,log,opening,ending,pvpMetrics,roundCount,decidedByLimit,winExp,loseExp:null,winXpGain:Number(winExp?.awardedGain||0),loseXpGain:0,eventMultiplier:1,final:{attackerHp:Number(saved.hp),attackerMaxHp:Number(saved.max_hp)+gearHp,defenderHp:B.hp,defenderMaxHp:B.maxHp,noPotions:true,noRoundLimit:unlimited}}
+}
 if(A.hp>0 && B.hp>0){
 loser.hp=0
 }

@@ -23,7 +23,7 @@ import {
   claimDaily, work, deposit, withdraw, buyItem, sellItem, equipItem, upgradeEquipment, listStarForgeWeapons, forgeWeaponStar,
   usePotion, usePetPotion, usePetEnergyItem, adoptPet, selectPet, renamePet, petAction,
   setPetTeam, summonLegendaryPetWeb, getPetCollarCatalog,buyPetCollar,craftPetCollar,equipPetCollar,getCombatProfile,calculateCombatEquipment, setPlayerClass, getGroupSettings, resolvePlayerSleep, petTeamSynergy,
-  transfer, battle, petDuel, dungeon, robPlayer,
+  transfer, battle, arenaBattle, getArenaOptions, petDuel, dungeon, robPlayer,
   createMarketListing, listMarket, buyMarketListing, cancelMarketListing,
   openLootBoxes, openLuckyBoxes, sellDuplicateEquipment, sellItemsBatch,
   startPlayerSleep, wakePlayerEarly, getCarpinarPlans, startPlayerCarpinar, leavePlayerCarpinarEarly,
@@ -1282,6 +1282,10 @@ async function runAction(session,name,body={}){
       const member=await groupTarget(session,body.targetJid)
       return withTargetMeta(await transfer(jid,member.jid,positiveInt(body.amount,'Valor')),member)
     }
+    case 'arena.battle': {
+      if(session.chatJid&&!groupLicenseIsActive(await getGroupLicense(session.chatJid)))throw Error('Grupo sem licença ativa.')
+      return arenaBattle(jid,String(body.difficulty||''))
+    }
     case 'battle': {
       const member=await groupTarget(session,body.targetJid)
       const r=await battle(jid,member.jid,{expectedHp:body.expectedHp,useLiveHp:body.useLiveHp===true})
@@ -1782,6 +1786,12 @@ export async function handleWebApi(req,res){
       return true
     }
 
+    if(req.method==='GET' && url.pathname==='/api/v1/me/arena'){
+      if(session.chatJid&&!groupLicenseIsActive(await getGroupLicense(session.chatJid)))throw Error('Grupo sem licença ativa.')
+      const data=await getArenaOptions(session.jid)
+      json(res,200,{ok:true,data:sanitizePrivateRefs(data,session)})
+      return true
+    }
     if(req.method==='GET' && url.pathname==='/api/v1/me/extras'){
       const data=await playerExtras(session)
       json(res,200,{ok:true,data:sanitizePrivateRefs(data,session)})
@@ -1793,7 +1803,7 @@ export async function handleWebApi(req,res){
       const body=await readJson(req)
       const rawResult=await runAction(session,actionName,body)
       // Auction broadcasts are already queued for both groups by auction-alpha.
-      if(!['auction.bid','auctionV2.bid','bingoV2.buy','stone.apply'].includes(actionName))await sendWebGroupActivity(session,actionName,body,rawResult).catch(err=>console.error('[Web Activity]',err?.message||err))
+      if(!['auction.bid','auctionV2.bid','bingoV2.buy','stone.apply','arena.battle'].includes(actionName))await sendWebGroupActivity(session,actionName,body,rawResult).catch(err=>console.error('[Web Activity]',err?.message||err))
       const result=sanitizePrivateRefs(sanitizeActionResult(actionName,rawResult),session)
       json(res,200,{ok:true,result})
       return true
