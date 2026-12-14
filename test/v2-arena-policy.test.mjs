@@ -1,20 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ARENA_GUARDIANS,arenaLoadout,arenaQuota,arenaReward,arenaVirtualJid,isArenaBotMention} from '../src/neon/v2-arena-policy.js'
+import {ARENA_GUARDIANS,arenaLoadout,arenaBaseStats,arenaQuota,arenaReward,arenaVirtualJid,isArenaBotMention} from '../src/neon/v2-arena-policy.js'
 
-test('same real equipment tier, no artificial armor reduction on easy',()=>{
- for(const level of [21,25,30,40,50,60,65,70,273,299]){
+test('endgame opponents have independent fixed ceilings and actual equipment upgrade rules',()=>{
+ for(const level of [273,296,300,450,999]){
   const [e,m,h]=Object.keys(ARENA_GUARDIANS).map(d=>arenaLoadout(level,d))
-  assert.equal(e.armor,m.armor);assert.equal(m.armor,h.armor)
-  assert.equal(e.weapon,h.weapon)
-  assert.equal(e.level,level);assert.equal(e.gearLevel,1);assert.equal(e.stars,1)
-  assert.equal(m.gearLevel,5);assert.equal(m.stars,3)
-  assert.equal(h.gearLevel,10);assert.equal(h.stars,5)
-  assert.ok(e.tier<=level)
+  assert.equal(e.level,270);assert.equal(m.level,Math.min(level,295));assert.equal(h.level,450)
+  assert.equal(e.armor,'armadura_titan');assert.deepEqual(e.slots.armor,{level:1,stars:1})
+  assert.equal(m.armor,'couraca_eclipse_real_20261030');assert.deepEqual(m.slots.weapon,{level:10,stars:2})
+  assert.equal(h.weapon,'poco_lamina_abismo_20261116');assert.equal(h.armor,'poco_armadura_eclipse_20261116')
+  assert.deepEqual(h.slots.armor,{level:10,stars:5})
+ }
+ for(const level of [21,25,30,40,50,60,65,70,100,199]){
+  const e=arenaLoadout(level,'easy')
+  assert.equal(e.level,level);assert.ok(e.tier<=level)
+  assert.deepEqual(e.slots.armor,{level:1,stars:1})
+  assert.equal(arenaLoadout(level,'hard').level,450)
  }
  assert.equal(arenaLoadout(69,'easy').armor,'manto_abismo_eterno')
  assert.equal(arenaLoadout(70,'easy').armor,'armadura_deus_eclipse')
  assert.throws(()=>arenaLoadout(70,'constructor'),/inválida/)
+ assert.deepEqual(arenaBaseStats(450,{hp:65,atk:22,def:6,spd:9}),{max_hp:3757,atk:930,def:460,spd:468})
 })
 test('quota and win rewards are shared across levels of difficulty',()=>{
  assert.deepEqual(arenaQuota({day:'2026-12-14',used:4},'2026-12-14'),{day:'2026-12-14',used:4,remaining:1})
