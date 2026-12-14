@@ -92,5 +92,28 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
      assert.equal(duel.reward,0);assert.equal(duel.petXpGain,0);assert.equal(duel.fragments,0);assert.equal(duel.achievement,null)
      assert.equal(duel.opening.defender.hp,duel.opening.defender.maxHp)
    }
+   // Deliberately overpowered synthetic challenger, solely to prove payout and repeat-win idempotency.
+   await db.query("UPDATE stats SET hp=10000,max_hp=10000,atk=10000,def=10000,spd=10000 WHERE jid=$1",[jid])
+   await db.query("UPDATE pets SET level=10,xp=900,hp=500,max_hp=500,energy=100 WHERE jid=$1",[jid])
+   await db.query("INSERT INTO pet_collection(jid,species,name,level,xp,hp,max_hp,energy,active) VALUES($1,'fenix_alpha','Fixture pet',10,900,500,500,100,TRUE)",[jid])
+   await db.query("DELETE FROM trevo_settings WHERE key=$1",['v2_arena_achievement:'+jid+':easy'])
+   await db.query("UPDATE trevo_settings SET value=$1::jsonb WHERE key=$2",[JSON.stringify({day,used:0}),'v2_arena_daily:'+jid])
+   const fragBefore=Number((await db.query("SELECT COALESCE(sum(quantity),0)::int AS n FROM inventories WHERE jid=$1 AND item_id='fragmento_universal_raid'",[jid])).rows[0].n)
+   for(let i=0;i<2;i++){
+     await db.query("DELETE FROM cooldowns WHERE key=$1",['battle:'+jid])
+     await db.query("UPDATE stats SET hp=max_hp WHERE jid=$1",[jid])
+     const win=await arenaBattle(jid,'easy')
+     assert.equal(win.ok,true);assert.equal(win.won,true)
+     assert.equal(win.reward,5000);assert.equal(win.fragments,2);assert.equal(win.petXpGain,50)
+     assert.equal(win.achievement,i===0?'Desafiante da Arena':null)
+     assert.equal(win.remainingAttempts,5-i)
+   }
+   const petProgress=(await db.query("SELECT xp,level,energy FROM pets WHERE jid=$1",[jid])).rows[0]
+   const collectionProgress=(await db.query("SELECT xp,level,energy FROM pet_collection WHERE jid=$1 AND active=TRUE",[jid])).rows[0]
+   assert.deepEqual(petProgress,{xp:1000,level:11,energy:96})
+   assert.deepEqual(collectionProgress,petProgress)
+   assert.equal(Number((await db.query("SELECT COALESCE(sum(quantity),0)::int AS n FROM inventories WHERE jid=$1 AND item_id='fragmento_universal_raid'",[jid])).rows[0].n),fragBefore+4)
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM trevo_settings WHERE key=$1",['v2_arena_achievement:'+jid+':easy'])).rows[0].n,1)
+   assert.deepEqual((await db.query("SELECT win,loss FROM stats WHERE jid=$1",[jid])).rows[0],{win:0,loss:0})
  }finally{await db.end()}
 })
