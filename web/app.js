@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261212-siege-sunday-20h-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261213-clan-dissolution-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261212-siege-sunday-20h-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261213-clan-dissolution-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -2339,7 +2339,7 @@ function renderStoneUpgrades(){
     }).join('')+'</div></section>';
   }).filter(Boolean).join('');
   return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra destrói apenas a pedra selecionada.</p></details>'+
-    (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Filtrar equipamento</label><select class="inventory-search" id="stone-equipment-select"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
+    (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Escolher equipamento (inclusive sem pedras)</label><select class="inventory-search" id="stone-equipment-select"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
     (cards||'<div class="empty">'+(grouped.size?'Nenhum equipamento corresponde ao filtro.':'Nenhum equipamento disponível.')+'</div>')+'</section>';
 }
 function renderEnchantOptions(){
@@ -2350,7 +2350,7 @@ function renderEnchantOptions(){
  return '<div class="card section"><h4>💎 Aplicar ou substituir pedra</h4><p>'+esc(q.itemName)+' • '+num(q.usedSlots)+'/3 slots • '+num(q.usedPercentage)+'/2 percentuais</p>'+
  (q.options.length?q.options.map((o,i)=>'<article class="stone-card"><div class="stone-card-head"><strong>'+esc(o.stoneName)+'</strong><span class="tag">×'+num(o.quantity)+'</span></div><p>'+esc(o.label)+'</p><p>Atual: '+esc(o.before)+'</p><p>Após aplicar: '+esc(o.after)+'</p>'+
  (o.replaceId?'<div class="notice">⚠️ Perde definitivamente '+esc(o.replaceName)+' Lv.'+num(o.replaceLevel)+'.</div>':'<small>Ocupa um espaço livre.</small>')+
- '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível para aplicação ou substituição.</div>')+'</div>';
+ '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível, ou os limites de slots impedem a aplicação. O equipamento permanece selecionável.</div>')+'</div>';
 }
 async function loadForgeOptions(){
   if(!ui.token||ui.forgeLoading)return;
@@ -2882,8 +2882,9 @@ function renderClan(){
   const members=Array.isArray(ex.clanMembers)?ex.clanMembers:[];
   const invitees=Array.isArray(ex.clanInvitable)?ex.clanInvitable:[];
   const leader=clan?.role==='leader';
+  const dissolve=leader&&Number(clan?.members)===1;
   const actions=clan
-    ? '<button class="btn good" data-clan-donate>Doar</button><button class="btn danger" data-clan-leave>Sair do clã</button>'
+    ? '<button class="btn good" data-clan-donate>Doar</button><button class="btn danger" data-clan-leave="'+(dissolve?esc(String(clan.id)):'')+'">'+(dissolve?'Excluir clã · R$ 10.000.000':'Sair do clã')+'</button>'
     : '<button class="btn primary" data-clan-create>Criar clã</button><button class="btn good" data-clan-accept>Aceitar convite</button>';
   const rows=members.map(m=>{
     const self=m.jid===ui.data?.identity?.jid;
@@ -3767,10 +3768,10 @@ function bind(){
   });
   document.querySelectorAll('[data-forge-refresh]').forEach(x=>x.onclick=()=>loadForgeOptions());
   document.querySelectorAll('[data-forge-item]').forEach(x=>x.onclick=()=>forgeFromInventory(x.dataset.forgeItem));
-  document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventoryStoneItem=x.value;ui.enchantQuote=null;ui.enchantError='';render();});
+  document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventorySearch='';ui.inventoryStoneItem=x.value;ui.enchantQuote=null;ui.enchantError='';if(x.value)loadEnchantQuote(x.value);else render();});
   document.querySelectorAll('[data-enchant-quote]').forEach(x=>x.onclick=()=>loadEnchantQuote(x.dataset.enchantQuote));
   document.querySelectorAll('[data-enchant-apply]').forEach(x=>x.onclick=()=>confirmEnchantOption(Number(x.dataset.enchantApply)));
-  document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;ui.enchantQuote=null;ui.enchantError='';render();document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
+  document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;ui.enchantQuote=null;ui.enchantError='';loadEnchantQuote(x.dataset.stoneItem);document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
   document.querySelectorAll('[data-inventory-tab]').forEach(x=>x.onclick=()=>{
     const tabs=document.querySelector('.inventory-tabs');
     const keepX=tabs?tabs.scrollLeft:Number(ui.inventoryTabsScrollLeft||0);
@@ -4155,7 +4156,11 @@ function bind(){
     if(name) doAction('clan.create',{name},{});
   });
   document.querySelectorAll('[data-clan-accept]').forEach(x=>x.onclick=()=>doAction('clan.accept',{},{}));
-  document.querySelectorAll('[data-clan-leave]').forEach(x=>x.onclick=()=>doAction('clan.leave',{},{}));
+  document.querySelectorAll('[data-clan-leave]').forEach(x=>x.onclick=()=>{
+    const confirmedClanId=x.dataset.clanLeave;
+    if(confirmedClanId&&!confirm('Excluir o clã é irreversível. Serão cobrados R$ 10.000.000 da sua carteira. Confirmar?'))return;
+    doAction('clan.leave',confirmedClanId?{confirmedClanId}:{},{});
+  });
   document.querySelectorAll('[data-clan-donate]').forEach(x=>x.onclick=()=>{
     const amount=Number(prompt('Valor da doação ao clã:','1000'));
     if(amount>0) doAction('clan.donate',{amount},{});
