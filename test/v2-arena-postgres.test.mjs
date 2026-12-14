@@ -14,7 +14,7 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
  const {db,initDatabase,initCommunityPack,ensureUser,arenaBattle,getArenaOptions}=await import('../src/neon/db.js')
  const {initAwakening}=await import('../src/neon/awakening.js')
  const {initEnchantments}=await import('../src/neon/enchantments-alpha.js')
- const {initDailyV2}=await import('../src/neon/daily-v2.js')
+ const {initProgression}=await import('../src/neon/progression.js')
  const {initPlayerAdmission}=await import('../src/neon/v2-player-admission.js')
  const jid='5500000000001@s.whatsapp.net'
  try{
@@ -22,7 +22,7 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    await initAwakening()
    await initEnchantments()
    await initCommunityPack()
-   await initDailyV2()
+   await initProgression()
    await initPlayerAdmission(db)
    await ensureUser(jid,'Arena fixture')
    await db.query("UPDATE users SET level=70 WHERE jid=$1",[jid])
