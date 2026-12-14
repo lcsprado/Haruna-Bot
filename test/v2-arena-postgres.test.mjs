@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {arenaQuota} from '../src/neon/v2-arena-policy.js'
+import {brazilProgressionDay} from '../src/neon/reboot-combat-progression.js'
+
+const url=process.env.ALPHA_ARENA_TEST_DATABASE_URL
+test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on win, HP, rewards and shared quota', {skip:!url}, async()=>{
+ const target=new URL(url)
+ assert.equal(target.pathname,'/alpha_reboot_arena_test')
+ assert.ok(['localhost','127.0.0.1'].includes(target.hostname))
+ process.env.DATABASE_URL=url
+ process.env.ALPHA_REBOOT_MODE='classes_only'
+ process.env.ALPHA_REBOOT_DB_CONFIRMED='isolated-v2'
+ const {db,initDatabase,initCommunityPack,ensureUser,arenaBattle,getArenaOptions}=await import('../src/neon/db.js')
+ const {initAwakening}=await import('../src/neon/awakening.js')
+ const {initEnchantments}=await import('../src/neon/enchantments-alpha.js')
+ const {initDailyV2}=await import('../src/neon/daily-v2.js')
+ const {initPlayerAdmission}=await import('../src/neon/v2-player-admission.js')
+ const jid='5500000000001@s.whatsapp.net'
+ try{
+   await initDatabase()
+   await initAwakening()
+   await initEnchantments()
+   await initCommunityPack()
+   await initDailyV2()
+   await initPlayerAdmission(db)
+   await ensureUser(jid,'Arena fixture')
+   await db.query("UPDATE users SET level=70 WHERE jid=$1",[jid])
+   await db.query("UPDATE stats SET hp=700,max_hp=700,atk=200,def=160,spd=50,weapon_id='exterminadora_eclipse',armor_id='armadura_deus_eclipse',class_id='paladin',class_applied=true WHERE jid=$1",[jid])
+   const preview=await getArenaOptions(jid)
+   assert.equal(preview.remaining,5)
+   assert.equal(preview.opponents[0].equipment.armor.level,1)
+   assert.equal(preview.opponents[2].equipment.armor.level,10)
+   assert.equal(preview.opponents[0].equipment.armor.itemId,preview.opponents[2].equipment.armor.itemId)
+   let result=await arenaBattle(jid,'easy')
+   assert.equal(result.ok,true);assert.equal(result.arena,true)
+   assert.equal(result.remainingAttempts,4)
+   assert.equal(result.reward,0)
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n,1)
+   assert.equal((await db.query("SELECT win,loss FROM stats WHERE jid=$1",[jid])).rows[0].win,0)
+   assert.equal((await db.query("SELECT win,loss FROM stats WHERE jid=$1",[jid])).rows[0].loss,0)
+   assert.equal(result.opening.defender.hp,result.opening.defender.maxHp)
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM daily_activity_events WHERE jid=$1 AND source_key LIKE 'arena:%'",[jid])).rows[0].n,result.won?1:0)
+   let blocked=await arenaBattle(jid,'hard')
+   assert.equal(blocked.ok,false);assert.ok(blocked.remaining>0)
+   assert.equal((await getArenaOptions(jid)).remaining,4)
+   const day=brazilProgressionDay()
+   await db.query("UPDATE trevo_settings SET value=$1::jsonb WHERE key=$2",[JSON.stringify({day,used:4}),'v2_arena_daily:'+jid])
+   await db.query("DELETE FROM cooldowns WHERE key=$1",['battle:'+jid])
+   await db.query("UPDATE stats SET hp=max_hp WHERE jid=$1",[jid])
+   const both=await Promise.all([arenaBattle(jid,'medium'),arenaBattle(jid,'hard')])
+   assert.equal(both.filter(x=>x.ok).length,1)
+   assert.equal(both.filter(x=>x.arenaLimit).length,1)
+   assert.equal((await getArenaOptions(jid)).remaining,0)
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n,1)
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM transactions WHERE type='battle_reward'")).rows[0].n,0)
+   const actual=both.find(x=>x.ok)
+   const rewards=(await db.query("SELECT COALESCE(sum(amount),0)::int AS amount FROM transactions WHERE type='arena_reward'")).rows[0]
+   assert.equal(rewards.amount,actual.reward)
+ }finally{await db.end()}
+})
