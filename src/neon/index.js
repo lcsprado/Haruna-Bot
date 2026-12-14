@@ -1,4 +1,4 @@
-import {isArenaBotMention,ARENA_MIN_LEVEL} from './v2-arena-policy.js'
+import {isArenaBotMention,ARENA_MIN_LEVEL,ARENA_DAILY_LIMIT} from './v2-arena-policy.js'
 import {arenaBattle,getArenaOptions,getPvpComparisonSheet} from './db.js'
 import {formatPvpComparison} from './pvp-compare.js'
 import {readPlayerAdmission,setPlayerAdmissionLimit} from './v2-player-admission.js'
@@ -1551,7 +1551,7 @@ async function showAlphaArenaMenu(chat,sender,reply){
   lines.push((i+1)+'. *'+npc.name+'* — '+npc.label+' | Lv.'+npc.level,
     '🗡️ '+w.name+' Lv.'+w.level+' • '+w.stars+'★',
     '🥋 '+a.name+' Lv.'+a.level+' • '+a.stars+'★',
-    '💰 '+(npc.cash?'R$ '+fmt(npc.cash):'Sem dinheiro')+' • XP '+npc.xp,'')
+    '💰 R$ '+fmt(npc.cash)+' • XP '+fmt(npc.xp)+' • 🐾 XP '+fmt(npc.petXp)+' • 💎 '+npc.fragments+' fragmentos universais','')
  }
  lines.push('Vença para avançar a missão diária. HP e energia reais; sem ranking PvP.','Recarga de 10 minutos compartilhada com o PvP.','0. Sair')
  if(state.remaining>0)setQuickFlow(chat,sender,'arena_select',{},90000)
@@ -5078,10 +5078,10 @@ if(flow.stage==='arena_select'){
  if(!(await allowEventPlayerAction(chat,sender,isOwner)))return true
  clearQuickFlow(chat,sender)
  const r=await arenaBattle(sender,difficulty)
- if(!r.ok){await reply(r.arenaLimit?'⚔️ As 5 tentativas de hoje acabaram.':'⏳ Você poderá batalhar novamente em '+duration(r.remaining)+'.');return true}
+ if(!r.ok){await reply(r.arenaLimit?'⚔️ As '+ARENA_DAILY_LIMIT+' tentativas de hoje acabaram.':'⏳ Você poderá batalhar novamente em '+duration(r.remaining)+'.');return true}
  await notifyDailyActivity(r.mission,reply)
  const report=formatCompactPvpBattleReport(r).replace('DUELO ALPHA','ARENA ALPHA')
- await reply(report+'\n\n🎯 Tentativas restantes: '+r.remainingAttempts+'/5'+(r.petEnergyUsed?' • ⚡ -'+r.petEnergyUsed+' energia do pet':'')+(r.won?'\n✅ Vitória válida para a missão diária.':'')+'\nSem alteração no ranking PvP.')
+ await reply(report+'\n\n🎯 Tentativas restantes: '+r.remainingAttempts+'/'+ARENA_DAILY_LIMIT+(r.petEnergyUsed?' • ⚡ -'+r.petEnergyUsed+' energia do pet':'')+(r.won?'\n🐾 XP pet: +'+fmt(r.petXpGain||0)+' • 💎 Fragmentos universais: +'+fmt(r.fragments||0)+'\n✅ Vitória válida para a missão diária.':'')+(r.achievement?'\n🏅 Conquista: '+r.achievement:'')+'\nSem alteração no ranking PvP.')
  return true
 }
 if(String(flow.stage||'').startsWith('collar_')){

@@ -3539,7 +3539,7 @@ assertV2PvpAccess(au?.level,bu?.level)
 const pairVictory=arena?null:await checkV2PvpPair(client,au,bu,{now:new Date(now*1000)})
 const arenaKey=arena?'v2_arena_daily:'+attackerJid:null
 const quota=arena?arenaQuota((await client.query('SELECT value FROM trevo_settings WHERE key=$1 FOR UPDATE',[arenaKey])).rows[0]?.value,brazilProgressionDay(new Date(now*1000))):null
-if(arena&&!quota.remaining)return {ok:false,arenaLimit:true,remainingAttempts:0}
+if(arena&&!quota.remaining)return {ok:false,arenaLimit:true,remainingAttempts:0,limit:ARENA_DAILY_LIMIT}
 if(arena){
  const banned=(await client.query('SELECT banned FROM users WHERE jid=$1',[attackerJid])).rows[0]?.banned
  if(banned)throw Error('Acesso indisponível.')
@@ -3810,7 +3810,7 @@ if(arena){
   await client.query('UPDATE pet_collection SET energy=GREATEST(0,energy-$1) WHERE jid=$2 AND active=TRUE',[petEnergyUsed,attackerJid])
  }
  await client.query('INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,'+nowSql+') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=EXCLUDED.updated_at',[arenaKey,JSON.stringify({day:quota.day,used:quota.used+1})])
- let mission=null,winExp=null
+ let mission=null,winExp=null,petXpGain=0,achievement=null
  if(won){
   const {progressDailyMissionV2InTransaction}=await import('./daily-v2.js')
   mission=await progressDailyMissionV2InTransaction(client,attackerJid,'battle',1,'arena:'+quota.day+':'+(quota.used+1))
@@ -3819,10 +3819,29 @@ if(arena){
    await client.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES('system',$1,$2,'arena_reward',$3)",[attackerJid,award.cash,loadout.id])
   }
   if(award.xp)winExp=await applyExp(client,attackerJid,award.xp,{preserveHp:true,ignoreXpBoost:true,ignoreGroupProgressionEvent:true})
+  if(award.fragments)await client.query("INSERT INTO inventories(jid,item_id,quantity) VALUES($1,'fragmento_universal_raid',$2) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity",[attackerJid,award.fragments])
+  // Fixed reward for the active participating pet, preserving energy and injuries.
+  if(petEnergyUsed&&award.petXp){
+   const pet=(await client.query('SELECT * FROM pets WHERE jid=$1 FOR UPDATE',[attackerJid])).rows[0]
+   if(pet&&pet.species===ap.species&&Number(pet.level)<100){
+    const before=Math.max(0,Number(pet.xp)||0)
+    petXpGain=Math.max(0,Math.min(award.petXp,9900-before))
+    if(petXpGain){
+     const xp=before+petXpGain,level=Math.min(100,1+Math.floor(xp/100))
+     const power=Number(pet.power||0)+Math.max(0,level-Number(pet.level))*2
+     const maxHp=petMaxHp(level,xp,pet.species)
+     const hp=Math.min(maxHp,Number(pet.hp||0)+Math.max(0,maxHp-petMaxHp(pet.level,before,pet.species)))
+     await client.query('UPDATE pets SET xp=$1,level=$2,power=$3,hp=$4,max_hp=$5 WHERE jid=$6',[xp,level,power,hp,maxHp,attackerJid])
+     await client.query('UPDATE pet_collection SET xp=$1,level=$2,power=$3,hp=$4,max_hp=$5 WHERE jid=$6 AND active=TRUE AND species=$7',[xp,level,power,hp,maxHp,attackerJid,pet.species])
+    }
+   }
+  }
+  const unlocked=await client.query('INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,'+nowSql+') ON CONFLICT(key) DO NOTHING RETURNING key',['v2_arena_achievement:'+attackerJid+':'+loadout.id,JSON.stringify({unlocked:true})])
+  if(unlocked.rowCount)achievement=loadout.achievement
  }
  const saved=(await client.query('SELECT hp,max_hp FROM stats WHERE jid=$1',[attackerJid])).rows[0]
  const gearHp=Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)
- return {ok:true,arena:true,won,difficulty:loadout.id,remainingAttempts:quota.remaining-1,petEnergyUsed,mission,winner,loser,reward:award.cash,log,opening,ending,pvpMetrics,roundCount,decidedByLimit,winExp,loseExp:null,winXpGain:Number(winExp?.awardedGain||0),loseXpGain:0,eventMultiplier:1,final:{attackerHp:Number(saved.hp),attackerMaxHp:Number(saved.max_hp)+gearHp,defenderHp:B.hp,defenderMaxHp:B.maxHp,noPotions:true,noRoundLimit:unlimited}}
+ return {ok:true,arena:true,won,difficulty:loadout.id,remainingAttempts:quota.remaining-1,limit:ARENA_DAILY_LIMIT,petEnergyUsed,petXpGain,fragments:award.fragments,achievement,mission,winner,loser,reward:award.cash,log,opening,ending,pvpMetrics,roundCount,decidedByLimit,winExp,loseExp:null,winXpGain:Number(winExp?.awardedGain||0),loseXpGain:0,eventMultiplier:1,final:{attackerHp:Number(saved.hp),attackerMaxHp:Number(saved.max_hp)+gearHp,defenderHp:B.hp,defenderMaxHp:B.maxHp,noPotions:true,noRoundLimit:unlimited}}
 }
 if(A.hp>0 && B.hp>0){
 loser.hp=0
@@ -7040,6 +7059,10 @@ if(Number(inv.rows[0]?.qty||0)>=25) out.push('🎒 Colecionador')
 const night=(await db.query("SELECT item_id FROM inventories WHERE jid=$1 AND item_id=ANY($2::text[]) AND quantity>0",[jid,['marca_insone','coroa_madrugada']])).rows
 if(night.some(x=>x.item_id==='marca_insone')) out.push('🌙 Insone do Alpha')
 if(night.some(x=>x.item_id==='coroa_madrugada')) out.push('👑 Campeão das 03:03')
+const arenaAchievements=Object.values(ARENA_GUARDIANS)
+const arenaKeys=arenaAchievements.map(g=>'v2_arena_achievement:'+jid+':'+g.id)
+const unlockedArena=(await db.query('SELECT key FROM trevo_settings WHERE key=ANY($1::text[])',[arenaKeys])).rows
+for(const g of arenaAchievements)if(unlockedArena.some(r=>r.key==='v2_arena_achievement:'+jid+':'+g.id))out.push('🏆 '+g.achievement)
 return out
 }
 export async function petDuel(challengerJid,targetJid){

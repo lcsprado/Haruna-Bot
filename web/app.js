@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261214-arena-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261214-arena-v2';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261214-arena-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261214-arena-v2';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -1111,7 +1111,7 @@ async function openWebPage(page){
   window.scrollTo({top:0,left:0,behavior:'auto'});
 }
 function actionFeedback(name,result){
-  if(name==='arena.battle'&&result?.arenaLimit)return 'As 5 tentativas de hoje acabaram.';
+  if(name==='arena.battle'&&result?.arenaLimit)return 'As '+num(result.limit||6)+' tentativas de hoje acabaram.';
   if(name==='arena.battle'&&result?.ok)return result.won?'🏆 Vitória na Arena Alpha!':'⚔️ Derrota na Arena Alpha.';
   if(name==='battle'&&result?.staleHp)return 'O HP mudou desde a última atualização. Confira os valores e escolha Duelar com HP atual.';
   if(name==='stone.upgrade'&&result)return (result.outcome==='success'?'✅ Encantamento aprimorado para Lv.'+result.next:result.outcome==='breakage'?'💥 Pedra quebrada. Equipamento intacto.':'⚠️ Falha. Pedra preservada.')+' • '+money(result.cost);
@@ -2850,12 +2850,12 @@ function renderAlphaArena(){
  const last=ui.lastResult?.arena&&ui.lastResult?.ok?ui.lastResult:null;
  const level=Number(a.opponents?.[0]?.playerLevel||0);
  const disabled=Number(a.remaining)<=0||level<21;
- const summary=last?'<div class="notice '+(last.won?'good':'warn')+'">'+(last.won?'🏆 Vitória':'💀 Derrota')+' • '+esc(last.opening?.defender?.name||'Arena')+' • '+num(last.roundCount||0)+' rodadas • '+money(last.reward||0)+' • XP +'+num(last.winXpGain||0)+' • HP '+num(last.final?.attackerHp||0)+'/'+num(last.final?.attackerMaxHp||0)+(last.won?' • Missão diária registrada':'')+'</div>':'';
+ const summary=last?'<div class="notice '+(last.won?'good':'warn')+'">'+(last.won?'🏆 Vitória':'💀 Derrota')+' • '+esc(last.opening?.defender?.name||'Arena')+' • '+num(last.roundCount||0)+' rodadas • '+money(last.reward||0)+' • XP +'+num(last.winXpGain||0)+' • HP '+num(last.final?.attackerHp||0)+'/'+num(last.final?.attackerMaxHp||0)+(last.won?' • XP pet +'+num(last.petXpGain||0)+' • Fragmentos +'+num(last.fragments||0)+' • Missão diária registrada':'')+(last.achievement?' • Conquista: '+esc(last.achievement):'')+'</div>':'';
  return '<div class="section card"><div class="section-title"><div><h3>⚔️ Arena Alpha — Três Guardiões</h3><small>'+num(a.remaining)+'/'+num(a.limit)+' tentativas hoje • recarga de 10 min com PvP • sem ranking</small></div><button class="btn" data-alpha-arena-refresh>Atualizar</button></div>'+
  (level<21?'<div class="notice warn">Libera no nível 21.</div>':'')+summary+
  '<div class="grid three">'+(a.opponents||[]).map(n=>'<div class="card social-card"><div class="tag-row"><span class="tag">'+esc(n.label)+'</span><span class="tag">Lv.'+num(n.level)+'</span></div><h3>'+esc(n.name)+'</h3>'+duelFighterPortrait(characterForClass(n.classId))+'<p>'+esc(characterForClass(n.classId).name)+' • Despertar '+num(n.awakening)+'</p>'+
  Object.values(n.equipment||{}).filter(Boolean).map(g=>'<p>'+esc(g.name)+' • Lv.'+num(g.level)+' • '+num(g.stars)+'★</p>').join('')+
- '<p>🐾 '+esc(String(n.pet||'').replaceAll('_',' '))+' Lv.'+num(n.petLevel)+'</p><p>💰 '+money(n.cash)+' • XP '+num(n.xp)+'</p><button class="btn primary" data-alpha-arena-fight="'+esc(n.id)+'" '+(disabled?'disabled':'')+'>Desafiar</button></div>').join('')+'</div><small>Vitórias contam para a missão diária. HP e energia são reais. NPC não ocupa vaga.</small></div>';
+ '<p>🐾 '+esc(String(n.pet||'').replaceAll('_',' '))+' Lv.'+num(n.petLevel)+'</p><p>💰 '+money(n.cash)+' • XP '+num(n.xp)+' • XP pet '+num(n.petXp)+' • Fragmentos '+num(n.fragments)+'</p><button class="btn primary" data-alpha-arena-fight="'+esc(n.id)+'" '+(disabled?'disabled':'')+'>Desafiar</button></div>').join('')+'</div><small>Vitórias contam para a missão diária. HP e energia são reais. NPC não ocupa vaga.</small></div>';
 }
 function renderDuels(){
   if(!currentGroup()) return renderAlphaArena()+'<div class="notice warn">Conecte usando <b>!web</b> dentro do grupo para liberar os duelos reais.</div>';
