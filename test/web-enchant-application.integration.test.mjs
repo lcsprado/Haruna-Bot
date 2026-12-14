@@ -7,7 +7,8 @@ test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and r
  assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'5432');assert.equal(url.pathname,'/alpha_reboot_ci')
  assert.equal(process.env.DATABASE_URL,dsn);assert.equal(process.env.ALPHA_REBOOT_MODE,'classes_only');assert.equal(process.env.ALPHA_REBOOT_DB_CONFIRMED,'isolated-v2')
  const {db,initDatabase,initCommunityPack,ensureUser}=await import('../src/neon/db.js')
- const {initEnchantments,listWebEnchantOptions,applyWebEnchant,listAppliedStoneUpgrades}=await import('../src/neon/enchantments-alpha.js')
+ const {initEnchantments,listWebEnchantOptions,applyWebEnchant,listAppliedStoneUpgrades,listOwnedEnchantGear,handleEnchantCommand,handleEnchantFlow}=await import('../src/neon/enchantments-alpha.js')
+ const {LEGENDARY_BOX_GEAR}=await import('../src/neon/legendary-box-gear.js')
  const a='5511000000951@s.whatsapp.net',b='5511000000952@s.whatsapp.net',item='espada_aco'
  const force='pedra_forca_alpha',rare='pedra_forca_rara_alpha',crit='pedra_precisao_alpha',damage='pedra_furia_alpha',pct='pedra_potencia_alpha'
  try{
@@ -34,6 +35,34 @@ test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and r
   assert.equal(await count(force),2);assert.equal(await count(rare),2);assert.equal(await cash(),before)
   const applied=await listAppliedStoneUpgrades(a);assert.equal(applied.length,3);assert.ok(applied.some(x=>x.stoneId===rare));assert.ok(!applied.some(x=>x.stoneId===force))
   assert.equal((await listAppliedStoneUpgrades(b)).length,0)
+  const armor='couraca_eclipse_real_20261030',def='pedra_fortaleza_epica_alpha',spd='pedra_agilidade_epica_alpha'
+  for(const id of [...LEGENDARY_BOX_GEAR.map(g=>g.id),def,spd])await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[a,id])
+  const owned=await listOwnedEnchantGear(a)
+  for(const gear of LEGENDARY_BOX_GEAR){
+   assert.ok(owned.some(x=>x.item_id===gear.id),gear.name)
+   const preview=await listWebEnchantOptions(a,gear.id)
+   const expected=gear.category==='boots'?spd:gear.category==='weapon'?force:def
+   assert.ok(preview.options.some(x=>x.stoneId===expected),gear.name)
+  }
+  let flow,replyText=''
+  const setFlow=(stage,data)=>{flow={stage,data}}
+  const clearFlow=()=>{flow=null}
+  const reply=async text=>{replyText=text}
+  await handleEnchantCommand({cmd:'encantar',args:[],sender:a,reply,setFlow,clearFlow})
+  assert.equal(flow.stage,'enchant_owned_gear')
+  assert.match(replyText,/Couraça do Eclipse Real/)
+  const selected=flow.data.gearIds.indexOf(armor)+1
+  assert.ok(selected>0)
+  await handleEnchantFlow({...flow,input:String(selected),sender:a,reply,setFlow,clearFlow})
+  assert.equal(flow.stage,'enchant_item_stone')
+  assert.ok(flow.data.stoneIds.includes(def))
+  assert.ok(!flow.data.stoneIds.includes(force))
+  const armorQuote=await listWebEnchantOptions(a,armor)
+  const armorOption=armorQuote.options.find(x=>x.stoneId===def)
+  await applyWebEnchant(a,{...armorOption,itemId:armor})
+  assert.equal((await listWebEnchantOptions(a,armor)).usedSlots,1)
+  assert.ok((await listOwnedEnchantGear(a)).some(x=>x.item_id===armor))
+  assert.equal((await listOwnedEnchantGear(b)).length,0)
   console.log('ALPHA_V2_WEB_ENCHANT_APPLICATION_OK')
  }finally{await db.end()}
 })

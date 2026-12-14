@@ -229,6 +229,34 @@ export async function applyWebEnchant(jid,{itemId,stoneId,replaceId,snapshot,tok
  await initEnchantments()
  return applyStone(jid,stoneId,itemId,replaceId,{snapshot,token,level,stars})
 }
+// V2: list every owned, catalogued enchantable piece before choosing a stone.
+export async function listOwnedEnchantGear(jid){
+  const rows=(await db.query(
+    "SELECT v.item_id,i.name,i.category,COALESCE(u.level,1)::int AS level,COALESCE((SELECT SUM(e.quantity) FROM equipment_enchantments e WHERE e.jid=v.jid AND e.item_id=v.item_id),0)::int AS used_slots FROM inventories v JOIN items i ON i.id=v.item_id LEFT JOIN equipment_upgrades u ON u.jid=v.jid AND u.item_id=v.item_id WHERE v.jid=$1 AND v.quantity>0 AND i.category IN ('weapon','armor','helmet','boots') ORDER BY i.category,i.name,v.item_id",
+    [jid]
+  )).rows
+  return rows.filter(r=>getEquipmentInfo(r.item_id)?.category===r.category&&(!classesOnlyRebootEnabled()||!isRebootCollabItemId(r.item_id)))
+}
+async function ownedGearMenu(jid,page=0){
+  const gear=await listOwnedEnchantGear(jid)
+  const size=20,pages=Math.max(1,Math.ceil(gear.length/size))
+  page=Math.max(0,Math.min(pages-1,Number(page)||0))
+  const shown=gear.slice(page*size,(page+1)*size)
+  let text='✨ *ENCANTAR EQUIPAMENTO*\n\n⚙️ Escolha a peça — página '+(page+1)+'/'+pages+'\n\n'
+  text+=shown.map((g,i)=>(i+1)+'. *'+g.name+'* • Lv.'+g.level+' • '+g.used_slots+'/3 slots').join('\n')||'Nenhum equipamento encantável no inventário.'
+  text+='\n\nAs pedras compatíveis aparecem depois da escolha da peça.'
+  if(page>0)text+='\n97 — Página anterior'
+  if(page+1<pages)text+='\n98 — Próxima página'
+  text+='\n0 — Sair'
+  return {ids:shown.map(g=>g.item_id),page,pages,text}
+}
+async function itemStoneMenu(jid,itemId){
+  const quote=await listWebEnchantOptions(jid,itemId)
+  let text='💎 *ESCOLHA A PEDRA*\n⚙️ '+quote.itemName+' • '+quote.usedSlots+'/3 slots • '+quote.usedPercentage+'/2 percentuais\n\n'
+  text+=quote.options.map((o,i)=>(i+1)+'. *'+o.stoneName+'* — '+o.label+' (×'+fm(o.quantity)+')'+(o.replaceId?' • substitui '+o.replaceName:'')).join('\n')||'Nenhuma pedra compatível disponível ou os limites de slots impedem a aplicação. A peça continua no menu.'
+  text+='\n\n99 — Voltar aos equipamentos • 0 — Sair'
+  return {ids:quote.options.map(o=>o.stoneId),text}
+}
 async function stoneMenu(jid){
   const stones=await stoneChoices(jid)
   if(!stones.length)return {ids:[],text:'✨ *ENCANTAMENTOS ALPHA*\n\nVocê não possui nenhuma pedra de encantamento no inventário.\n🎁 Conquiste pedras em mineração, eventos ou leilões.\n\nNenhum item será consumido.'}
@@ -274,6 +302,35 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
     await reply(menu.text)
   }
 
+  const openOwned=async(page=0)=>{
+    const menu=await ownedGearMenu(sender,page)
+    if(menu.ids.length)set('enchant_owned_gear',{gearIds:menu.ids,page:menu.page,pages:menu.pages})
+    else clearFlow()
+    await reply(menu.text)
+  }
+  if(stage==='enchant_owned_gear'){
+    if(input==='97'&&data.page>0){await openOwned(data.page-1);return true}
+    if(input==='98'&&data.page+1<data.pages){await openOwned(data.page+1);return true}
+    const itemId=data?.gearIds?.[nChoice(input)-1]
+    if(!itemId){await reply('Escolha um equipamento da página ou 0 para sair.');return true}
+    try{
+      const menu=await itemStoneMenu(sender,itemId)
+      set('enchant_item_stone',{itemId,stoneIds:menu.ids,page:data.page})
+      await reply(menu.text)
+    }catch(e){await reply('❌ '+String(e.message||e));await openOwned(data.page)}
+    return true
+  }
+  if(stage==='enchant_item_stone'){
+    if(input==='99'){await openOwned(data.page);return true}
+    const stoneId=data?.stoneIds?.[nChoice(input)-1]
+    if(!STONES[stoneId]){await reply('Escolha uma pedra da lista, 99 para voltar ou 0 para sair.');return true}
+    try{
+      const menu=await confirmMenu(sender,stoneId,data.itemId)
+      set('enchant_confirm',{stoneId,itemId:data.itemId,replaceId:menu.replaceId,equipmentFirst:true,page:data.page})
+      await reply(menu.text)
+    }catch(e){await reply('❌ '+String(e.message||e));await openOwned(data.page)}
+    return true
+  }
   if(stage==='enchant_upgrade_pick'){
     const selected=data?.choices?.[nChoice(input)-1]
     if(!selected){await reply('Escolha um número da lista ou 0 para sair.');return true}
@@ -317,6 +374,7 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
   }
   if(stage==='enchant_confirm'){
     if(input==='9'){
+      if(data.equipmentFirst){await openOwned(data.page);return true}
       const menu=await gearMenu(sender,data.stoneId)
       set('enchant_gear',{stoneId:data.stoneId,gearIds:menu.ids})
       await reply(menu.text)
@@ -383,6 +441,13 @@ export async function handleEnchantCommand({cmd,args,sender,reply,setFlow,clearF
       }catch(e){await reply('❌ '+String(e.message||e)+'\nUse *!encantar* para escolher pelas listas numeradas.')}
       return true
     }
+    if(classesOnlyRebootEnabled()){
+      const menu=await ownedGearMenu(sender)
+      if(menu.ids.length)setFlow('enchant_owned_gear',{gearIds:menu.ids,page:menu.page,pages:menu.pages},ENCHANT_FLOW_MINUTES*60*1000)
+      else clearFlow()
+      await reply(menu.text)
+      return true
+    }
     const menu=await stoneMenu(sender)
     if(menu.ids.length)setFlow('enchant_stone',{stoneIds:menu.ids},ENCHANT_FLOW_MINUTES*60*1000)
     else clearFlow()
@@ -397,9 +462,12 @@ export async function handleEnchantCommand({cmd,args,sender,reply,setFlow,clearF
   let out='✨ *ENCANTAMENTOS ALPHA*\n\n💎 *Suas pedras:*\n'
   out+=stones.length?stones.map(x=>'• '+x.name+' ×'+fm(x.quantity)+' — '+STONES[x.item_id].label).join('\n'):'Nenhuma pedra no inventário.'
   out+='\n\n⚙️ *Encantamentos nos equipamentos:*\n'
-  const enchantedGear=gear.filter(x=>enchanted.some(y=>y.item_id===x.item_id))
-  out+=enchantedGear.length?enchantedGear.map(x=>'• '+x.name+': '+enchanted.filter(y=>y.item_id===x.item_id).map(y=>(STONES[y.stone_id]?.name||y.stone_id)+' '+stoneLevels(y).map(lv=>'Lv.'+lv+(STONES[y.stone_id]?' ('+stoneLevelLabel(STONES[y.stone_id],lv)+')':'')).join(', ')).join(', ')).join('\n'):'Nenhum encantamento aplicado.'
-  out+='\n\n👉 Digite *!encantar* para escolher a pedra e o equipamento pelos números.\n⬆️ *!uparencanto* — evoluir pedras aplicadas até Lv.10.'
+  const enchantedGear=gear.filter(x=>getEquipmentInfo(x.item_id)&&(!classesOnlyRebootEnabled()||!isRebootCollabItemId(x.item_id)))
+  out+=enchantedGear.length?enchantedGear.map(x=>{
+    const rows=enchanted.filter(y=>y.item_id===x.item_id)
+    return '• '+x.name+': '+(rows.length?rows.map(y=>(STONES[y.stone_id]?.name||y.stone_id)+' '+stoneLevels(y).map(lv=>'Lv.'+lv+(STONES[y.stone_id]?' ('+stoneLevelLabel(STONES[y.stone_id],lv)+')':'')).join(', ')).join(', '):'0/3 slots • sem pedras')
+  }).join('\n'):'Nenhum equipamento encantável.'
+  out+='\n\n👉 Digite *!encantar* para escolher o equipamento e a pedra pelos números.\n⬆️ *!uparencanto* — evoluir pedras aplicadas até Lv.10.'
   await reply(out)
   return true
 }

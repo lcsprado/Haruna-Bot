@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs'
 const url=process.env.ALPHA_CLAN_TEST_DATABASE_URL
 test('real disposable PostgreSQL: charge, rollback, concurrency, siege and member exit',{skip:!url},async()=>{
  assert.match(url,/^postgresql:\/\/alpha_ci:[^@]+@127\.0\.0\.1:5432\/alpha_clan_ci$/)
- const {Pool}=await import('pg')
+ const {default:pg}=await import('pg')
+ const {Pool}=pg
  const pool=new Pool({connectionString:url})
  const source=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8')
  const body=source.slice(source.indexOf('export const CLAN_DISSOLUTION_FEE='),source.indexOf('export async function donateClan')).replaceAll('export ','')
