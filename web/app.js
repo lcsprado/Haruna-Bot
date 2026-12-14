@@ -1102,6 +1102,7 @@ async function openWebPage(page){
   if(['social','market','clan','games','activities','progression','rankings','loans','contracts','events'].includes(page))
     jobs.push(syncExtras(false).catch(()=>null));
   if(page==='events'){jobs.push(loadEventCenter(false));jobs.push(loadBingoV2());}
+  if(page==='duels'&&ui.data?.rebootV2)jobs.push(loadAlphaArena());
   if(page==='auction')jobs.push(loadAuction());
   if(page==='racing')jobs.push(loadRacing(false));
   if(page==='clan'){jobs.push(loadSiege(true));jobs.push(checkWebBuild());}
@@ -1110,6 +1111,8 @@ async function openWebPage(page){
   window.scrollTo({top:0,left:0,behavior:'auto'});
 }
 function actionFeedback(name,result){
+  if(name==='arena.battle'&&result?.arenaLimit)return 'As 5 tentativas de hoje acabaram.';
+  if(name==='arena.battle'&&result?.ok)return result.won?'🏆 Vitória na Arena Alpha!':'⚔️ Derrota na Arena Alpha.';
   if(name==='battle'&&result?.staleHp)return 'O HP mudou desde a última atualização. Confira os valores e escolha Duelar com HP atual.';
   if(name==='stone.upgrade'&&result)return (result.outcome==='success'?'✅ Encantamento aprimorado para Lv.'+result.next:result.outcome==='breakage'?'💥 Pedra quebrada. Equipamento intacto.':'⚠️ Falha. Pedra preservada.')+' • '+money(result.cost);
   if((name==='game.quiz.answer'||name==='game.number.guess')&&result?.rewardCooldown) return '✅ Acertou! Prêmio em recarga (30 min entre Quiz e Número).';
@@ -1246,6 +1249,7 @@ async function logout(remote){
   ui.avatarUrl=''; ui.avatarFetchedAt=0;
   natalPending.clear();natalBusy=false;ui.eventCenter=null;ui.eventCenterLoading=false;ui.eventCenterFetchedAt=0;ui.bingoV2=null;ui.bingoV2Loading=false;ui.bingoV2Busy=false;ui.eventTab='active';ui.natalTab='shop';
   ui.forgeOptions=null;ui.forgeLoading=false;ui.forgeBusy=false;ui.forgeError='';ui.inventorySection='equipment';ui.stoneSaleDraft={};ui.stoneSaleBusy=false;ui.enchantQuote=null;ui.enchantLoading=false;ui.enchantBusy=false;ui.enchantError='';
+  ui.alphaArena=null;ui.alphaArenaError='';ui.alphaArenaBusy=false;
   ui.token=''; ui.data=null; ui.catalog=null; ui.extras=null; ui.extrasFetchedAt=0; ui.collarTab='main';ui.collarPage=0;ui.collarBought=null;
   ui.racing=null;ui.racingFetchedAt=0;ui.racingLast=null;
   ui.siege=null;ui.siegeFetchedAt=0;ui.siegeError='';
@@ -2831,11 +2835,33 @@ function renderDuelArena(members){
   '</div>';
 }
 
+async function loadAlphaArena(){
+ const token=ui.token;
+ if(!token||!ui.data?.rebootV2)return;
+ try{
+   const response=await api('/api/v1/me/arena');
+   if(ui.token===token){ui.alphaArena=response.data;ui.alphaArenaError='';}
+ }catch(err){if(ui.token===token){ui.alphaArena=null;ui.alphaArenaError=err.message;}}
+}
+function renderAlphaArena(){
+ if(!ui.data?.rebootV2)return '';
+ const a=ui.alphaArena;
+ if(!a)return '<div class="section card"><h3>⚔️ Arena Alpha — Três Guardiões</h3><p>'+esc(ui.alphaArenaError||'Consulte os adversários virtuais e avance suas missões diárias.')+'</p><button class="btn" data-alpha-arena-refresh>Consultar Arena</button></div>';
+ const last=ui.lastResult?.arena&&ui.lastResult?.ok?ui.lastResult:null;
+ const level=Number(a.opponents?.[0]?.level||0);
+ const disabled=Number(a.remaining)<=0||level<21;
+ const summary=last?'<div class="notice '+(last.won?'good':'warn')+'">'+(last.won?'🏆 Vitória':'💀 Derrota')+' • '+esc(last.opening?.defender?.name||'Arena')+' • '+num(last.roundCount||0)+' rodadas • '+money(last.reward||0)+' • XP +'+num(last.winXpGain||0)+' • HP '+num(last.final?.attackerHp||0)+'/'+num(last.final?.attackerMaxHp||0)+(last.won?' • Missão diária registrada':'')+'</div>':'';
+ return '<div class="section card"><div class="section-title"><div><h3>⚔️ Arena Alpha — Três Guardiões</h3><small>'+num(a.remaining)+'/'+num(a.limit)+' tentativas hoje • recarga de 10 min com PvP • sem ranking</small></div><button class="btn" data-alpha-arena-refresh>Atualizar</button></div>'+
+ (level<21?'<div class="notice warn">Libera no nível 21.</div>':'')+summary+
+ '<div class="grid three">'+(a.opponents||[]).map(n=>'<div class="card social-card"><div class="tag-row"><span class="tag">'+esc(n.label)+'</span><span class="tag">Lv.'+num(n.level)+'</span></div><h3>'+esc(n.name)+'</h3>'+duelFighterPortrait(characterForClass(n.classId))+'<p>'+esc(characterForClass(n.classId).name)+' • Despertar '+num(n.awakening)+'</p>'+
+ Object.values(n.equipment||{}).filter(Boolean).map(g=>'<p>'+esc(g.name)+' • Lv.'+num(g.level)+' • '+num(g.stars)+'★</p>').join('')+
+ '<p>🐾 '+esc(String(n.pet||'').replaceAll('_',' '))+' Lv.'+num(n.petLevel)+'</p><p>💰 '+money(n.cash)+' • XP '+num(n.xp)+'</p><button class="btn primary" data-alpha-arena-fight="'+esc(n.id)+'" '+(disabled?'disabled':'')+'>Desafiar</button></div>').join('')+'</div><small>Vitórias contam para a missão diária. HP e energia são reais. NPC não ocupa vaga.</small></div>';
+}
 function renderDuels(){
-  if(!currentGroup()) return '<div class="notice warn">Conecte usando <b>!web</b> dentro do grupo para liberar os duelos reais.</div>';
+  if(!currentGroup()) return renderAlphaArena()+'<div class="notice warn">Conecte usando <b>!web</b> dentro do grupo para liberar os duelos reais.</div>';
   const members=roster().filter(x=>x.jid!==ui.data.identity.jid);
   return '<div class="page-head"><div><h2>Arena de Duelos</h2><p>Escolha um jogador do grupo e veja os dois personagens antes do confronto. O resultado usa os atributos reais do Alpha Bot.</p></div><span class="tag good">PVP REAL</span></div>'+
-    renderDuelArena(members)+
+    renderAlphaArena()+renderDuelArena(members)+
     (ui.lastResult?resultPanel():'')+
     '<div class="section"><div class="section-title"><h3>Adversários disponíveis</h3><small>'+members.length+' jogador(es)</small></div><div class="grid three">'+
       (members.length?members.map(m=>'<div class="card social-card"><div class="tag-row"><span class="tag">'+esc(characterForClass(m.class_id).name)+'</span><span class="tag">Lv.'+num(m.level||1)+'</span></div><h3>'+esc(m.push_name||'Jogador')+'</h3><p>❤️ '+num(m.effective_hp??m.hp??0)+'/'+num(m.effective_max_hp??m.max_hp??0)+' • ⚔️ '+num(m.effective_atk??m.atk??0)+' • 🛡️ '+num(m.effective_def??m.def??0)+'</p><button class="btn primary" data-duel-select-only="'+esc(m.jid)+'">Selecionar adversário</button></div>').join(''):'<div class="empty">Nenhum adversário recente disponível.</div>')+
@@ -4072,6 +4098,15 @@ function bind(){
   document.querySelectorAll('[data-loan-pay]').forEach(x=>x.onclick=()=>doAction('loan.pay',{amount:x.dataset.loanPay},{}));
   document.querySelectorAll('[data-loan-accept]').forEach(x=>x.onclick=()=>doAction('loan.accept',{id:Number(x.dataset.loanAccept)},{}));
   document.querySelectorAll('[data-loan-reject]').forEach(x=>x.onclick=()=>doAction('loan.reject',{id:Number(x.dataset.loanReject)},{}));
+  document.querySelectorAll('[data-alpha-arena-refresh]').forEach(x=>x.onclick=async()=>{x.disabled=true;await loadAlphaArena();render();});
+  document.querySelectorAll('[data-alpha-arena-fight]').forEach(x=>x.onclick=async()=>{
+    if(ui.alphaArenaBusy)return;
+    const chosen=x.dataset.alphaArenaFight;
+    if(!confirm('Desafiar este guardião? O combate consome HP real, tentativa diária e energia do pet participante.'))return;
+    ui.alphaArenaBusy=true;
+    document.querySelectorAll('[data-alpha-arena-fight]').forEach(b=>b.disabled=true);
+    try{await doAction('arena.battle',{difficulty:chosen},{});}catch{}finally{ui.alphaArenaBusy=false;await loadAlphaArena();render();}
+  });
   document.querySelectorAll('[data-duel-target]').forEach(x=>x.onchange=()=>{
     ui.duelTarget=x.value;
     render();
