@@ -1,12 +1,12 @@
 // Arena Alpha V2. Virtual opponents never become users or WhatsApp sessions.
-export const ARENA_DAILY_LIMIT=5
+export const ARENA_DAILY_LIMIT=6
 export const ARENA_COOLDOWN_SECONDS=600
 export const ARENA_MIN_LEVEL=21
 export const ARENA_PET_ENERGY=2
 export const ARENA_GUARDIANS=Object.freeze({
- easy:Object.freeze({id:'easy',name:'Kael — O Sentinela',label:'Fácil',classId:'paladin',targetLevel:270,gearLevel:10,stars:1,awakening:1,cash:0,xp:0,stones:[],armorLevel:1,armorStars:1}),
- medium:Object.freeze({id:'medium',name:'Drazhan — O Executor',label:'Médio',classId:'samurai',targetLevel:295,gearLevel:10,stars:2,awakening:5,cash:2500,xp:150,stones:['pedra_forca_rara_alpha','pedra_fortaleza_rara_alpha'],armorLevel:10,armorStars:1}),
- hard:Object.freeze({id:'hard',name:'Valkhor — O Implacável',label:'Hard',classId:'berserker',targetLevel:450,gearLevel:10,stars:5,awakening:5,cash:7500,xp:450,stones:['pedra_forca_lendaria_alpha','pedra_furia_lendaria_alpha','pedra_potencia_lendaria_alpha','pedra_fortaleza_lendaria_alpha','pedra_protecao_lendaria_alpha','pedra_vitalidade_lendaria_alpha','pedra_precisao_lendaria_alpha','pedra_agilidade_lendaria_alpha'],armorLevel:10,armorStars:5})
+ easy:Object.freeze({id:'easy',name:'Kael — O Sentinela',label:'Fácil',classId:'paladin',targetLevel:270,gearLevel:10,stars:1,awakening:1,cash:5000,xp:500,petXp:50,fragments:2,achievement:'Desafiante da Arena',stones:[],armorLevel:1,armorStars:1}),
+ medium:Object.freeze({id:'medium',name:'Drazhan — O Executor',label:'Médio',classId:'samurai',targetLevel:295,gearLevel:10,stars:2,awakening:5,cash:15000,xp:1500,petXp:150,fragments:5,achievement:'Executor dos Guardiões',stones:['pedra_forca_rara_alpha','pedra_fortaleza_rara_alpha'],armorLevel:10,armorStars:1}),
+ hard:Object.freeze({id:'hard',name:'Valkhor — O Implacável',label:'Hard',classId:'berserker',targetLevel:450,gearLevel:10,stars:5,awakening:5,cash:50000,xp:5000,petXp:500,fragments:15,achievement:'Conquistador da Arena Alpha',stones:['pedra_forca_lendaria_alpha','pedra_furia_lendaria_alpha','pedra_potencia_lendaria_alpha','pedra_fortaleza_lendaria_alpha','pedra_protecao_lendaria_alpha','pedra_vitalidade_lendaria_alpha','pedra_precisao_lendaria_alpha','pedra_agilidade_lendaria_alpha'],armorLevel:10,armorStars:5})
 })
 const TIERS=Object.freeze([
  [1,'espada_madeira','armadura_couro','bota_leve',null,'escudo_madeira','lobo'],
@@ -55,7 +55,7 @@ export function arenaQuota(previous,day){
 }
 export function arenaReward(difficulty,won){
  const g=arenaGuardian(difficulty)
- return {cash:won?g.cash:0,xp:won?g.xp:0}
+ return {cash:won?g.cash:0,xp:won?g.xp:0,petXp:won?g.petXp:0,fragments:won?g.fragments:0}
 }
 export function isArenaBotMention(target,identities){
  const norm=x=>String(x||'').replace(/:\d+(?=@)/,'')
