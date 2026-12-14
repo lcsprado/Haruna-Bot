@@ -825,3 +825,6 @@ Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arq
 
 ## Instrução para novo chat
 "Continue o Alpha Bot. Leia AGENTS.md, STATUS_V2.md, CHANGELOG.md e CONTINUIDADE.md na branch whatsapp-only do repositório lcsprado/Haruna-Bot, confira o estado real e retome o ponto pendente. Atualize os arquivos a cada etapa importante. Não misture projetos nem faça alterações fora do escopo."
+
+## 14/12 — PR #548 comparativo PvP, validação e integração com Arena #547
+- Proprietário autorizou testar e publicar. Candidato inicial 0fb1f0cd: testes específicos 3/3 e sintaxe aprovados, CI 75 success, 1 skipped, 2 workflows falharam pela mesma regressão: página 4 do menu com 4132 caracteres (limite 4096). Encurtadas descrições sem retirar comandos. Reaplicado comparativo sobre HEAD 6e05025f para preservar seis tentativas e recompensas da Arena #547, sem alterações Web. `!compare @jogador` / `!comparar`: HP, ATK, DEF, VEL, crítico efetivo após escudo e estimativas de dano PvP antes de procs/esquiva/reduções adicionais; menção única, identidade existente, consulta sem batalha/cooldown/normalização de HP. Testes do novo candidato pendentes. Sem deploy do comparativo ou alteração manual de dados. Próximo: CI, conferir HEAD e deploy anterior, preservar Boss e RaidLote e publicar após validação.

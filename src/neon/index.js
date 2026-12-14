@@ -1,5 +1,6 @@
 import {isArenaBotMention,ARENA_MIN_LEVEL,ARENA_DAILY_LIMIT} from './v2-arena-policy.js'
-import {arenaBattle,getArenaOptions} from './db.js'
+import {arenaBattle,getArenaOptions,getPvpComparisonSheet} from './db.js'
+import {formatPvpComparison} from './pvp-compare.js'
 import {readPlayerAdmission,setPlayerAdmissionLimit} from './v2-player-admission.js'
 import {VHARZUN,VHARZUN_PHASES,vharzunSchedule,vharzunAvailable,vharzunBulletinDue,vharzunPrivateNotice} from './vharzun-v2.js'
 import {handleNatalCommand} from './natal-alpha-menu.js'
@@ -5680,14 +5681,15 @@ ${classesOnlyRebootEnabled()?'*!venderpedras* — venda de pedras livres por rar
 '4':`⚔️ *RPG, COMBATE & PETS*
 *!rpg* — abre o menu de RPG
 *!web* — conecta o mesmo personagem ao RPG visual no navegador
-*!status* — mostra seus atributos com equipamentos
+*!status* — atributos com equipamentos
+*!compare @jogador* — compara PvP
 *!personagem status* — base sem equipamentos e Despertar da classe atual
 ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do combatente ativo'}
 *!nível* — progresso e resgata recompensas a cada 5 níveis
 *!despertar* — missões permanentes de Despertar
 *!reliquias* — equipar 1 insígnia de evento por vez
 *!despertar evoluir* — paga e recebe bônus base ao cumprir os desafios
-*!batalhar @pessoa* — desafia outro jogador${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
+*!batalhar @pessoa* — duelo${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
 *!dungeon* — entra em uma dungeon e ganha dinheiro/XP
 *!curar* — recupera HP usando cura disponível
 *!roubar @pessoa* / *!fazoL @pessoa* — tenta roubar
@@ -11738,7 +11740,7 @@ Fale com o responsável pelo Alpha Bot para ativação.`
 }
 if(isGroup && !isOwner){
 const ECONOMY_CMDS=new Set(['economia','eco','saldo','balance','bal','daily','diario','streak','sequencia','sequência','trabalhar','work','trampo','all','tudo','uber','ifood','ifoodbike','depositar','deposit','dep','sacar','withdraw','saque','pix','transferir','transfer','ranking','rank','top','loja','shop','comprar','buy','vender','sell','troca','aceitartroca','recusartroca','piada','joke','horoscopo','horóscopo','npcs','mercadores','comerciantes','mercadoalpha','lojanpc','npc','falarnpc','comprarnpc','npccomprar'])
-const RPG_CMDS=new Set(['dano','perfil','profile','fazol','fazol','setfoto','fotoperfil','avatar','removerfoto','resetfoto','fotowpp','rpg','status','nivel','nível','batalhar','batalha','battle','duelo','rankingrpg','rankrpg','toprpg','dungeon','masmorra','roubar','roubo','raid','raidstatus','chaveraid','lojaraid','entrar','go','entrarraide','iniciarraide','cancelarraide','cancelarraid','raidcancelar','raidcancel','coleiras','comprarcoleira','fabricarcoleira','equiparcoleira','removercoleira'])
+const RPG_CMDS=new Set(['dano','perfil','profile','fazol','fazol','setfoto','fotoperfil','avatar','removerfoto','resetfoto','fotowpp','rpg','status','compare','comparar','nivel','nível','batalhar','batalha','battle','duelo','rankingrpg','rankrpg','toprpg','dungeon','masmorra','roubar','roubo','raid','raidstatus','chaveraid','lojaraid','entrar','go','entrarraide','iniciarraide','cancelarraide','cancelarraid','raidcancelar','raidcancel','coleiras','comprarcoleira','fabricarcoleira','equiparcoleira','removercoleira'])
 const GAME_CMDS=new Set(['games','jogos','minigames','minigame','roleta','cara','coroa','ppt','forca','letra','palavra','quiz','resposta','numero','adivinhar','chute','boss','atacar'])
 const PROGRESS_CMDS=new Set(['progressao','progressão','progresso','missoes','missões','missions','resgatarmissoes','resgatarmissao','claimmissions','cla','clã','clacofre','claajuda','clãajuda','criarcla','criarclã','claconvidar','clãconvidar','convidarcla','claaceitar','clãaceitar','aceitarcla','clapromover','clãpromover','claexpulsar','clãexpulsar','cladoar','clãdoar','doarcla','saircla','sairclã','clas','clãs','rankingclas','topclas','rankdoacoes','rankingdoacoes','topdoadores','cladoadores','rankdoacoesclas','casas','imoveis','imóveis','comprarcasa','minhacasa','casa','carros','concessionaria','concessionária','comprarcarro','garagem','meuscarros','motos','motocicletas','comprarmoto','minhasmotos','garagemmotos','negocios','negócios','comprarnegocio','comprarnegócio','meusnegocios','meusnegócios','coletar','vendercarro','vendermoto','venderbike','venderbicicleta','patrimonio','patrimônio','rankingpatrimonio','rankingpatrimônio','toppatrimonio','carpinar','carpinarsair','minerar','picaretas','comprarpicareta','repararpicareta','contratos','quadro','quadrocontratos','missoeshora','missoesdahora','aceitarcontrato','contratoaceitar','resgatarcontrato','contratoresgatar','karma','honra','reputacao','reputação','buffxp','bonusxp','expbuff','experiencia','usarxp','ativarxp','natal','ampulhetas','natalrank','ranknatal'])
 let key=null,label=null
@@ -13412,6 +13414,16 @@ text+=`\n📦 ${itemLabels[itemId]||itemId} ×${qty}`
 }
 text+=`\n\n💡 A cada *5 níveis* há uma nova recompensa. O *!nível* resgata automaticamente tudo que estiver liberado e ainda não tiver sido recebido.`
 await reply(text)
+} else if(['compare','comparar'].includes(cmd)){
+ if(!classesOnlyRebootEnabled())return await reply('❌ Comparativo indisponível nesta temporada.')
+ const marked=mentionsOf(msg)
+ if(marked.length!==1)return await reply('⚔️ Use *'+prefix+'compare @jogador* e marque exatamente uma pessoa.')
+ const target=await resolvePlayerJid(sock,chat,marked[0],msg)
+ if(!target?.endsWith('@s.whatsapp.net')||arenaOwnMention(sock,target))return await reply('❌ Marque um jogador cadastrado no RPG.')
+ if(target===sender)return await reply('⚔️ Marque outro jogador para comparar.')
+ const [mine,theirs]=await Promise.all([getPvpComparisonSheet(sender),getPvpComparisonSheet(target)])
+ if(!mine||!theirs)return await reply('❌ Perfil RPG não encontrado ou indisponível.')
+ await reply(formatPvpComparison(mine,theirs))
 } else if(['status'].includes(cmd)){
 const mentioned=mentionsOf(msg)[0]
 const statusTarget=await resolvePlayerJid(sock,chat,mentioned || sender,msg)
