@@ -5681,15 +5681,15 @@ ${classesOnlyRebootEnabled()?'*!venderpedras* — venda de pedras livres por rar
 '4':`⚔️ *RPG, COMBATE & PETS*
 *!rpg* — abre o menu de RPG
 *!web* — conecta o mesmo personagem ao RPG visual no navegador
-*!status* — mostra seus atributos com equipamentos
-*!compare @jogador* — compara seus atributos PvP com os do jogador marcado
+*!status* — atributos com equipamentos
+*!compare @jogador* — compara PvP
 *!personagem status* — base sem equipamentos e Despertar da classe atual
 ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do combatente ativo'}
 *!nível* — progresso e resgata recompensas a cada 5 níveis
 *!despertar* — missões permanentes de Despertar
 *!reliquias* — equipar 1 insígnia de evento por vez
 *!despertar evoluir* — paga e recebe bônus base ao cumprir os desafios
-*!batalhar @pessoa* — desafia outro jogador${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
+*!batalhar @pessoa* — duelo${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
 *!dungeon* — entra em uma dungeon e ganha dinheiro/XP
 *!curar* — recupera HP usando cura disponível
 *!roubar @pessoa* / *!fazoL @pessoa* — tenta roubar
