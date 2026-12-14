@@ -53,6 +53,7 @@ import {equipmentUpgradeBase,equipmentUpgradeRefund} from './reboot-gear-economy
 import {classPvpAttack,classPvpDefense} from './pvp-class-powers.js'
 import {classCombatStats,classCombatHp,classPersistentHp,classLevelAdvance,classHpWithEquipment} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
+import {comparisonSheet} from './pvp-compare.js'
 import {pvpWinnerByHealth} from './pvp-outcome-policy.js'
 import {checkV2PvpPair,recordV2PvpPairVictory} from './v2-pvp-level-protection.js'
 import {pvpFatigueDamage,pvpLevelUpHp} from './v2-pvp-hp-policy.js'
@@ -3390,7 +3391,7 @@ armor_level:Number(a.level||1),
 boot_level:Number(b.level||1),
 }
 }
-export async function getCombatProfile(jid) {
+export async function getCombatProfile(jid,{readOnly=false}={}) {
 const p=await getProfile(jid)
 if(!p) return null
 const levels=await getEquipmentLevels(jid,[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id,p.shield_id])
@@ -3410,10 +3411,26 @@ const activeHeroMode=classesOnlyRebootEnabled()?{rows:[]}:await db.query(`SELECT
 const classActive=Boolean(p.class_applied)&&activeHeroMode.rows.length===0
 const combat=calculateCombatEquipment(p,levels,stars,enchantRows,classActive)
 const persistentMaxHp=Math.max(1,Number(p.max_hp||0)+combat.equipment_hp)
-if(Number(p.hp||0)>persistentMaxHp){
+if(!readOnly&&Number(p.hp||0)>persistentMaxHp){
 await db.query('UPDATE stats SET hp=LEAST(hp,$2),updated_at='+nowSql+' WHERE jid=$1 AND hp>$2',[jid,persistentMaxHp])
 }
 return {...p,...combat,class_scrolls:classScrolls,class_change_remaining:classChangeRemaining,class_change_days:classChangeRemaining>0?Math.ceil(classChangeRemaining/86400):0}
+}
+// Compare only existing V2 players; no HP normalization writes, cooldown or rewards.
+export async function getPvpComparisonSheet(jid){
+ if(!classesOnlyRebootEnabled())throw Error('Comparativo indisponível nesta temporada.')
+ const account=(await db.query('SELECT 1 FROM users WHERE jid=$1 AND banned IS NOT TRUE',[jid])).rows[0]
+ if(!account)return null
+ const p=await getCombatProfile(jid,{readOnly:true})
+ if(!p)return null
+ const [pets,team]=await Promise.all([
+   db.query('SELECT species,level,hp,energy FROM pets WHERE jid=$1',[jid]),
+   db.query('SELECT t.slot,p.species,p.level,p.hp,p.energy FROM pet_team t JOIN pet_collection p ON p.id=t.pet_id WHERE t.jid=$1 AND t.slot IN (1,2,3) ORDER BY t.slot',[jid])
+ ])
+ const pet=pets.rows[0]
+ const ready=Boolean(pet&&Number(pet.hp)>0&&Number(pet.energy)>0)
+ const synergy=petTeamSynergy(activeCombatPetTeam(team.rows,pet?[{...pet,teamSlot:1}]:[]))||{}
+ return comparisonSheet(p,{petBonus:ready?petPvpSpecialty(pet.species,pet.level):null,petSpeed:ready?petSpeedBonus(pet.species,pet.level):0,synergy})
 }
 // The NPC ID is internal: never passed to ensureUser, inventory, wallet or player stats.
 export async function getArenaOptions(jid){
