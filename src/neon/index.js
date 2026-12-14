@@ -1,4 +1,4 @@
-import {isArenaBotMention,ARENA_MIN_LEVEL,ARENA_DAILY_LIMIT} from './v2-arena-policy.js'
+import {isArenaBotMention,ARENA_MIN_LEVEL,ARENA_DAILY_LIMIT,alphaArenaTaunt} from './v2-arena-policy.js'
 import {arenaBattle,getArenaOptions,getPvpComparisonSheet} from './db.js'
 import {formatPvpComparison} from './pvp-compare.js'
 import {readPlayerAdmission,setPlayerAdmissionLimit} from './v2-player-admission.js'
@@ -1545,7 +1545,7 @@ function arenaOwnMention(sock,mention,aliases=[]){
 async function showAlphaArenaMenu(chat,sender,reply){
  const state=await getArenaOptions(sender)
  if(Number(state.opponents[0]?.playerLevel)<ARENA_MIN_LEVEL)throw Error('A Arena Alpha libera no Lv.21.')
- const lines=['⚔️ *ARENA ALPHA — TRÊS GUARDIÕES*','Tentativas disponíveis hoje: *'+state.remaining+'/'+state.limit+'*','']
+ const lines=['⚔️ *ARENA ALPHA — TRÊS GUARDIÕES*','*Alpha Bot:* '+alphaArenaTaunt(),'','Tentativas disponíveis hoje: *'+state.remaining+'/'+state.limit+'*','']
  for(const [i,npc] of state.opponents.entries()){
   const w=npc.equipment.weapon,a=npc.equipment.armor
   lines.push((i+1)+'. *'+npc.name+'* — '+npc.label+' | Lv.'+npc.level,
