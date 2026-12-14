@@ -3425,7 +3425,7 @@ const body=`🌍👹 *${vharzunActive?'VHARZÛN':weeklyBoss?'SUPERBOSS SEMANAL':
 👥 Participantes com dano: *${participants.length}*
 🏆 *RANKING DE DANO*
 ${ranking}${extra}
-${vharzunActive?'🔥 Fase '+Number(current.phase||1)+'/4 — '+VHARZUN_PHASES[Math.max(0,Math.min(3,Number(current.phase||1)-1))].name+' • ATK '+fmt(current.atk)+'\n🎯 Picareta: vitória + 300.000 de dano individual.':'📊 Golpes corrigidos são *estimativas*, separados dos ataques registrados.'}
+${vharzunActive?'🔥 Fase '+Number(current.phase||1)+'/4 — '+VHARZUN_PHASES[Math.max(0,Math.min(3,Number(current.phase||1)-1))].name+' • ATK '+fmt(current.atk)+'\n🎯 Picareta: vitória + 1.000.000 de dano individual.':'📊 Golpes corrigidos são *estimativas*, separados dos ataques registrados.'}
 ⚔️ O combate continua automaticamente.
 🔎 Use *!boss* para consultar o HP quando quiser.`
 const groups=(await listGroupLicenses(500)).filter(groupLicenseIsActive)
@@ -4131,7 +4131,7 @@ if(vharzunWindow){
   if(r.status==='active'){
    bossProgressKnownActiveUntil=Math.max(bossProgressKnownActiveUntil,vharzunWindow.end)
    if(startDone)return true
-   startDone=await notice('start','🐉 *VHARZÛN — O DEVORADOR DAS PROFUNDEZAS*\n❤️ 8.000.000 HP • 24h\n⛏️ Noxaris: vitória e 300.000 dano individual.\n⚔️ !boss e !atacar • Boletim a cada 30 minutos.')
+   startDone=await notice('start','🐉 *VHARZÛN — O DEVORADOR DAS PROFUNDEZAS*\n❤️ 8.000.000 HP • 24h\n⛏️ Noxaris: vitória e 1.000.000 de dano individual.\n💰 Ranking: até R$ 300.000 e 80.000 XP; mínimo 300.000 de dano para prêmio por colocação.\n⚔️ !boss e !atacar • Boletim a cada 30 minutos.')
    return startDone
   }
   if(r.status==='ended'){
@@ -14286,7 +14286,7 @@ const bossLabel=r.mode==='event'?'BOSS DE EVENTO':(r.mode==='weekly'?'SUPERBOSS 
 const bossCritLine='\n🛡️ Resistência CRIT: *'+critResistancePercent(BOSS_CRIT_RESISTANCE)+' p.p.*'
 const schedule=r.mode==='weekly'?`\n📅 Sexta 00:01 → sábado 23:59\n⏰ Encerra: *${r.endsLabel}* (São Paulo)`:(r.mode==='event'?'\n🌘 Evento especial em andamento.':'')
 const golemRewards=!classesOnlyRebootEnabled()&&r.mode==='weekly'&&r.weekendKey==='2026-11-13'?'\n🏆 *PRÊMIOS EXCLUSIVOS* — 🥇 e 🥈 escolhem 1 equipamento FORJADO ★★★★★ Lv.10.\n💰 Dinheiro extra: 12M / 10M / 8M / 6M / 5M; demais 3M (mínimo 10 mil dano).\n🎁 Resgate após encerramento: *!golempremio*.\n✅ Novos prêmios pagos mesmo se o Golem resistir ao prazo.':''
-const displayedSchedule=r.eventId===VHARZUN.id?'\n🐉 Fase '+Number(r.phase||1)+'/4 • ATK '+fmt(r.atk)+'\n🏆 Vitória + 300.000 dano individual para Noxaris.':r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
+const displayedSchedule=r.eventId===VHARZUN.id?'\n🐉 Fase '+Number(r.phase||1)+'/4 • ATK '+fmt(r.atk)+'\n🏆 Vitória + 1.000.000 de dano individual para Noxaris.\n💰 Prêmios por colocação a partir de 300.000 de dano.':r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
 ?'\n🌑 *INVASÃO DOS SETE PECADOS* • Fase '+(Number(r.phaseIndex||0)+1)+'/8\n⏰ Até 20:00 (Brasília)\n🎯 10.000 de dano em cada um dos 8 Bosses para obter a insígnia.\n⚜️ +2% dano e +1pp crítico Boss/Raid.'
 :r.eventId==='ruptura_estelar'
 ?'\n🌌 *RUPTURA ESTELAR ATÉ 21H* • Fase '+Number(r.phase||1)+'/3\n🥇 20 Caixas Épicas ao 1º; 5 ao 2º; 3 ao 3º.\n🏅 Insígnia Guardião da Ruptura.'

@@ -1,7 +1,7 @@
 // Candidate event: no activation by default. Reuse shared global room lock.
 import {miningRuntimeEnabled} from './torre-mineracao-activity.js'
 import {miningQuote} from './torre-mineracao-4h.js'
-export const VHARZUN=Object.freeze({id:'vharzun_202612',name:'Vharzûn — O Devorador das Profundezas',hp:8_000_000,durationMs:86400000,minDamage:300_000,pickaxe:'noxaris',bulletinMs:1800000})
+export const VHARZUN=Object.freeze({id:'vharzun_202612',name:'Vharzûn — O Devorador das Profundezas',hp:8_000_000,durationMs:86400000,minDamage:1_000_000,minRewardDamage:300_000,pickaxe:'noxaris',bulletinMs:1800000})
 export const VHARZUN_RESULT_KEY='event_result:'+VHARZUN.id
 export const VHARZUN_PHASES=Object.freeze([
  {phase:1,name:'Despertar',atk:200},{phase:2,name:'Corruptor',atk:250},
@@ -36,8 +36,9 @@ export function vharzunRewards(participants,hp,defeated){
  if(!defeated)return []
  return rows.map((p,i)=>{
   const eligible=p.damage>=VHARZUN.minDamage
-  const [cash,exp,epic,legendary]=eligible?(tiers[i]||[0,0,0,0]):[0,0,0,0]
-  return {...p,eligible,position:i+1,share:p.damage/VHARZUN.hp,cash,exp,drops:[
+  const rewardEligible=p.damage>=VHARZUN.minRewardDamage
+  const [cash,exp,epic,legendary]=rewardEligible?(tiers[i]||[0,0,0,0]):[0,0,0,0]
+  return {...p,eligible,rewardEligible,position:i+1,share:p.damage/VHARZUN.hp,cash,exp,drops:[
    ...(epic?[{id:'caixa_epica',name:epic+' × Caixa Épica',rarity:'Épico',quantity:epic}]:[]),
    ...(legendary?[{id:'caixa_lendaria',name:legendary+' × Caixa Lendária',rarity:'Lendário',quantity:legendary}]:[])
   ]}
@@ -51,10 +52,12 @@ export async function settleVharzun(c,s,defeated,{credit,grantExp,save,now=Date.
  if(!defeated&&now<Number(s.endsAt))throw Error('Evento ainda ativo.')
  const rewards=vharzunRewards(s.participants,Number(s.hp),defeated)
  for(const p of [...rewards].sort((a,b)=>a.jid.localeCompare(b.jid))){
-  if(!p.eligible)continue
+  if(!p.rewardEligible)continue
   if(p.cash)await credit(c,p.jid,p.cash,'boss_vharzun_202612')
   if(p.exp)await grantExp(c,p.jid,p.exp,{ignoreXpBoost:true,ignoreGroupProgressionEvent:true,skipNightRate:true})
   for(const d of p.drops)await c.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,$3) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity',[p.jid,d.id,d.quantity])
+  p.pickaxeGranted=false
+  if(!p.eligible)continue
   const pickaxe=miningQuote(VHARZUN.pickaxe)
   const award=await c.query('INSERT INTO mining_pickaxes(jid,pickaxe_id,uses_remaining,acquired_at) VALUES($1,$2,$3,$4) ON CONFLICT(jid,pickaxe_id) DO NOTHING RETURNING pickaxe_id',[p.jid,VHARZUN.pickaxe,pickaxe.maxUses,Math.floor(now/1000)])
   p.pickaxeGranted=Boolean(award.rowCount)
