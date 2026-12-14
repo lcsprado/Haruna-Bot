@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261214-vharzun-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261214-arena-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261214-vharzun-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261214-arena-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -2848,7 +2848,7 @@ function renderAlphaArena(){
  const a=ui.alphaArena;
  if(!a)return '<div class="section card"><h3>⚔️ Arena Alpha — Três Guardiões</h3><p>'+esc(ui.alphaArenaError||'Consulte os adversários virtuais e avance suas missões diárias.')+'</p><button class="btn" data-alpha-arena-refresh>Consultar Arena</button></div>';
  const last=ui.lastResult?.arena&&ui.lastResult?.ok?ui.lastResult:null;
- const level=Number(a.opponents?.[0]?.level||0);
+ const level=Number(a.opponents?.[0]?.playerLevel||0);
  const disabled=Number(a.remaining)<=0||level<21;
  const summary=last?'<div class="notice '+(last.won?'good':'warn')+'">'+(last.won?'🏆 Vitória':'💀 Derrota')+' • '+esc(last.opening?.defender?.name||'Arena')+' • '+num(last.roundCount||0)+' rodadas • '+money(last.reward||0)+' • XP +'+num(last.winXpGain||0)+' • HP '+num(last.final?.attackerHp||0)+'/'+num(last.final?.attackerMaxHp||0)+(last.won?' • Missão diária registrada':'')+'</div>':'';
  return '<div class="section card"><div class="section-title"><div><h3>⚔️ Arena Alpha — Três Guardiões</h3><small>'+num(a.remaining)+'/'+num(a.limit)+' tentativas hoje • recarga de 10 min com PvP • sem ranking</small></div><button class="btn" data-alpha-arena-refresh>Atualizar</button></div>'+
