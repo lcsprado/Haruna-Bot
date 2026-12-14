@@ -5,7 +5,7 @@ import {ARENA_GUARDIANS,arenaLoadout,arenaBaseStats,arenaQuota,arenaReward,arena
 test('endgame opponents have independent fixed ceilings and actual equipment upgrade rules',()=>{
  for(const level of [273,296,300,450,999]){
   const [e,m,h]=Object.keys(ARENA_GUARDIANS).map(d=>arenaLoadout(level,d))
-  assert.equal(e.level,270);assert.equal(m.level,Math.min(level,295));assert.equal(h.level,450)
+  assert.equal(e.level,270);assert.equal(m.level,295);assert.equal(h.level,450)
   assert.equal(e.armor,'armadura_titan');assert.deepEqual(e.slots.armor,{level:1,stars:1})
   assert.equal(m.armor,'couraca_eclipse_real_20261030');assert.deepEqual(m.slots.weapon,{level:10,stars:2})
   assert.equal(h.weapon,'poco_lamina_abismo_20261116');assert.equal(h.armor,'poco_armadura_eclipse_20261116')
