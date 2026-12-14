@@ -1,3 +1,4 @@
+import {readVharzunWeb} from './vharzun-v2.js'
 import {readNatalGuardianWeb,guardianWebAttackOptions} from './natal-guardian-web-v2.js'
 import {NATAL_PHASE2_PRODUCTS} from './natal-alpha-phase2-policy.js'
 import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
@@ -456,7 +457,7 @@ async function groupSnapshot(chatJid){
     getGroupLicense(chatJid),
     scope?db.query("SELECT game_type,state,updated_at FROM trevo_games WHERE (chat_jid=$1 AND game_type NOT IN ('boss','boss_event')) OR (chat_jid=$2 AND game_type='boss' AND ($3::text IS NULL OR (state->>'weekendKey'=$3 AND state->>'rebootV2'='true'))) ORDER BY game_type",[chatJid,scope.chat,scope.weekendKey]):db.query('SELECT game_type,state,updated_at FROM trevo_games WHERE chat_jid=$1 ORDER BY game_type',[chatJid]),
     weeklyActivityLeaderboard(chatJid,20),
-    scope?readNatalGuardianWeb(db):null
+    scope?readVharzunWeb(db).then(v=>v||readNatalGuardianWeb(db)):null
   ])
   const rosterJids=(baseRoster||[]).map(x=>x.jid).filter(Boolean)
   let roster=baseRoster||[]
@@ -1642,7 +1643,7 @@ export async function handleWebApi(req,res){
           status:String(r.status||''),updatedAt:Number(r.updated_at||0),...(scope?{mode:r.mode||null,weekendKey:r.weekend_key||null}:{})
         }
       }
-      if(scope){const guardian=await readNatalGuardianWeb(db);if(guardian)states.boss_event={...guardian,participants:undefined}}
+      if(scope){const guardian=await readVharzunWeb(db)||await readNatalGuardianWeb(db);if(guardian)states.boss_event={...guardian,participants:undefined}}
       const version=sha256(JSON.stringify(states)).slice(0,20)
       const unchanged=String(url.searchParams.get('v')||'')===version
       json(res,200,{ok:true,data:unchanged?{changed:false,version}:{changed:true,version,boss:states.boss||null,bossEvent:states.boss_event||null}})

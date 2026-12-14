@@ -79,7 +79,7 @@ export async function handleMiningCommand({db,cmd,args=[],sender,chat,messageId,
       output+='  💎 Se cair pedra: '+MINING_RARITY_WEIGHTS[id].map((n,i)=>['Comum','Rara','Épica','Lendária'][i]+' '+n+'%').join(' • ')+'\n'
       output+=got?`  ✅ Sua resistência: ${got.usesRemaining}/${p.maxUses} • reparo agora R$ ${money(miningRepairQuote(id,got.usesRemaining).costCash)}\n`
         :p.source==='loja'?`  🛒 R$ ${money(p.purchaseCash)} • !comprarpicareta ${id}\n`
-        :`  🔒 Exclusiva: ${p.source==='cerco'?'Cerco':p.source==='eclipse_noturno'?'Caixa do Eclipse':'primeiro evento'}\n`
+        :`  🔒 Exclusiva: ${p.source==='cerco'?'Cerco':p.source==='eclipse_noturno'?'Caixa do Eclipse':p.source==='vharzun'?'Superboss Vharzûn':'primeiro evento'}\n`
     }
     output+='\n⏱️ Escolha 30min ou 1h a 12h, conforme resistência. 30min/1h = 1 uso; cada hora adicional = 1 uso. XP sujeito às regras da temporada.\n🛠️ Use !repararpicareta [tipo] para reparar com dinheiro.'
     await reply(output)
@@ -123,7 +123,7 @@ export async function handleMiningCommand({db,cmd,args=[],sender,chat,messageId,
     clearFlow?.()
     return true
   }
-  if(action&&action!=='status'&&action!=='ajuda'){await reply('⛏️ Use !minerar iniciar [madeira|ferro|aco|ouro|diamante|obsidiana], !minerar resgatar ou !minerar cancelar.');return true}
+  if(action&&action!=='status'&&action!=='ajuda'){await reply('⛏️ Use !minerar iniciar [madeira|ferro|aco|ouro|diamante|obsidiana|noxaris], !minerar resgatar ou !minerar cancelar.');return true}
   const running=await deps.status(db,sender)
   if(running){
     clearFlow?.()

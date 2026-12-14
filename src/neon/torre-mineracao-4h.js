@@ -14,13 +14,15 @@ export const MINING_PICKAXES=Object.freeze({
   aco:Object.freeze({name:'Picareta de Aço',source:'loja',purchaseCash:20000,stoneChancePercent:10,ore:6,maxUses:14,fullRepairCash:14000}),
   ouro:Object.freeze({name:'Picareta de Ouro',source:'cerco',purchaseCash:null,stoneChancePercent:12,ore:7,maxUses:15,fullRepairCash:21429}),
   diamante:Object.freeze({name:'Picareta de Diamante',source:'evento_inaugural',purchaseCash:null,stoneChancePercent:15,ore:8,maxUses:16,fullRepairCash:30000}),
-  obsidiana:Object.freeze({name:'Picareta de Obsidiana',source:'eclipse_noturno',purchaseCash:null,stoneChancePercent:13,ore:7,maxUses:15,fullRepairCash:25000})
+  obsidiana:Object.freeze({name:'Picareta de Obsidiana',source:'eclipse_noturno',purchaseCash:null,stoneChancePercent:13,ore:7,maxUses:15,fullRepairCash:25000}),
+  noxaris:Object.freeze({name:'Noxaris — A Ruína Mineral',source:'vharzun',purchaseCash:null,stoneChancePercent:12.5,ore:7,maxUses:10,fullRepairCash:24000})
 })
 export const MINING_PICKAXE_SOURCES=Object.freeze({
   loja:'Loja de Picaretas',
   evento_inaugural:'Primeiro evento de mineração',
   cerco:'Cerco do Clã',
-  eclipse_noturno:'Caixa do Eclipse Noturno'
+  eclipse_noturno:'Caixa do Eclipse Noturno',
+  vharzun:'Superboss Vharzûn'
 })
 // Cotacao de compra somente para as tres picaretas de loja.
 // Nunca aplicar valores de mercado a picaretas exclusivas de premio.
