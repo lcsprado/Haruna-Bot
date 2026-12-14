@@ -59,5 +59,21 @@ test('real arena engine in disposable PostgreSQL: no NPC accounts, mission on wi
    const actual=both.find(x=>x.ok)
    const rewards=(await db.query("SELECT COALESCE(sum(amount),0)::int AS amount FROM transactions WHERE type='arena_reward'")).rows[0]
    assert.equal(rewards.amount,actual.reward)
+   // Synthetic endgame fixture, not a copy of any production account.
+   // Multiple full-health challenges against a strong level-300 build must
+   // leave the fixed level-450 Abyss guardian unbeaten in this regression.
+   await db.query("UPDATE users SET level=300 WHERE jid=$1",[jid])
+   await db.query("UPDATE stats SET hp=4000,max_hp=3000,atk=700,def=400,spd=350,weapon_id='machado_trovao_astral_20261030',armor_id='couraca_eclipse_real_20261030',boot_id='bota_relampago',helmet_id='elmo_sentinela_cerco_20261128',shield_id='escudo_runico' WHERE jid=$1",[jid])
+   for(const item of ['machado_trovao_astral_20261030','couraca_eclipse_real_20261030','bota_relampago','elmo_sentinela_cerco_20261128','escudo_runico']){
+     await db.query("INSERT INTO equipment_upgrades(jid,item_id,level) VALUES($1,$2,10) ON CONFLICT(jid,item_id) DO UPDATE SET level=10",[jid,item])
+   }
+   for(let i=0;i<10;i++){
+     await db.query("UPDATE trevo_settings SET value=$1::jsonb WHERE key=$2",[JSON.stringify({day,used:0}),'v2_arena_daily:'+jid])
+     await db.query("DELETE FROM cooldowns WHERE key=$1",['battle:'+jid])
+     await db.query("UPDATE stats SET hp=4000 WHERE jid=$1",[jid])
+     const duel=await arenaBattle(jid,'hard')
+     assert.equal(duel.ok,true);assert.equal(duel.won,false)
+     assert.equal(duel.opening.defender.hp,duel.opening.defender.maxHp)
+   }
  }finally{await db.end()}
 })
