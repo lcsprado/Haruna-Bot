@@ -1,3 +1,4 @@
+import {VHARZUN,VHARZUN_RESULT_KEY,vharzunSchedule,vharzunAvailable,vharzunPhase,vharzunState,settleVharzun} from './vharzun-v2.js'
 import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
 import {NATAL_GUARDIAN,NATAL_GUARDIAN_RESULT_KEY,natalGuardianAvailable,natalGuardianPhase,natalGuardianRuntimeEnabled,natalGuardianState,natalGuardianWindow} from './natal-guardian-policy-v2.js'
 import {settleNatalGuardian} from './natal-guardian-settlement-v2.js'
@@ -188,7 +189,7 @@ async function saveBossAttackProgress(client,chat,type,state,jid){
   const patch={hp:Number(state.hp)}
   if(state.maxHp!==undefined) patch.maxHp=Number(state.maxHp)
   if(state.phase!==undefined) patch.phase=state.phase
-  if(state.eventId===NATAL_GUARDIAN.id)patch.atk=Number(state.atk)
+  if(state.eventId===NATAL_GUARDIAN.id||state.eventId===VHARZUN.id)patch.atk=Number(state.atk)
   if(state.mode!==undefined) patch.mode=state.mode
   if(state.weeklyCompleted!==undefined) patch.weeklyCompleted=state.weeklyCompleted
   const updated=await client.query(`
@@ -2405,7 +2406,33 @@ async function giveBossDrops(c,jid,position,extraChance=0,sourceKey=null,placeme
 // Todo Boss de evento é universal: um único HP/ranking/cooldown compartilhado entre todos os grupos.
 // Isso impede o mesmo jogador de ganhar ataques extras só por estar em vários grupos.
 const GLOBAL_BOSS_EVENT_CHAT='__alpha_global_boss_event__'
-const v2SpecialBossAvailable=(s,now=Date.now())=>eclipseAvailable(s,now)||natalGuardianAvailable(s,now)
+const v2SpecialBossAvailable=(s,now=Date.now())=>eclipseAvailable(s,now)||natalGuardianAvailable(s,now)||vharzunAvailable(s,now)
+async function settleVharzunEvent(c,s,defeated,now=Date.now()){
+ return settleVharzun(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
+}
+export async function tickVharzun(now=Date.now()){
+ const schedule=vharzunSchedule()
+ if(!rebootEconomyEnabled()||!schedule)return {status:'disabled'}
+ if(now<schedule.start)return {status:'scheduled'}
+ return tx(async c=>{
+  const s=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
+  const prior=(await c.query('SELECT value FROM trevo_settings WHERE key=$1',[VHARZUN_RESULT_KEY])).rows[0]?.value
+  if(prior)return {status:'ended',result:prior}
+  if(s?.eventId===VHARZUN.id){
+   if(s.mode!=='event'||Number(s.endsAt)!==schedule.end)return {status:'blocked'}
+   if(now>=schedule.end||Number(s.hp)===0)return {status:'ended',result:await settleVharzunEvent(c,s,Number(s.hp)===0,now)}
+   return {status:'active'}
+  }
+  if(now>=schedule.end)return {status:'missed'}
+  if(s?.active!==false&&s?.mode==='event'&&Number(s.hp)>0&&(!s.endsAt||Number(s.endsAt)>now))return {status:'blocked'}
+  const items=await c.query('SELECT id FROM items WHERE id=ANY($1::text[])',[['caixa_epica','caixa_lendaria']])
+  if(items.rowCount!==2)throw Error('Catálogo de recompensas de Vharzûn incompleto.')
+  // Validate mining table availability before opening the event.
+  await c.query('SELECT 1 FROM mining_pickaxes LIMIT 1')
+  await saveGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event',vharzunState(schedule))
+  return {status:'active'}
+ })
+}
 async function settleGuardian(c,s,defeated,now=Date.now()){
  return settleNatalGuardian(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
 }
@@ -3809,7 +3836,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     if(s.eventId===COLLAB_FARM_ID && collabRemainingPersonalDamage(s.maxHp,existingParticipant.damage||0)<=0){
       return {cooldown:true,remainingMs:15000,mode:'event',hp:Number(s.hp),maxHp:Number(s.maxHp),endsAt:s.endsAt}
     }
-    const bossCadenceMs=gameType==='boss_event'&&s.eventId!==ECLIPSE.id&&s.eventId!==NATAL_GUARDIAN.id?8000:10000
+    const bossCadenceMs=gameType==='boss_event'&&s.eventId!==ECLIPSE.id&&s.eventId!==NATAL_GUARDIAN.id&&s.eventId!==VHARZUN.id?8000:10000
     const bossLastAttackAt=Number(existingParticipant.lastAttackAt||0)
     const bossNow=Date.now()
     if(bossLastAttackAt && bossNow-bossLastAttackAt<bossCadenceMs-250){
@@ -3969,14 +3996,17 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     s.hp=Math.max(0,Number(s.hp)-damage)
     const eclipseCombat=s.eventId===ECLIPSE.id
     const guardianCombat=s.eventId===NATAL_GUARDIAN.id
-    const previousPhase=guardianCombat?natalGuardianPhase(Number(s.hp)+damage).phase:eclipseCombat?eclipsePhase(Number(s.hp)+damage,s.maxHp).phase:faseAnterior
+    const vharzunCombat=s.eventId===VHARZUN.id
+    const previousPhase=vharzunCombat?vharzunPhase(Number(s.hp)+damage).phase:guardianCombat?natalGuardianPhase(Number(s.hp)+damage).phase:eclipseCombat?eclipsePhase(Number(s.hp)+damage,s.maxHp).phase:faseAnterior
     const eclipseStage=eclipseCombat?eclipsePhase(s.hp,s.maxHp):null
     const guardianStage=guardianCombat?natalGuardianPhase(s.hp):null
-    const nextPhase=guardianStage?guardianStage.phase:eclipseStage?eclipseStage.phase:ruptura?(s.hp<=s.maxHp/3?3:(s.hp<=s.maxHp*2/3?2:1)):faseAnterior
-    const phaseChanged=(ruptura||eclipseCombat||guardianCombat)&&nextPhase>previousPhase?nextPhase:0
-    if(ruptura||eclipseCombat||guardianCombat)s.phase=nextPhase
+    const vharzunStage=vharzunCombat?vharzunPhase(s.hp):null
+    const nextPhase=vharzunStage?vharzunStage.phase:guardianStage?guardianStage.phase:eclipseStage?eclipseStage.phase:ruptura?(s.hp<=s.maxHp/3?3:(s.hp<=s.maxHp*2/3?2:1)):faseAnterior
+    const phaseChanged=(ruptura||eclipseCombat||guardianCombat||vharzunCombat)&&nextPhase>previousPhase?nextPhase:0
+    if(ruptura||eclipseCombat||guardianCombat||vharzunCombat)s.phase=nextPhase
     if(eclipseStage)s.atk=eclipseStage.atk
     if(guardianStage)s.atk=guardianStage.atk
+    if(vharzunStage)s.atk=vharzunStage.atk
     const old=existingParticipant
     const attackCount=Number(old.attacks||0)+1
     s.participants[jid]={
@@ -4152,6 +4182,10 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
         autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable,
         petUnavailableReason:petNoHp?'hp':(petNoEnergy?'energy':null),
         petFainted:Boolean(pet?.petFainted&&!petSwitch)}
+    }
+    if(s.hp<=0&&s.eventId===VHARZUN.id){
+      const result=await settleVharzunEvent(c,s,true)
+      return {dead:true,mode:s.mode,eventId:s.eventId,endsAt:Number(s.endsAt),damage,missionSourceKey,bossDamage,bossCritical,playerHp:php,hp:0,maxHp:s.maxHp,players:result.rewards.length,rewards:result.rewards,autoHeal,autoPetHeal,petSkillHeal,vitalPulseEvent,petSwitch,autoPetEnergy,petUnavailable}
     }
     if(s.hp<=0&&s.eventId===NATAL_GUARDIAN.id){
       const result=await settleGuardian(c,s,true)

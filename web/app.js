@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261213-clan-dissolution-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261214-vharzun-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261213-clan-dissolution-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261214-vharzun-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -4301,7 +4301,7 @@ function toggleBossAuto(){
       if(result?.dead||!matches()){stopBossAuto();render();}
     }catch{stopBossAuto();render();}finally{busy=false;}
   };
-  const ms=b.event&&b.eventId!=='natal_guardiao_20261225'?8000:10000;
+  const ms=b.event&&!['natal_guardiao_20261225','vharzun_202612'].includes(b.eventId)?8000:10000;
   ui.bossTimer=setInterval(tick,ms);tick();render();
 }
 

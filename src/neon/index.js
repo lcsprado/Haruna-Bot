@@ -1,3 +1,4 @@
+import {VHARZUN,VHARZUN_PHASES,vharzunSchedule,vharzunAvailable,vharzunBulletinDue,vharzunPrivateNotice} from './vharzun-v2.js'
 import {handleNatalCommand} from './natal-alpha-menu.js'
 import {potionHpReceipt} from './potion-hp-receipt.js'
 import {sellQuantityOptions} from './inventory-sell-menu-copy.js'
@@ -123,7 +124,7 @@ import { initAwakening, getAwakeningStatus, awakenCharacter } from './awakening.
 import {initRelics,relicStatus,selectRelic,relicCatalog} from './relics.js'
 import {ECLIPSE,ECLIPSE_NOTICE,eclipseScheduled,eclipseScheduleLabel,ECLIPSE_PHASES} from './eclipse-noturno-rules.js'
 import {seedEclipseItems,openEclipseBox} from './eclipse-noturno.js'
-import {tickEclipseNoturno,tickNatalGuardian} from './games.js'
+import {tickEclipseNoturno,tickNatalGuardian,tickVharzun} from './games.js'
 import {NATAL_GUARDIAN,NATAL_GUARDIAN_PHASES,natalGuardianRuntimeEnabled} from './natal-guardian-policy-v2.js'
 import {homeCatalogText,homeBenefitsText,homeRestDescription} from './home-menu.js'
 import {startLabirintoScheduler,handleLabirintoCommand} from './labirinto-alpha.js'
@@ -340,7 +341,7 @@ return false
 }
 const runner={chat,active:true,lastProgressAt:Date.now()}
 bossSessions.set(key,runner)
-let first,bossId
+let first,bossId,quietVharzun=false
 try{
 first=await attackBoss(chat,jid,name,usePet,{target})
 if(first?.playerDead){
@@ -351,6 +352,8 @@ if(rescue.ok) first=await attackBoss(chat,jid,name,usePet,{target})
 }
 if(first?.playerDead) throw new Error('Você está sem HP. Use !curar e depois !atacar no grupo original.')
 }
+quietVharzun=first?.eventId===VHARZUN.id
+if(quietVharzun)target='event'
 if(first?.mode==='weekly'||first?.mode==='event')bossProgressKnownActiveUntil=Math.max(bossProgressKnownActiveUntil,Number(first?.endsAt||0))
 bossId=String(first?.mode||'common')+':'+String(first?.endsAt||0)
 await db.query(`
@@ -366,6 +369,10 @@ if(bossSessions.get(key)===runner) bossSessions.delete(key)
 throw err
 }
 const reply=async message=>{
+if(quietVharzun){
+ if(vharzunPrivateNotice(message))await sock.sendMessage(jid,{text:message}).catch(err=>console.warn('[Vharzun] aviso privado falhou',err?.message||err))
+ return
+}
 try{
 await Promise.race([
 Promise.resolve().then(()=>sendReply(message)),
@@ -470,7 +477,7 @@ completed=true
 await reply(`💀 *VOCÊ CAIU NO BOSS!*\n\n🧪 Nenhuma cura pôde ser usada.\n⛔ Seus ataques foram interrompidos.\n💥 Dano nesta sessão: *${totalDamage}*\n\nUse *!curar* e depois *!atacar* para voltar.`)
 return
 }
-if(r.phaseChanged){
+if(r.phaseChanged&&!quietVharzun){
 const eclipseStage=r.eventId===ECLIPSE.id?ECLIPSE_PHASES[r.phaseChanged-1]:r.eventId===NATAL_GUARDIAN.id?NATAL_GUARDIAN_PHASES[r.phaseChanged-1]:null
 const text=eclipseStage?'🌑 *FASE '+eclipseStage.phase+' — '+eclipseStage.name.toUpperCase()+'!* ATK '+eclipseStage.atk:{2:'🔥 *FASE 2 — FÚRIA ESTELAR!* Nharok ganhou +15% ATK.',
 3:'💀 *FASE 3 — COLAPSO!* Nharok ganhou +20% ATK e recebe +10% dano.'}[r.phaseChanged]
@@ -567,6 +574,7 @@ continue
 }
 return
 }
+if(r.eventId===VHARZUN.id)return
 if(r.mode==='weekly'){
   if(announceCompletedWeeklyBossFromSession)await announceCompletedWeeklyBossFromSession()
   return
@@ -575,7 +583,7 @@ await reply(text); return
 }
 const eventSession=sessionMode==='event'
 if(sessionMode==='common' && i>=29) break
-const delayMs=eventSession&&r.eventId!==ECLIPSE.id&&r.eventId!==NATAL_GUARDIAN.id?8000:10000
+const delayMs=eventSession&&r.eventId!==ECLIPSE.id&&r.eventId!==NATAL_GUARDIAN.id&&r.eventId!==VHARZUN.id?8000:10000
 if((eventSession||sessionMode==='weekly')&&sessionEndsAt&&Date.now()+delayMs>=sessionEndsAt){completed=true;
 await reply(`⏰ *BOSS ENCERRADO!*\n\n🥊 Ataques automáticos: *${attacks}*\n💥 Dano causado nesta sessão: *${totalDamage.toLocaleString('pt-BR')}*\n\nO combate automático parou porque o horário do evento terminou.`)
 return
@@ -3348,12 +3356,14 @@ OR (chat_jid='__alpha_global_boss_event__' AND game_type='boss_event')
 `)
 const weekly=rows.find(x=>x.chat_jid==='__alpha_global_weekly_boss__')?.state
 const event=rows.find(x=>x.chat_jid==='__alpha_global_boss_event__')?.state
-const eventActive=Boolean(!classesOnlyRebootEnabled()&&event?.mode==='event'&&event.active!==false&&Number(event.hp)>0
+const vharzunActive=vharzunAvailable(event,now)
+const eventActive=vharzunActive||Boolean(!classesOnlyRebootEnabled()&&event?.mode==='event'&&event.active!==false&&Number(event.hp)>0
 && (!event.endsAt||Number(event.endsAt)>now))
 const weeklyActive=Boolean(weekly?.mode==='weekly'&&Number(weekly.hp)>0
 && Number(weekly.endsAt||0)>now)
 const current=eventActive?event:(weeklyActive?weekly:null)
 if(!current) return
+if(vharzunActive&&!vharzunBulletinDue(current,windowStart,now))return
 const maxHp=Number(current.maxHp||0)
 const hp=Math.max(0,Number(current.hp||0))
 if(!Number.isFinite(maxHp)||maxHp<=0||!Number.isFinite(hp)) return
@@ -3402,7 +3412,7 @@ const weeklyBoss=current.mode==='weekly'
 const bossIdentity=weeklyBoss
 ?'semanal-'+String(current.weekendKey||current.startedAt||current.endsAt)
 :'evento-'+String(current.scheduleKey||current.eventId||current.startedAt)
-const body=`🌍👹 *${weeklyBoss?'SUPERBOSS SEMANAL':'BOSS GLOBAL'} — BOLETIM 30 MIN*
+const body=`🌍👹 *${vharzunActive?'VHARZÛN':weeklyBoss?'SUPERBOSS SEMANAL':'BOSS GLOBAL'} — BOLETIM 30 MIN*
 👹 *${safeName(current.name||'Boss do Alpha')}*
 🕒 Atualização: *${brTime}* (São Paulo)
 ❤️ *HP: ${fmt(hp)}/${fmt(maxHp)}*
@@ -3411,7 +3421,7 @@ const body=`🌍👹 *${weeklyBoss?'SUPERBOSS SEMANAL':'BOSS GLOBAL'} — BOLETI
 👥 Participantes com dano: *${participants.length}*
 🏆 *RANKING DE DANO*
 ${ranking}${extra}
-📊 Golpes corrigidos são *estimativas*, separados dos ataques registrados.
+${vharzunActive?'🔥 Fase '+Number(current.phase||1)+'/4 — '+VHARZUN_PHASES[Math.max(0,Math.min(3,Number(current.phase||1)-1))].name+' • ATK '+fmt(current.atk)+'\n🎯 Picareta: vitória + 300.000 de dano individual.':'📊 Golpes corrigidos são *estimativas*, separados dos ataques registrados.'}
 ⚔️ O combate continua automaticamente.
 🔎 Use *!boss* para consultar o HP quando quiser.`
 const groups=(await listGroupLicenses(500)).filter(groupLicenseIsActive)
@@ -4087,6 +4097,44 @@ if(natalGuardianRuntimeEnabled()){
  },Math.max(0,NATAL_GUARDIAN.start-Date.now()));startTimer.unref?.()
  const endTimer=setTimeout(()=>void guardianTick().catch(err=>console.error('[Natal Guardian]',err?.message||err)),Math.max(0,NATAL_GUARDIAN.end-Date.now()));endTimer.unref?.()
  datedEventStops.push(()=>{clearTimeout(startTimer);clearTimeout(endTimer)})
+}
+// Vharzûn: explicit configuration, disabled until the owner approves a date.
+const vharzunWindow=vharzunSchedule()
+if(vharzunWindow){
+ const notice=async(kind,body)=>{
+  const groups=await activeEventGroups()
+  if(!groups.length)return false
+  for(const group of groups){
+   const marker='vharzun_notice:'+VHARZUN.id+':'+kind+':'+group.chat_jid
+   const claim=await db.query("INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,$2::jsonb,EXTRACT(EPOCH FROM NOW())::BIGINT) ON CONFLICT(key) DO NOTHING RETURNING key",[marker,JSON.stringify({status:'sending',at:Date.now()})])
+   if(!claim.rowCount)continue
+   try{
+    await sock.sendMessage(group.chat_jid,{text:body})
+    await db.query("UPDATE trevo_settings SET value=$2::jsonb WHERE key=$1",[marker,JSON.stringify({status:'sent',at:Date.now()})])
+   }catch(err){
+    // Unknown delivery is not retried: avoid flooding groups after reconnect.
+    await db.query("UPDATE trevo_settings SET value=$2::jsonb WHERE key=$1",[marker,JSON.stringify({status:'delivery_unknown',at:Date.now()})]).catch(()=>{})
+    console.error('[Vharzun] anúncio',err?.message||err)
+   }
+  }
+  return true
+ }
+ const tick=async()=>{
+  const r=await tickVharzun()
+  if(trevoHealth.whatsapp!=='open')return false
+  if(r.status==='active'){
+   bossProgressKnownActiveUntil=Math.max(bossProgressKnownActiveUntil,vharzunWindow.end)
+   return notice('start','🐉 *VHARZÛN — O DEVORADOR DAS PROFUNDEZAS*\n❤️ 8.000.000 HP • 24h\n⛏️ Noxaris: vitória e 300.000 dano individual.\n⚔️ !boss e !atacar • Boletim a cada 30 minutos.')
+  }
+  if(r.status==='ended'){
+   const rank=(r.result.rewards||[]).map(p=>p.position+'º '+String(p.name).replace(/[\r\n*_~]/g,' ').slice(0,60)+' — '+fmt(p.damage)+' dano • R$ '+fmt(p.cash)+' • '+fmt(p.exp)+' XP'+(p.drops?.length?'\n🎁 '+p.drops.map(d=>d.name).join(' + '):'')).join('\n')
+   return notice('result','🐉 *VHARZÛN ENCERRADO*\n'+(r.result.defeated?'🏆 Boss derrotado!\n'+rank+'\nPrêmios creditados. Use !picaretas.':'⏰ Boss resistiu com '+fmt(r.result.remainingHp)+' HP. Nenhum prêmio distribuído.'))
+  }
+  return r.status==='missed'||r.status==='blocked'
+ }
+ const start=setTimeout(()=>{datedEventStops.push(scheduleUntil(tick,vharzunWindow.end,{intervalMs:20000,startupMs:0}))},Math.max(0,vharzunWindow.start-Date.now()))
+ start.unref?.()
+ datedEventStops.push(()=>clearTimeout(start))
 }
 let camEventBusy=false
 datedEventStops.push(scheduleUntil(async()=>{
@@ -14228,7 +14276,7 @@ const bossLabel=r.mode==='event'?'BOSS DE EVENTO':(r.mode==='weekly'?'SUPERBOSS 
 const bossCritLine='\n🛡️ Resistência CRIT: *'+critResistancePercent(BOSS_CRIT_RESISTANCE)+' p.p.*'
 const schedule=r.mode==='weekly'?`\n📅 Sexta 00:01 → sábado 23:59\n⏰ Encerra: *${r.endsLabel}* (São Paulo)`:(r.mode==='event'?'\n🌘 Evento especial em andamento.':'')
 const golemRewards=!classesOnlyRebootEnabled()&&r.mode==='weekly'&&r.weekendKey==='2026-11-13'?'\n🏆 *PRÊMIOS EXCLUSIVOS* — 🥇 e 🥈 escolhem 1 equipamento FORJADO ★★★★★ Lv.10.\n💰 Dinheiro extra: 12M / 10M / 8M / 6M / 5M; demais 3M (mínimo 10 mil dano).\n🎁 Resgate após encerramento: *!golempremio*.\n✅ Novos prêmios pagos mesmo se o Golem resistir ao prazo.':''
-const displayedSchedule=r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
+const displayedSchedule=r.eventId===VHARZUN.id?'\n🐉 Fase '+Number(r.phase||1)+'/4 • ATK '+fmt(r.atk)+'\n🏆 Vitória + 300.000 dano individual para Noxaris.':r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
 ?'\n🌑 *INVASÃO DOS SETE PECADOS* • Fase '+(Number(r.phaseIndex||0)+1)+'/8\n⏰ Até 20:00 (Brasília)\n🎯 10.000 de dano em cada um dos 8 Bosses para obter a insígnia.\n⚜️ +2% dano e +1pp crítico Boss/Raid.'
 :r.eventId==='ruptura_estelar'
 ?'\n🌌 *RUPTURA ESTELAR ATÉ 21H* • Fase '+Number(r.phase||1)+'/3\n🥇 20 Caixas Épicas ao 1º; 5 ao 2º; 3 ao 3º.\n🏅 Insígnia Guardião da Ruptura.'
@@ -14269,7 +14317,7 @@ if(selection.error)return await reply('⚠️ '+selection.error
 const selected=targets.find(t=>t.target===selection.target)
 const started=await runBossSession(chat,sender,msg.pushName||'Jogador',reply,selection.usePet,selection.target)
 if(!started) return await reply('⚔️ Você já está atacando um Boss. Use !pararatacar para trocar de alvo.')
-await reply(`⚔️ *COMBATE AUTOMÁTICO INICIADO!*${selected?'\n🎯 Alvo: *'+String(selected.name).replace(/[\\r\\n*_~]/g,' ').slice(0,60)+'*':''}\n\n${selection.usePet?'🐾 Pet participando: bônus ativos e *2 de energia por ataque*.':'🛡️ Você foi sem o pet: energia preservada, mas sem os bônus dele.'}\n⏱️ Duração: até o Boss acabar, seu personagem cair ou você usar !pararatacar.\n🥊 Ataque automático: a cada *${selection.target==='event'&&selected?.state?.eventId!==ECLIPSE.id&&selected?.state?.eventId!==NATAL_GUARDIAN.id?8:10} segundos*\n🧪 Se você cair, o bot tentará usar uma poção automaticamente.\n\nUse *!boss* para acompanhar os alvos.`)
+await reply(`⚔️ *COMBATE AUTOMÁTICO INICIADO!*${selected?'\n🎯 Alvo: *'+String(selected.name).replace(/[\\r\\n*_~]/g,' ').slice(0,60)+'*':''}\n\n${selection.usePet?'🐾 Pet participando: bônus ativos e *2 de energia por ataque*.':'🛡️ Você foi sem o pet: energia preservada, mas sem os bônus dele.'}\n⏱️ Duração: até o Boss acabar, seu personagem cair ou você usar !pararatacar.\n🥊 Ataque automático: a cada *${selection.target==='event'&&selected?.state?.eventId!==ECLIPSE.id&&selected?.state?.eventId!==NATAL_GUARDIAN.id&&selected?.state?.eventId!==VHARZUN.id?8:10} segundos*\n🧪 Se você cair, o bot tentará usar uma poção automaticamente.\n\nUse *!boss* para acompanhar os alvos.`)
 } else if(['dungeon','masmorra'].includes(cmd)){
 const r=await dungeon(sender)
 if(!r.ok) return await reply(`⏳ Você poderá entrar novamente na dungeon em ${duration(r.remaining)}.`)
