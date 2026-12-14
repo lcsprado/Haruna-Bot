@@ -1,4 +1,4 @@
-import {ARENA_GUARDIANS,ARENA_DAILY_LIMIT,ARENA_PET_ENERGY,arenaLoadout,arenaVirtualJid,arenaQuota,arenaReward} from './v2-arena-policy.js'
+import {ARENA_GUARDIANS,ARENA_DAILY_LIMIT,ARENA_PET_ENERGY,arenaLoadout,arenaBaseStats,arenaVirtualJid,arenaQuota,arenaReward} from './v2-arena-policy.js'
 import {brazilProgressionDay} from './reboot-combat-progression.js'
 import {initPlayerAdmission} from './v2-player-admission.js'
 import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus,awardNatalTimedActivity} from './natal-alpha.js'
@@ -3427,7 +3427,7 @@ export async function getArenaOptions(jid){
    const loadout=arenaLoadout(row.level,difficulty)
    const equipment=Object.fromEntries(['weapon','armor','boots','helmet','shield'].map(slot=>{
      const itemId=loadout[slot]
-     return [slot,itemId?equipmentStatsAtLevel(itemId,loadout.gearLevel,loadout.stars):null]
+     return [slot,itemId?equipmentStatsAtLevel(itemId,loadout.slots[slot].level,loadout.slots[slot].stars):null]
    }))
    return {...loadout,equipment}
  })
@@ -3490,11 +3490,10 @@ const arenaUser=arena?userFor(attackerJid):null
 if(arena&&(!a||!arenaUser))throw Error('Jogador não encontrado.')
 const loadout=arena?arenaLoadout(arenaUser.level,options.arenaDifficulty):null
 const arenaClass=arena?getPlayerClass(loadout.classId):null
-const virtualBase=(attribute,stored)=>Math.max(1,Number(stored||0)-Number(a['class_'+attribute+'_bonus']||0)+Number(arenaClass[attribute]||0))
+const npcBase=arena?arenaBaseStats(loadout.level,arenaClass):null
 const b=arena?{
  jid:defenderJid,class_id:loadout.classId,class_applied:true,
- max_hp:virtualBase('hp',a.max_hp),hp:virtualBase('hp',a.max_hp),
- atk:virtualBase('atk',a.atk),def:virtualBase('def',a.def),spd:virtualBase('spd',a.spd),
+ ...npcBase,hp:npcBase.max_hp,
  weapon_id:loadout.weapon,armor_id:loadout.armor,boot_id:loadout.boots,helmet_id:loadout.helmet,shield_id:loadout.shield
 }:statFor(defenderJid)
 // Somente herói desbloqueado participa. A classe tradicional continua intacta
@@ -3514,11 +3513,11 @@ const bHeroGear=bHero?heroCollabGearBonus(bHero.hero_species,b?.weapon_id,b?.arm
 const aHeroStats=aHero?heroCombatStats(a,aHero.hero_species,aHero.hero_level):null;
 const bHeroStats=bHero?heroCombatStats(b,bHero.hero_species,bHero.hero_level):null;
 const classProgress=(await client.query('SELECT jid,class_id,level FROM player_class_levels WHERE jid=ANY($1::text[])',[ids])).rows;
-const classLevel=st=>arena&&st.jid===defenderJid?Math.min(100,Math.max(1,Number(classProgress.find(p=>p.jid===attackerJid&&p.class_id===a.class_id)?.level||1))):Number(classProgress.find(p=>p.jid===st.jid&&p.class_id===st.class_id)?.level||1);
+const classLevel=st=>arena&&st.jid===defenderJid?loadout.classLevel:Number(classProgress.find(p=>p.jid===st.jid&&p.class_id===st.class_id)?.level||1);
 const aClassStats=!aHero?classCombatStats(a,a.class_id,classLevel(a),Boolean(a.class_applied)):null;
 const bClassStats=!bHero?classCombatStats(b,b.class_id,classLevel(b),Boolean(b.class_applied)):null;
 const au=userFor(attackerJid)
-const bu=arena?{jid:defenderJid,push_name:loadout.name,level:au.level}:userFor(defenderJid)
+const bu=arena?{jid:defenderJid,push_name:loadout.name,level:loadout.level}:userFor(defenderJid)
 assertV2PvpAccess(au?.level,bu?.level)
 const pairVictory=arena?null:await checkV2PvpPair(client,au,bu,{now:new Date(now*1000)})
 const arenaKey=arena?'v2_arena_daily:'+attackerJid:null
@@ -3572,9 +3571,10 @@ return stats
 const aEn=eqEnch(attackerJid,[a.weapon_id,a.armor_id,a.boot_id,a.helmet_id])
 const bEn=eqEnch(defenderJid,[b.weapon_id,b.armor_id,b.boot_id,b.helmet_id])
 if(arena)for(const id of loadout.stones){const stone=STONE_EFFECTS[id];if(stone)bEn[stone[0]]+=stone[1]}
-const eqLevel=(jid,itemId)=>arena&&jid===defenderJid?loadout.gearLevel:Number(levelRows.find(r=>r.jid===jid&&r.item_id===itemId)?.level||1)
+const npcSlot=itemId=>Object.keys(loadout.slots).find(slot=>loadout[slot]===itemId)
+const eqLevel=(jid,itemId)=>arena&&jid===defenderJid?(loadout.slots[npcSlot(itemId)]?.level||1):Number(levelRows.find(r=>r.jid===jid&&r.item_id===itemId)?.level||1)
 const starRows=(await client.query('SELECT jid,item_id,stars,level FROM equipment_star_forges WHERE jid=ANY($1::text[])',[[attackerJid,defenderJid]])).rows
-const starLevel=(jid,itemId)=>{if(arena&&jid===defenderJid)return loadout.stars;const r=starRows.find(x=>x.jid===jid&&x.item_id===itemId);return r&&Number(r.level)===eqLevel(jid,itemId)?Number(r.stars):1}
+const starLevel=(jid,itemId)=>{if(arena&&jid===defenderJid)return loadout.slots[npcSlot(itemId)]?.stars||1;const r=starRows.find(x=>x.jid===jid&&x.item_id===itemId);return r&&Number(r.level)===eqLevel(jid,itemId)?Number(r.stars):1}
 const aeW=a.weapon_id?equipmentStatsAtLevel(a.weapon_id,eqLevel(attackerJid,a.weapon_id),starLevel(attackerJid,a.weapon_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
 const aeA=a.armor_id?equipmentStatsAtLevel(a.armor_id,eqLevel(attackerJid,a.armor_id),starLevel(attackerJid,a.armor_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
 const aeB=a.boot_id?equipmentStatsAtLevel(a.boot_id,eqLevel(attackerJid,a.boot_id),starLevel(attackerJid,a.boot_id)):{atk:0,def:0,hp:0,spd:0,crit:0}
@@ -3781,6 +3781,7 @@ const persistentPvpHp=fighter=>fighter.heroId
   :classPersistentHp(fighter.hp,fighter.maxHp,fighter.heroPersistentMaxHp);
 let winner=pvpWinnerByHealth(A,B)
 let loser=winner===A?B:A
+await recordV2PvpPairVictory(client,pairVictory,attackerJid,winner.jid)
 if(arena){
  const won=winner===A
  const award=arenaReward(options.arenaDifficulty,won)
@@ -3806,7 +3807,6 @@ if(arena){
  const gearHp=Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0)
  return {ok:true,arena:true,won,difficulty:loadout.id,remainingAttempts:quota.remaining-1,petEnergyUsed,mission,winner,loser,reward:award.cash,log,opening,ending,pvpMetrics,roundCount,decidedByLimit,winExp,loseExp:null,winXpGain:Number(winExp?.awardedGain||0),loseXpGain:0,eventMultiplier:1,final:{attackerHp:Number(saved.hp),attackerMaxHp:Number(saved.max_hp)+gearHp,defenderHp:B.hp,defenderMaxHp:B.maxHp,noPotions:true,noRoundLimit:unlimited}}
 }
-await recordV2PvpPairVictory(client,pairVictory,attackerJid,winner.jid)
 if(A.hp>0 && B.hp>0){
 loser.hp=0
 }
