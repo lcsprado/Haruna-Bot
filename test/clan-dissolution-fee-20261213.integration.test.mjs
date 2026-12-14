@@ -43,7 +43,7 @@ test('real disposable PostgreSQL: charge, rollback, concurrency, siege and membe
   await assert.rejects(leave('c',{confirmedClanId:'3'}),/Cerco/)
   assert.equal(await balance('c'),10000000)
   await q("UPDATE alpha_siege_matches SET status='completed'")
-  await assert.rejects(leave('d',{confirmedClanId:'4'}),e=>e.code==='23503')
+  await assert.rejects(leave('d',{confirmedClanId:'4'}),e=>['23503','23001'].includes(e.code)&&/delete_guard_clan_id_fkey/.test(e.message))
   assert.equal(await balance('d'),10000000)
   assert.equal((await q('SELECT 1 FROM clans WHERE id=4')).rowCount,1)
   await assert.rejects(leave('e',{confirmedClanId:'5'}),/outros membros/)
