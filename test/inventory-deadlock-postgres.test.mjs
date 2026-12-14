@@ -102,7 +102,7 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
   assert.ok(!eligible.has('pecados_aldan'));
   await db.query(`
     ALTER TABLE items ADD COLUMN category text;
-    ALTER TABLE stats ADD COLUMN weapon_id text, ADD COLUMN armor_id text, ADD COLUMN shield_id text;
+    ALTER TABLE stats ADD COLUMN weapon_id text, ADD COLUMN armor_id text, ADD COLUMN shield_id text, ADD COLUMN boot_id text, ADD COLUMN helmet_id text;
     CREATE TABLE equipment_upgrades(jid text,item_id text,level int,updated_at bigint,PRIMARY KEY(jid,item_id));
     CREATE TABLE equipment_upgrade_copies(jid text,item_id text,level int,quantity int CHECK(quantity>0),PRIMARY KEY(jid,item_id,level));
     CREATE TABLE equipment_star_forges(jid text,item_id text,stars int,level int,updated_at bigint,PRIMARY KEY(jid,item_id));
@@ -111,6 +111,8 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
     INSERT INTO items(id,name,rarity,price,sellable,category) VALUES
     ('armadura_serafica_20261030','Armadura Seráfica','legendary',0,true,'armor'),
     ('armadura_couro','Armadura de Couro','common',1400,true,'armor'),
+    ('bota_relampago','Bota do Relâmpago','epic',44000,true,'boots'),
+    ('elmo_sentinela_cerco_20261128','Elmo da Sentinela de Ferro','epic',0,true,'helmet'),
     ('essencia_eclipse','Essência do Eclipse','rare',0,true,'material');
   `)
   const armor='armadura_serafica_20261030',shop='armadura_couro';
@@ -135,5 +137,37 @@ test('PostgreSQL isolado: abrir caixas com EXP concorrendo com bloqueios da Raid
   const common=await forgeEquipmentStar(jid,shop,1);
   assert.equal(common.stars,2);assert.equal(common.copies,1);assert.equal(common.materialsSpent,0);
   assert.equal((await db.query('SELECT armor_id FROM stats WHERE jid=$1',[jid])).rows[0].armor_id,armor);
+   // Two max-level boots, one equipped; the equipped principal is preserved.
+   const boot='bota_relampago',helmet='elmo_sentinela_cerco_20261128';
+   for(const id of [boot,helmet])assert.ok(eligible.has(id),id);
+   await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,2),($1,$3,2)',[jid,boot,helmet]);
+   await db.query('INSERT INTO equipment_upgrade_copies VALUES($1,$2,10,2),($1,$3,10,2)',[jid,boot,helmet]);
+   await db.query('UPDATE stats SET boot_id=$2,helmet_id=$3 WHERE jid=$1',[jid,boot,helmet]);
+   await db.query("INSERT INTO equipment_enchantments VALUES($1,$2,'fixture-stone',1,'[4]'::jsonb)",[jid,boot]);
+   let rows=await listStarForgeEquipment(jid);
+   const readyBoot=rows.find(r=>r.item_id===boot);
+   assert.equal(readyBoot.shopStandard,true);assert.equal(readyBoot.needed,0);
+   assert.equal(readyBoot.equipped,true);assert.equal(readyBoot.free,1);assert.equal(readyBoot.canForge,true);
+   // Extra bound copy cannot be consumed alongside an equipped principal.
+   await db.query('INSERT INTO bound_inventory_items VALUES($1,$2,1)',[jid,boot]);
+   assert.equal((await listStarForgeEquipment(jid)).find(r=>r.item_id===boot).canForge,false);
+   await assert.rejects(forgeEquipmentStar(jid,boot,1),/protegida/);
+   assert.equal((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jid,boot])).rows[0].quantity,2);
+   await db.query('DELETE FROM bound_inventory_items WHERE jid=$1 AND item_id=$2',[jid,boot]);
+   const both=await Promise.allSettled([forgeEquipmentStar(jid,boot,1),forgeEquipmentStar(jid,boot,1)]);
+   assert.equal(both.filter(r=>r.status==='fulfilled').length,1);
+   const forgedBoot=both.find(r=>r.status==='fulfilled').value;
+   assert.equal(forgedBoot.stars,2);assert.equal(forgedBoot.copies,1);
+   assert.equal(forgedBoot.materialsSpent,0);assert.equal(forgedBoot.after.level,1);
+   assert.equal(forgedBoot.after.stars,2);assert.ok(forgedBoot.after.spd>=forgedBoot.before.spd);
+   assert.deepEqual(forgedBoot.enchantments[0].upgrade_levels,[4]);
+   assert.equal((await db.query('SELECT boot_id FROM stats WHERE jid=$1',[jid])).rows[0].boot_id,boot);
+   assert.equal((await listStarForgeEquipment(jid)).find(r=>r.item_id===helmet).canForge,false);
+   await db.query("UPDATE inventories SET quantity=30 WHERE jid=$1 AND item_id='essencia_eclipse'",[jid]);
+   const forgedHelmet=await forgeEquipmentStar(jid,helmet,1);
+   assert.equal(forgedHelmet.stars,2);assert.equal(forgedHelmet.copies,1);assert.equal(forgedHelmet.materialsSpent,30);
+   assert.ok(forgedHelmet.after.def>=forgedHelmet.before.def);
+   assert.ok(forgedHelmet.after.hp>=forgedHelmet.before.hp);
+   assert.equal((await db.query('SELECT helmet_id FROM stats WHERE jid=$1',[jid])).rows[0].helmet_id,helmet);
  }finally{Math.random=originalRandom;await db.end()}
 })

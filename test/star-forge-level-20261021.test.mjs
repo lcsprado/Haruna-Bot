@@ -217,16 +217,21 @@ test('V2 epic Raid weapon progression: all 16 weapon IDs, exact caps and no star
 })
 
 
-test('V2 forge catalog covers every allowed weapon and armor, without changing raid and shop origins',()=>{
+test('V2 forge catalog covers weapons, armor, boots and helmets, without changing raid and shop origins',()=>{
  const source=db.slice(db.indexOf('const V2_OTHER_FORGE_TIERS='),db.indexOf('export function equipmentStatsAtLevel('));
  const origins={exterminadora_eclipse:{materialId:'essencia_eclipse'},manto_fenix:{materialId:'escama_vulcanica'},armadura_eclipse:{materialId:'essencia_rei_abissal'},armadura_titan:{materialId:'fragmento_celestial'},excalibur:{materialId:'fragmento_celestial'},armadura_divina:{materialId:'nucleo_alpha_corrompido'}};
- const gear={armadura_serafica_20261030:{category:'armor'},espada_juizo_celestial_20261030:{category:'weapon'},colete_vital:{category:'armor'},armadura_couro:{category:'armor'},pecados_aldan:{category:'weapon'},boot:{category:'boots'},exterminadora_eclipse:{category:'weapon'}};
+ const gear={armadura_serafica_20261030:{category:'armor'},espada_juizo_celestial_20261030:{category:'weapon'},colete_vital:{category:'armor'},armadura_couro:{category:'armor'},pecados_aldan:{category:'weapon'},boot:{category:'boots'},helmet:{category:'helmet'},bota_relampago:{category:'boots'},exterminadora_eclipse:{category:'weapon'}};
  const policy=new Function('EQUIPMENT','RAID_GEAR_FORGE_ORIGINS','SHOP_FORGE5_STATS_IDS','ANTI_CRIT_SHIELDS','classesOnlyRebootEnabled','isRebootCollabItemId',source.replace('export function listForgeEquipmentIds','function listForgeEquipmentIds')+';return {equipmentForgeOrigin,listForgeEquipmentIds}');
- const build=enabled=>policy(gear,origins,new Set(['armadura_couro']),[{id:'shield'}],()=>enabled,id=>id.startsWith('pecados_'));
+ const build=enabled=>policy(gear,origins,new Set(['armadura_couro','bota_relampago']),[{id:'shield'}],()=>enabled,id=>id.startsWith('pecados_'));
  const v2=build(true),v1=build(false);
  for(const id of ['armadura_serafica_20261030','espada_juizo_celestial_20261030','colete_vital','armadura_couro','exterminadora_eclipse','shield'])assert.ok(v2.listForgeEquipmentIds().includes(id),id);
  assert.ok(!v2.listForgeEquipmentIds().includes('pecados_aldan'));
- assert.ok(!v2.listForgeEquipmentIds().includes('boot'));
+ for(const id of ['boot','helmet','bota_relampago'])assert.ok(v2.listForgeEquipmentIds().includes(id),id);
+ assert.equal(v2.equipmentForgeOrigin('boot').materialId,'essencia_eclipse');
+ assert.equal(v2.equipmentForgeOrigin('helmet').materialId,'essencia_eclipse');
+ assert.equal(v2.equipmentForgeOrigin('bota_relampago').shopStandard,true);
+ assert.equal(v1.equipmentForgeOrigin('boot'),null);
+ assert.equal(v1.equipmentForgeOrigin('helmet'),null);
  assert.equal(v2.equipmentForgeOrigin('armadura_serafica_20261030').materialId,'essencia_eclipse');
  assert.equal(v2.equipmentForgeOrigin('colete_vital').materialId,'escama_vulcanica');
  assert.equal(v2.equipmentForgeOrigin('armadura_couro').shopStandard,true);

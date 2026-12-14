@@ -5660,7 +5660,7 @@ ${classesOnlyRebootEnabled()?'*!uparencanto* — aprimora pedras aplicadas do Lv
 ${classesOnlyRebootEnabled()?'*!venderpedras* — venda de pedras livres por raridade ou quantidade\n':''}*!venderrepetidos* — vende equipamentos repetidos e mantém 1 de cada
 *!equipar* — equipa arma ou armadura
 *!uparitem* — melhora arma/armadura do Lv.1 ao Lv.10
-*!forjar* — Forja Estelar de armas, armaduras e escudos (até 5 estrelas)\n*!autoforja* — evolui cópias existentes, funde até onde alcançar e cobra taxa extra após confirmar
+*!forjar* — Forja Estelar de equipamentos (até 5 estrelas)\n*!autoforja* — evolui cópias existentes, funde até onde alcançar e cobra taxa extra após confirmar
 *!forja5* — compra e evolui automaticamente equipamento da loja até ★5 Lv.10 (taxa R$ ${fmt(shopForge5ServiceFee())})
 *!usar* — usa um consumível (incluindo elixires e pergaminhos de XP)
 *!buffxp* — mostra elixir ativo, tempo e itens de XP
@@ -7842,7 +7842,7 @@ const chosen=flow.data
 clearQuickFlow(chat,sender)
 try{
 const result=await forgeEquipmentStar(sender,chosen.itemId,chosen.stars)
-await reply('🌟 *FORJA ESTELAR CONCLUÍDA!*\n\n'+(['armor','shield'].includes(result.category)?'🛡️':'⚔️')+' *'+result.name+'*\n'+
+await reply('🌟 *FORJA ESTELAR CONCLUÍDA!*\n\n'+(result.category==='boots'?'👢':result.category==='helmet'?'🪖':['armor','shield'].includes(result.category)?'🛡️':'⚔️')+' *'+result.name+'*\n'+
 '🌟 *'+forgeStarsIcon(result.stars)+'* • bônus *'+forgeBonusText(result.stars)+'* • ⭐ *Lv.1*\n'+
 '💪 Atributos (Lv.1 + pedras): '+gearStatsText(gearStatsWithEnchants(result.after,result.enchantments,STONES),result.category)+'\n\n'+
 (result.shieldForge?'💰 Gasto: R$ '+fmt(result.cashSpent)+'\n':result.shopStandard?'🧩 Sem custo em fragmentos.\n':'🧩 Gasto: '+result.materialsSpent+'× '+result.origin.materialName+'\n')+
@@ -13249,7 +13249,7 @@ if(need)missing.push(r.shieldForge?'obter '+need+' escudo(s) idêntico(s) comum(
 if(!r.collab&&(r.quantity<2||r.free<1))missing.push('obter cópia extra livre')
 if(r.shieldForge&&Number(r.cash)<r.fee)missing.push('R$ '+fmt(r.fee-Number(r.cash))+' em carteira')
 if(!r.shieldForge&&r.materials<r.needed)missing.push('obter '+(r.needed-r.materials)+' fragmentos')
-result+='*'+(i+1)+'.* '+(['armor','shield'].includes(r.category)?'🛡️':'⚔️')+' *'+r.name+'*\n'
+result+='*'+(i+1)+'.* '+(r.category==='boots'?'👢':r.category==='helmet'?'🪖':['armor','shield'].includes(r.category)?'🛡️':'⚔️')+' *'+r.name+'*\n'
 result+='   🌟 '+forgeStarsIcon(r.stars)+' • bônus '+forgeBonusText(r.stars)+(lvl?' • ⭐ Lv.'+lvl:'')+'\n'
 if(r.stars===5){result+='   🏆 Evolução máxima\n\n';continue}
 if(r.shieldForge){

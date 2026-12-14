@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 14/12 — Forja Estelar V2 para botas e elmos (candidato)
+- Proprietário autorizou corrigir elegibilidade de botas/elmos. Inclui todos os modelos catalogados permitidos no V2 na forja manual e autoforja do inventário; equipamento de loja segue sem fragmentos (Bota do Relâmpago: 2 cópias comuns Lv.10, consome 1, ★2 Lv.1); não-loja segue origem já existente ou fallback de equipamento especial (Essência do Eclipse), mantendo regras de escudos, Raids e collab. Multiplicador V2 passa a valer para botas/elmos estrelados, preservando curva e atributos ao trocar de estrela. Proteção dos cinco slots nas consultas e transações; encantamentos preservados. Web já usa listagem/ação genérica do backend, não requer mudança de assets. !forja5 comercial permanece separado, sem expandir compra automática. Teste de catálogo, regressões de escudo e PostgreSQL descartável para cópias Lv.10, doador protegido, concorrência, encantamentos e elmo com materiais. Base 528e7311, Render #548 live; CI pendente, sem merge, deploy ou escrita produtiva. Próximo: validar CI, conferir PRs simultâneos e publicar apenas mediante autorização.
+
 ## 14/12 — Diagnóstico da Forja Estelar de botas/elmos
 - Confirmado no SHA produtivo ef88e37a: bota_relampago não possui origem elegível; SHOP_FORGE5_STATS_IDS e V2_EXTRA_FORGE_ORIGINS filtram apenas weapon/armor, e listForgeEquipmentIds inclui adicionalmente escudos. Consulta somente leitura confirmou duas cópias comuns Lv.10 sem vínculo no caso relatado. Bloqueio é de catálogo, não de quantidade/nível. A extensão genérica a boots/helmet exige revisar multiplicador de estrelas, proteção dos slots equipados na forja/autoforja, menus WA/Web e testes de transação. Nenhuma mudança funcional ou de dados autorizada nesta consulta; aguarda decisão do proprietário sobre escopo e custos. Render #548 preservado.
 
