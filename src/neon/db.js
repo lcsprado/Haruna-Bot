@@ -1,3 +1,4 @@
+import {initPlayerAdmission} from './v2-player-admission.js'
 import {initNatalStore,natalRuntimeEnabled,natalMultiplier,readNatalIntervals,natalLinearBonus,awardNatalTimedActivity} from './natal-alpha.js'
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from './pvp-equipment-counter-policy.js'
 import {NATAL_NOEL_REINDEER} from './natal-noel-reindeer-v2.js'
@@ -705,6 +706,8 @@ if(classesOnlyRebootEnabled()){
 }
 // As tabelas de pets são criadas por initCommunityPack; reparar só depois.
 if(natalRuntimeEnabled())await initNatalStore(db)
+// Install only on the approved V2 production writer; integration tests use disposable databases explicitly.
+if(rebootDatabaseTarget.cutover)await initPlayerAdmission(db)
 }
 const recentEnsureUsers=createRecentEnsureCache()
 export async function ensureUser(jid, pushName='') {

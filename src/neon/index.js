@@ -1,3 +1,4 @@
+import {readPlayerAdmission,setPlayerAdmissionLimit} from './v2-player-admission.js'
 import {VHARZUN,VHARZUN_PHASES,vharzunSchedule,vharzunAvailable,vharzunBulletinDue,vharzunPrivateNotice} from './vharzun-v2.js'
 import {handleNatalCommand} from './natal-alpha-menu.js'
 import {potionHpReceipt} from './potion-hp-receipt.js'
@@ -1299,6 +1300,7 @@ await reply(
 5️⃣ 🩺 Diagnóstico
 6️⃣ 🆘 Chamados de suporte
 7️⃣ 🎪 Central de Eventos (Owner)
+${classesOnlyRebootEnabled()&&!chat.endsWith('@g.us')?'8️⃣ 👥 Controle de vagas\n':''}
 🌘 Boss de Evento: automático toda *sexta às 19:00* • controles: *!eventoboss desativar* / *status*
 🔥 Evento 2x: *!eventodobro* (20 min) • *!eventodobro 30* • *!eventodobro off*
 0️⃣ Sair
@@ -5873,6 +5875,7 @@ await reply(
 5️⃣ 🩺 Diagnóstico
 6️⃣ 🆘 Chamados de suporte
 7️⃣ 🎪 Central de Eventos (Owner)
+${classesOnlyRebootEnabled()&&!chat.endsWith('@g.us')?'8️⃣ 👥 Controle de vagas\n':''}
 🔥 Evento 2x: *!eventodobro* (20 min) • *!eventodobro off*
 0️⃣ Sair
 _Responda apenas com o número._`
@@ -6623,6 +6626,12 @@ if(input==='3') return await adminOrdersMenu(),true
 if(input==='4') return await adminSettingsMenu(),true
 if(input==='6') return await adminSupportMenu(),true
 if(input==='7') return await adminEventsMenu(),true
+if(input==='8'&&privateV2Admin){
+ const status=await readPlayerAdmission(db)
+ setQuickFlow(chat,sender,'admin_admission',{},5*60*1000)
+ await reply('👥 *CONTROLE DE VAGAS — GLOBAL*\n\nCadastrados: *'+status.registered+'/'+status.limit+'*\nVagas disponíveis: *'+status.available+'*\n\nPara alterar, digite *limite 15* (ou outro número).\n9️⃣ Voltar\n0️⃣ Sair')
+ return true
+}
 if(input==='5'){
 const age=(ts)=>ts?Math.max(0,Math.floor((Date.now()-ts)/1000)):null
 const lastUpsert=age(trevoHealth.lastUpsertAt)
@@ -6640,10 +6649,19 @@ Processo ativo há: *${Math.floor(process.uptime()/60)} min*
 setQuickFlow(chat,sender,'admin_diag',{},5*60*1000)
 return true
 }
-await reply('👑 Escolha uma opção de *1 a 7* ou *0* para sair.')
+await reply(privateV2Admin?'👑 Escolha uma opção de *1 a 8* ou *0* para sair.':'👑 Escolha uma opção de *1 a 7* ou *0* para sair.')
 return true
 }
 
+if(flow.stage==='admin_admission'){
+ if(!privateV2Admin){clearQuickFlow(chat,sender);return true}
+ if(input==='9')return await adminMainMenu(),true
+ const m=input.match(/^limite\s+(\d+)$/)
+ if(!m){await reply('Digite *limite 15* (ou outro número inteiro), ou *9* para voltar.');return true}
+ const status=await setPlayerAdmissionLimit(db,Number(m[1]))
+ await reply('✅ Limite global atualizado: *'+status.registered+'/'+status.limit+'* contas. Vagas livres: *'+status.available+'*. Nenhuma conta removida.')
+ return true
+}
 if(flow.stage==='admin_events'){
   if(input==='9')return await adminMoreEventsMenu(),true
   const type=ownerEventKeys[Number(input)-1]
