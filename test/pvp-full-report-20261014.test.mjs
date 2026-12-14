@@ -134,7 +134,8 @@ test('V2 compacto limita histórico longo sem reduzir total de dano',()=>{
  assert.match(msg,/5\.000 dano efetivo/)
  assert.match(msg,/Rodada 50/)
  assert.doesNotMatch(msg,/Rodada 25\*/)
- assert.equal(app.split('formatCompactPvpBattleReport(r)').length-1,2)
+ assert.equal(app.split('formatCompactPvpBattleReport(r)').length-1,3)
+ assert.match(app,/formatCompactPvpBattleReport\(r\)\.replace\('DUELO ALPHA','ARENA ALPHA'\)/)
 })
 
 test('V2 restaura azul/vermelho e golpes cronológicos sem blocos de código',()=>{
