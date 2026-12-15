@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 15/12 — Proteção individual de roleta (em validação)
+- Proprietário solicitou limite exclusivo de 3 apostas por dia e R$50.000 por aposta (R$150.000 de volume diário), reinício à meia-noite BRT, abrangendo individual/coletiva, Web/WhatsApp. Conta canônica definida por variável privada de runtime, sem identificador no Git. Contagem dos débitos reais do dia, inclusive anteriores à ativação, protegida pelo lock transacional existente; demais jogadores e regras preservados. Testes adicionados de teto, cotas, virada e saldo insuficiente. HEAD inicial df83c515; branch fix/individual-roulette-daily-limit-20261215. Sem implantação ou alteração de saldo nesta etapa.
+
 ## 15/12 — Análise de impacto econômico da roleta individual
 - Consulta somente leitura ao banco V2, com segregação de débitos minigame_stake e créditos minigame (note roleta), agregação por dia BRT e comparação com renda de trabalho e gastos de progressão. Verificação do código roulette no SHA produtivo #552 94af16b7, que debita antes de creditar o prêmio integral. Há registros históricos de prêmio sem débito correspondente no mesmo dia; portanto os números são fluxos registrados, não histórico completo garantido de apostas nem diagnóstico comportamental. Nenhum dado privado de jogador registrado nesta documentação. Sem alteração funcional, saldo, regras, testes de escrita ou deploy. HEAD inicial 36bd8a53. Recomenda-se separar moeda de apostas da moeda de progressão se aprovado.
 

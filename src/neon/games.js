@@ -269,10 +269,21 @@ async function refundExpiredGameV2(c,chat,type,state){
 
 // Cota por jogador, compartilhada entre grupos, privado e Web, sem tabela nova.
 // O bloqueio transacional do próprio jogo impede duas apostas simultâneas de furar o teto.
-async function consumeRouletteAttemptV2(client,jid,now=Date.now()){
+async function consumeRouletteAttemptV2(client,jid,amount,now=Date.now()){
   if(!rebootEconomyEnabled())return;
   const key='roulette-hourly-v2';
   const state=await loadGame(client,jid,key);
+  // Individual protection: canonical account configured privately in the runtime.
+  // Existing shared transaction lock serializes solo/group and WA/Web requests.
+  const restrictedJid=String(process.env.ALPHA_ROULETTE_RESTRICTED_JID||'').trim();
+  if(restrictedJid && restrictedJid===String(jid)){
+    if(amount>50000)throw new Error('Roleta: seu limite individual é R$ 50.000 por aposta.');
+    const {rows}=await client.query(
+      "SELECT COUNT(*)::int AS attempts FROM transactions WHERE from_jid=$1 AND type='minigame_stake' AND note IN ('roleta','roleta-coletiva') AND created_at >= EXTRACT(EPOCH FROM (date_trunc('day',to_timestamp($2::double precision/1000.0) AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')) AND created_at < EXTRACT(EPOCH FROM ((date_trunc('day',to_timestamp($2::double precision/1000.0) AT TIME ZONE 'America/Sao_Paulo')+interval '1 day') AT TIME ZONE 'America/Sao_Paulo'))",
+      [jid,now]
+    );
+    if(Number(rows[0]?.attempts||0)>=3)throw new Error('Roleta: você atingiu seu limite individual de 3 apostas por dia. Novas tentativas à meia-noite (Brasília).');
+  }
   const attempts=(Array.isArray(state?.attempts)?state.attempts:[])
     .map(Number).filter(ts=>Number.isFinite(ts)&&ts<=now&&ts>now-V2_ROULETTE.rollingWindowMs);
   if(attempts.length>=V2_ROULETTE.maxRoundsPerHour){
@@ -299,7 +310,7 @@ export async function roulette(jid,amount,choice,chat=null){
   await ensureUser(jid)
 
   return tx(async c=>{
-    await consumeRouletteAttemptV2(c,jid)
+    await consumeRouletteAttemptV2(c,jid,amount)
     await debitRouletteV2(c,jid,amount,'roleta')
     const n=Math.floor(Math.random()*37)
     const redNumbers=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
@@ -327,7 +338,7 @@ export async function createGroupRoulette(chat,host,amount,choice){
     const old=await loadGame(c,chat,'roulette_group')
     if(old && Number(old.expiresAt||0)>Date.now()) throw new Error('Já existe uma roleta coletiva aberta neste grupo.')
     await refundExpiredGameV2(c,chat,'roulette_group',old)
-    await consumeRouletteAttemptV2(c,host)
+    await consumeRouletteAttemptV2(c,host,amount)
     await debitRouletteV2(c,host,amount,'roleta-coletiva')
     const state={host,players:{[host]:{amount,choice}},expiresAt:Date.now()+120000}
     await saveGame(c,chat,'roulette_group',state)
@@ -346,7 +357,7 @@ export async function joinGroupRoulette(chat,jid,amount,choice){
     if(await refundExpiredGameV2(c,chat,'roulette_group',state)) return {v2ExpiredRefund:true}
     if(!state || Number(state.expiresAt||0)<Date.now()) throw new Error('Não existe roleta coletiva aberta.')
     if(state.players?.[jid]) throw new Error('Você já entrou nesta rodada.')
-    await consumeRouletteAttemptV2(c,jid)
+    await consumeRouletteAttemptV2(c,jid,amount)
     await debitRouletteV2(c,jid,amount,'roleta-coletiva')
     state.players={...(state.players||{}),[jid]:{amount,choice}}
     await saveGame(c,chat,'roulette_group',state)
