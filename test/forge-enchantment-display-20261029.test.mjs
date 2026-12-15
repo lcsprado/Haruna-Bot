@@ -13,7 +13,7 @@ test('forja Lv.10 -> Lv.1 mostra os encantamentos com atributos da nova base',()
   const original={atk:200,def:0,spd:0,crit:.05}
   const after={atk:80,def:0,spd:0,crit:.02}
   const rows=[{stone_id:'forca',quantity:2},{stone_id:'precisao',quantity:1},{stone_id:'furia',quantity:1}]
-  assert.deepEqual(gearStatsWithEnchants(after,rows,stones),{atk:90,def:0,spd:0,crit:.03})
+  assert.deepEqual(gearStatsWithEnchants(after,rows,stones),{atk:90,def:0,spd:0,crit:.03,damage:.02})
   assert.equal(after.atk,80)
   assert.equal(original.atk,200)
 })
