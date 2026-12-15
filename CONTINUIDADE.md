@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 15/12 — Diagnóstico de contagem Natal/RaidLote na virada
+- Consulta somente leitura em alpha_prod_v2 e código efetivo Render #549 ce761078 confirmaram que o lote noturno relatado era Lv60, não Lv50–55; as vitórias estão persistidas nos dois dias, mas Lv60+ exige modalidade manual. Nenhuma vitória automática Lv50–55 elegível ausente foi identificada no caso. Recibos do dia anterior conferidos por modalidade/nível. Política vigente: Lv30–40 lote (25), Lv50–55 lote em dias ímpares/manual em pares (10), Lv60+ manual (5); data de conclusão em Brasília. HEAD inicial 0eedbbc2, nove commits apenas documentais acima do deploy, autoDeploy Render desligado. Sem mudança funcional, compensação, testes de escrita ou deploy manual. Próximo: somente se proprietário aprovar, avaliar alteração geral de elegibilidade de níveis superiores, sem dupla contagem ou retroatividade implícita.
+
 ## 14/12 — Diagnóstico PIX para o próprio bot
 - Relato de PIX após recusa correta de !compare contra a menção ao bot. SHA produtivo ce761078: compare usa arenaOwnMention e existência de conta; resolvePixRecipient valida somente sufixo canônico e transfer chama ensureUser no destinatário, sem excluir o bot. Consulta somente leitura confirmou transferência de R$2.000 com taxa R$40, conta destinatária antiga sem nome Lv.1, dois PIX recebidos somando R$6.767, nenhuma saída. Não houve criação de conta neste PIX; falha de elegibilidade anterior ao comparativo. Recomenda-se bloquear identidade própria do bot (menção bruta/canônica/aliases) e destinatários não admitidos, nos fluxos direto e interativo e na camada de transação quando possível, auditar outros comandos financeiros e tratar estorno com autorização e trilha idempotente. Nenhuma alteração de código, saldo ou conta executada nesta análise. Render #549 preservado.
 
