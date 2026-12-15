@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 15/12 — Diagnóstico de ajuste administrativo de pet e Web
+- Consulta somente leitura ao banco V2 e código efetivo #549 ce761078: pet relatado permanece Lv1/XP0 em pet_collection, sem recibo de ajuste para a espécie; operação administrativa recente registrada para outra espécie Lv100. A Web consulta listPets e responde no-store. Menu atual pagina 15 por vez, seleciona IDs da página e exibe nome na prévia e recibo. Não foi possível comprovar erro de seleção ou reproduzir sessão autenticada; orientar nova seleção e conferência nominal antes de confirmar, sem presumir falha de cache ou alterar outro pet. HEAD inicial 42cea4cc. Nenhuma escrita no banco, ajuste, mudança funcional ou deploy manual.
+
 ## 15/12 — Comparação de armaduras lendárias na Forja II
 - Consulta somente leitura em produção e cálculo pelas funções equipmentStatsAtLevel, equipmentGrowthMultiplier e stoneRowValue do SHA live #549 ce761078. Comparação da Seráfica ★2 Lv1/Lv10 com Couraça do Eclipse Real ★1 Lv10, incluindo encantamentos existentes: vantagem em DEF e crítico, menor HP fixo; bônus percentual de DEF aplicado ao personagem, não apenas à peça. Confirmado que a forja ainda não foi executada; cenário hipotético. HEAD inicial 3eebfedf. Nenhuma troca, forja, consumo, alteração de saldo ou deploy; diagnóstico exclusivamente documental.
 
