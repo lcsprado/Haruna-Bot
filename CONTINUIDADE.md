@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 15/12 — Validação de aprimoramento da Seráfica Forja II
+- Consulta somente leitura em produção confirmou forja ★2 Lv10, recibos de forja e upgrade Lv1–10 coerentes com custo lendário V2 de 6.000 vezes a soma dos níveis 1–9, cópia e materiais previstos e encantamentos preservados. Atributos do aviso correspondem à curva V2 e aos níveis das pedras; apresentação DEF exibe precisão excessiva (três casas decimais), sem erro numérico. Render #549 ce761078 live, HEAD inicial e8f446f8. Sem troca de equipamento, escrita no banco, alteração funcional ou deploy.
+
 ## 15/12 — Diagnóstico de ajuste administrativo de pet e Web
 - Consulta somente leitura ao banco V2 e código efetivo #549 ce761078: pet relatado permanece Lv1/XP0 em pet_collection, sem recibo de ajuste para a espécie; operação administrativa recente registrada para outra espécie Lv100. A Web consulta listPets e responde no-store. Menu atual pagina 15 por vez, seleciona IDs da página e exibe nome na prévia e recibo. Não foi possível comprovar erro de seleção ou reproduzir sessão autenticada; orientar nova seleção e conferência nominal antes de confirmar, sem presumir falha de cache ou alterar outro pet. HEAD inicial 42cea4cc. Nenhuma escrita no banco, ajuste, mudança funcional ou deploy manual.
 
