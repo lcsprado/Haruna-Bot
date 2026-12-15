@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 15/12 — PR #553 publicado: proteção individual da roleta
+- Solicitado pelo proprietário: 3 apostas por dia de Brasília e teto de R$50.000 por aposta (volume máximo R$150.000/dia). Conta canônica configurada privadamente no runtime, sem identificador no Git; roleta solo/coletiva e WA/Web compartilham a contagem transacional dos débitos reais do dia, incluindo os anteriores à ativação. Demais regras e jogadores preservados. Candidato 694a405d2942c3d83759258aec73cb69c84dca92: 34 checks success, 1 skipped, zero falhas; suíte estendida 1908 pass, 29 skipped; testes específicos e estornos 10/10. Squash 9d565ec766b5a3b7ebc4fab3f3c89834a5ae654f, árvore idêntica ao candidato. Configuração privada registrada no Render; deploy dep-dcgsc2ifngtc738mb63g live às 19:58:51 BRT, banco V2 e lock confirmados, WA autenticado às 19:59:24. Web usa o mesmo backend, sem necessidade de alteração ou deploy do frontend. Um RaidLote ativo permaneceu persistido; avanço pós-reconexão ainda não validado. Sem teste por aposta real na conta, alteração de saldo ou inventário. Rollback: Render dep-dcgrgbdbedkc73ca9nq0 (#552); restaurar configuração individual somente se necessário.
+
 ## 15/12 — Proteção individual de roleta (em validação)
 - Proprietário solicitou limite exclusivo de 3 apostas por dia e R$50.000 por aposta (R$150.000 de volume diário), reinício à meia-noite BRT, abrangendo individual/coletiva, Web/WhatsApp. Conta canônica definida por variável privada de runtime, sem identificador no Git. Contagem dos débitos reais do dia, inclusive anteriores à ativação, protegida pelo lock transacional existente; demais jogadores e regras preservados. Testes adicionados de teto, cotas, virada e saldo insuficiente. HEAD inicial df83c515; branch fix/individual-roulette-daily-limit-20261215. Sem implantação ou alteração de saldo nesta etapa.
 
