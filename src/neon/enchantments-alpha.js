@@ -172,7 +172,7 @@ const statDescriptions={
   atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],
   spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual']
 }
-const statValue=(key,value)=>fmtBonus((isPercentageStoneStat(key)?100:1)*Number(value||0))+(isPercentageStoneStat(key)?'%':'')
+const statValue=(key,value)=>isPercentageStoneStat(key)?fmtBonus(100*Number(value||0))+'%':fm(Math.round(Number(value||0)))
 function equipmentStatLine(stats){
   return Object.entries(statDescriptions)
     .filter(([key])=>Math.abs(Number(stats?.[key]||0))>1e-8)

@@ -4735,7 +4735,7 @@ return [primary,...Object.keys(EQUIPMENT_BONUS_FIELDS).filter(key=>key!==primary
 }
 const gearStatValue=(key,value)=>{
 const n=Number(value||0)
-return ['crit','critResist','critGuard','atkPct','defPct','hpPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(n)
+return ['crit','critResist','critGuard','atkPct','defPct','hpPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(Math.round(n))
 }
 const gearStatsText=(stats,category)=>{
 const keys=gearStatKeys(category)

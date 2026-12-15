@@ -21,15 +21,15 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
  const list=async(target,action,offset=0)=>{
   const all=action==='grant'?await ops.grantChoices(ctx,target):await ops.readPets(ctx,target)
   const page=all.slice(offset,offset+ADMIN_PET_PAGE)
-  set('admin_v2_pet_select',{target,action,offset,ids:page.map(p=>action==='grant'?p.species:Number(p.id)),more:all.length>offset+ADMIN_PET_PAGE})
-  await reply('🐾 *SELECIONE '+(action==='grant'?'UM PET PARA CONCEDER':'OS PETS')+'*\n\n'+(page.map((p,i)=>(i+1)+'. '+adminName(p.name)+(action==='grant'?' — Raid '+p.raidLevel:' — Nv. '+p.level+(p.away?' 🔒 expedição':'')+(p.active?' ⭐ ativo':''))).join('\n')||'Nenhum pet disponível.')+'\n\n'+(action==='grant'?'Escolha um número.':'Envie um ou vários números (ex.: 1 2 3), ou TODOS para a página.')+(offset?'\nANT — página anterior':'')+(all.length>offset+ADMIN_PET_PAGE?'\nPROX — próxima página':'')+'\nVOLTAR — ações de pets\n0 — Sair')
+  set('admin_v2_pet_select',{target,action,offset,ids:page.map(p=>action==='grant'?p.species:Number(p.id)),allIds:action==='grant'?[]:all.map(p=>Number(p.id)),more:all.length>offset+ADMIN_PET_PAGE})
+  await reply('🐾 *SELECIONE '+(action==='grant'?'UM PET PARA CONCEDER':'OS PETS')+'*\n\n'+(page.map((p,i)=>(i+1)+'. '+adminName(p.name)+(action==='grant'?' — Raid '+p.raidLevel:' — Nv. '+p.level+(p.away?' 🔒 expedição':'')+(p.active?' ⭐ ativo':''))).join('\n')||'Nenhum pet disponível.')+'\n\n'+(action==='grant'?'Escolha um número.':'Envie um ou vários números (ex.: 1 2 3).\nTODOS — coleção inteira ('+all.length+' pets)\nPAGINA — somente esta página ('+page.length+' pets)')+(offset?'\nANT — página anterior':'')+(all.length>offset+ADMIN_PET_PAGE?'\nPROX — próxima página':'')+'\nVOLTAR — ações de pets\n0 — Sair')
  }
  const confirm=async(target,action,ids,value)=>{
   const p=await ops.getPlayer(ctx,target)
   const expected=await ops.preview(ctx,target,action,ids,value)
   set('admin_v2_pet_confirm',{target,action,ids,value,expected,key:randomUUID()})
   const lines=expected.map(x=>x.next?x.name+': Nv. '+x.level+' → '+x.next.level+' | XP '+x.xp+' → '+x.next.xp+' | HP '+x.hp+' → '+x.next.hp+' | Energia '+x.energy+' → '+x.next.energy:x.name+' — novo pet Nv. '+x.level)
-  await reply('⚠️ *CONFIRMAR AJUSTE DE PETS*\nJogador: *'+adminName(p.push_name)+'*\n\n'+lines.join('\n')+'\n\n1️⃣ Confirmar\n2️⃣ Cancelar')
+  await reply('⚠️ *CONFIRMAR AJUSTE DE PETS*\nJogador: *'+adminName(p.push_name)+'*\nPets selecionados: '+expected.length+'\n\n'+lines.join('\n')+'\n\n1️⃣ Confirmar\n2️⃣ Cancelar')
  }
  const missions=async(target)=>{
   const r=await ops.missions(ctx,target)
@@ -107,8 +107,11 @@ export function createAdminV2Menu({ops,ctx,setFlow,clearFlow,reply,mainMenu}){
      if(!n){await reply('Escolha um pet pelo número.');return true}
      return await confirm(target,action,[],ids[n-1]),true
     }
-    const selected=adminPetSelection(input,ids)
-    if(!selected){await reply('Selecione os pets pelo número ou TODOS.');return true}
+    const isAll=input==='todos'
+    if(isAll&&!Array.isArray(flow.data.allIds)){await reply('Abra !admin novamente para selecionar a coleção inteira.');return true}
+    const selected=isAll?adminPetSelection('todos',flow.data.allIds):adminPetSelection(['pagina','página'].includes(input)?'todos':input,ids)
+    if(!selected){await reply('Selecione pelo número, TODOS ou PAGINA.');return true}
+    if(selected.length>100){await reply('Limite de 100 pets por ajuste. Selecione por página.');return true}
     if(action==='restore')return await confirm(target,action,selected,null),true
     set('admin_v2_pet_value',{target,action,ids:selected})
     await reply(action==='level'?'Digite o nível desejado (1 a 100).':'Digite o XP a adicionar (1 a 9900).')

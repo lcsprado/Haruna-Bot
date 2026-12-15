@@ -102,3 +102,16 @@ test('admin pets: PostgreSQL isolado — seleção de conta, espelho, atomicidad
   await db.end()
  }
 })
+
+
+test('admin menu: TODOS cobre coleção inteira, PAGINA cobre apenas a página e exige confirmação',async()=>{
+ let flow,applied=0
+ const msgs=[],pets=Array.from({length:23},(_,i)=>({...p,id:i+1,name:'Pet '+(i+1)}))
+ const ops={getPlayer:async()=>({jid:other,push_name:'Outro',level:9}),readPets:async()=>pets,preview:async(c,jid,a,ids,v)=>pets.filter(x=>ids.includes(x.id)).map(x=>({...x,next:adminPetPlan(x,a,v,deps)})),apply:async(c,jid,a,ids,v,expected)=>{applied++;assert.equal(ids.length,23);return {changes:expected.map(x=>({...x,...x.next}))}}}
+ const menu=createAdminV2Menu({ops,ctx,setFlow:(stage,data)=>flow={stage,data},clearFlow:()=>flow=null,reply:async s=>msgs.push(s),mainMenu:async()=>{}})
+ await menu.pet(other);await menu.handle(flow,'1');assert.match(msgs.at(-1),/coleção inteira \\(23 pets\\)/)
+ await menu.handle(flow,'prox');await menu.handle(flow,'pagina');assert.deepEqual(flow.data.ids,[16,17,18,19,20,21,22,23])
+ await menu.pet(other);await menu.handle(flow,'1');await menu.handle(flow,'todos');assert.equal(flow.data.ids.length,23)
+ await menu.handle(flow,'100');assert.equal(applied,0);assert.match(msgs.at(-1),/Pets selecionados: 23/);assert.match(msgs.at(-1),/Pet 23: Nv. 11 → 100/)
+ await menu.handle(flow,'1');assert.equal(applied,1)
+})
