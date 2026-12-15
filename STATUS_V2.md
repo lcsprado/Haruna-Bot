@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 15/12 — Comparação de armaduras lendárias na Forja II
+- Consulta somente leitura em produção e cálculo pelas funções equipmentStatsAtLevel, equipmentGrowthMultiplier e stoneRowValue do SHA live #549 ce761078. Comparação da Seráfica ★2 Lv1/Lv10 com Couraça do Eclipse Real ★1 Lv10, incluindo encantamentos existentes: vantagem em DEF e crítico, menor HP fixo; bônus percentual de DEF aplicado ao personagem, não apenas à peça. Confirmado que a forja ainda não foi executada; cenário hipotético. HEAD inicial 3eebfedf. Nenhuma troca, forja, consumo, alteração de saldo ou deploy; diagnóstico exclusivamente documental.
+
 ## 15/12 — Auditoria de saída de pedras de Vitalidade
 - Consulta somente leitura no banco V2: histórico de mineração e transações sale_batch reconciliado integralmente para o caso relatado; quantidades obtidas coincidem com vendas registradas, sem Vitalidade livre/aplicada ou recibo de quebra dessa família. Não há evidência de desaparecimento por falha; não é possível inferir pelo recibo se a seleção do lote foi intencional. Render #549 ce761078 live, HEAD inicial 390334a6. Sem alteração de inventário, saldo, regra ou deploy. Próximo: se aprovado, avaliar proteção opcional de famílias percentuais nos atalhos de venda em lote.
 
