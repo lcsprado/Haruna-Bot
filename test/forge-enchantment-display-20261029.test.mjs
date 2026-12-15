@@ -38,3 +38,12 @@ test('mensagens de WhatsApp exibem base e encantamentos juntos',()=>{
   assert.match(source,/gearStatsWithEnchants\(result\.after,result\.enchantments,STONES\)/)
   assert.match(source,/gearStatsWithEnchants\(r\.stats,r\.enchantments,STONES\)/)
 })
+
+
+test('apresentação fixa usa inteiro apenas na saída, preservando os percentuais',()=>{
+ const src=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
+ const web=readFileSync(new URL('../web/app.js',import.meta.url),'utf8')
+ assert.ok(src.includes(':fmt(Math.round(n))'))
+ assert.ok(web.includes('statInt(stats.def)'))
+ assert.ok(web.includes('maximumFractionDigits:2'))
+})

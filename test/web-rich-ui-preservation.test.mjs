@@ -155,7 +155,13 @@ test('Inventário exibe atributos reais de cada cópia sem confundir o nível ba
   assert.ok(db.includes('stats:equipmentStatsAtLevel(r.item_id,t.level,t.stars||1)'));
   assert.ok(ui.includes('Atributos-base (Lv.1)'));
   const markupSource=ui.slice(ui.indexOf('function inventoryLeveledStatsMarkup('),ui.indexOf('function inventorySaleLimit('));
-  const markup=new Function('num',markupSource+';return inventoryLeveledStatsMarkup')(String);
+  const statIntSource=ui.match(/^const statInt = .*;$/m)?.[0];
+  assert.ok(statIntSource);
+  const markup=new Function('num',statIntSource+'\n'+markupSource+';return inventoryLeveledStatsMarkup')(String);
+  const sample=markup({category:'armor',equipment_stats:{level:10,def:478.222,hp:858,crit:.052}},true);
+  assert.match(sample,/478 DEF/);
+  assert.doesNotMatch(sample,/478[.,]222/);
+  assert.match(sample,/5,2% CRIT/);
   assert.match(markup(copies.equipped[0],true),/Lv\.10.*128 ATK/);
   assert.match(markup(copies.available.find(c=>c.equipment_level===5)),/Lv\.5.*78 ATK/);
 });

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {STONE_UPGRADE_RATES,stoneLevels,stoneLevelValue,stoneRowValue,stoneUpgradeQuote,stoneUpgradeOutcome,stoneUpgradeGroupNotice} from '../src/neon/stone-upgrade-policy.js'
+import {STONE_UPGRADE_RATES,stoneLevels,stoneLevelValue,stoneRowValue,stoneUpgradeQuote,stoneUpgradeOutcome,stoneUpgradeGroupNotice,stoneLevelLabel} from '../src/neon/stone-upgrade-policy.js'
 import {STONES} from '../src/neon/enchantment-stones-catalog.js'
 import {gearStatsWithEnchants} from '../src/neon/equipment-enchant-view.js'
 test('todas as faixas têm exatamente as chances aprovadas e custo crescente',()=>{
@@ -64,4 +64,11 @@ test('Web aplica sob identidade autenticada, snapshot e recibo transacional; int
  assert.ok(web.includes('data-enchant-apply'))
  assert.ok(web.includes('slots ocupados'))
  assert.ok(web.includes('será perdida definitivamente'))
+})
+
+
+test('bônus fixos são apresentados como inteiros sem arredondar o cálculo; percentuais mantêm precisão',()=>{
+ assert.equal(stoneLevelLabel(STONES.pedra_fortaleza_lendaria_alpha,5),'+41 DEF')
+ assert.equal(stoneLevelLabel(STONES.pedra_protecao_rara_alpha,4),'+2,27 % DEF')
+ assert.ok(Math.abs(stoneLevelValue(35,5)-41.2222222222)<1e-8)
 })
