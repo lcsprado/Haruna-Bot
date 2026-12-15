@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261214-arena-v2';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261215-integer-stats-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261214-arena-v2';
+const WEB_ASSET_ID='alpha-web-reboot-20261215-integer-stats-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -807,6 +807,7 @@ const esc = value => String(value == null ? '' : value)
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money = value => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(Number(value||0));
 const num = value => Number(value||0).toLocaleString('pt-BR');
+const statInt = value => num(Math.round(Number(value||0)));
 const pct = value => Math.max(0,Math.min(100,Number(value||0)));
 const rarityClass = r => 'rarity-' + String(r||'common').toLowerCase();
 const titleCase = s => String(s||'').replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase());
@@ -2163,7 +2164,7 @@ function duelGearProtection(p){
 function equipmentBonusMarkup(){
   const p=ui.data?.combatProfile||{};
   const specs=[['equipment_hp','❤️ HP'],['equipment_atk','⚔️ ATK'],['equipment_def','🛡️ DEF'],['equipment_spd','💨 SPD'],['equipment_crit','⚡ CRIT']];
-  const values=specs.filter(([field])=>p[field]!=null).map(([field,label])=>'<span>'+label+' '+(field==='equipment_crit'?num(Number(p[field])*100)+'%':(Number(p[field])>=0?'+':'')+num(p[field]))+'</span>');
+  const values=specs.filter(([field])=>p[field]!=null).map(([field,label])=>'<span>'+label+' '+(field==='equipment_crit'?num(Number(p[field])*100)+'%':(Number(p[field])>=0?'+':'')+statInt(p[field]))+'</span>');
   const percent=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v||0)*100);
   if(Number(p.enchant_damage)>0)values.push('<span>💥 +'+percent(p.enchant_damage)+'% dano</span>');
   if(Number(p.attack_pct_bonus)>0)values.push('<span>⚔️ +'+percent(p.attack_pct_bonus)+'% ATK (multiplicador)</span>');
@@ -2185,10 +2186,10 @@ function inventoryLeveledStatsMarkup(item,equippedCopy=false){
   const stats=item?.equipment_stats;
   if(!stats||!['weapon','armor','boots','helmet','shield'].includes(String(item?.category||''))) return '';
   const parts=[];
-  if(Number(stats.atk)>0) parts.push('⚔️ +'+num(stats.atk)+' ATK');
-  if(Number(stats.def)>0) parts.push('🛡️ +'+num(stats.def)+' DEF');
-  if(Number(stats.hp)>0) parts.push('❤️ +'+num(stats.hp)+' HP');
-  if(Number(stats.spd)>0) parts.push('💨 +'+num(stats.spd)+' VEL');
+  if(Number(stats.atk)>0) parts.push('⚔️ +'+statInt(stats.atk)+' ATK');
+  if(Number(stats.def)>0) parts.push('🛡️ +'+statInt(stats.def)+' DEF');
+  if(Number(stats.hp)>0) parts.push('❤️ +'+statInt(stats.hp)+' HP');
+  if(Number(stats.spd)>0) parts.push('💨 +'+statInt(stats.spd)+' VEL');
   if(Number(stats.crit)>0) parts.push('🎯 +'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.crit)*100)+'% CRIT');
   if(Number(stats.critResist)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critResist)*100)+' p.p. CRIT inimigo');
   if(Number(stats.critGuard)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critGuard)*100)+'% bônus dano crítico');
