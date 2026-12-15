@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 15/12 — Consulta de compatibilidade das pedras de encantamento
+- Código efetivo Render #549 ce761078 e consulta somente leitura confirmam filtro por categoria: armadura aceita Fortaleza, Proteção e Vitalidade; arma aceita Força, Precisão, Fúria e Potência; elmo aceita Fortaleza, Precisão, Proteção e Vitalidade; botas aceitam Agilidade. Limites por modelo: três slots, dos quais no máximo dois percentuais; substituição por raridade superior da mesma família sujeita à regra existente. Catálogo e inventário individual consultados sem registrar dados privados. Não constatada falha na regra de compatibilidade; número exibido de opções relatado não reproduzido em sessão autenticada. HEAD inicial 0ba90693, dez commits exclusivamente documentais acima do SHA live. Sem alteração funcional, inventário, encantamento, testes de escrita ou deploy manual.
+
 ## 15/12 — Diagnóstico de contagem Natal/RaidLote na virada
 - Consulta somente leitura em alpha_prod_v2 e código efetivo Render #549 ce761078 confirmaram que o lote noturno relatado era Lv60, não Lv50–55; as vitórias estão persistidas nos dois dias, mas Lv60+ exige modalidade manual. Nenhuma vitória automática Lv50–55 elegível ausente foi identificada no caso. Recibos do dia anterior conferidos por modalidade/nível. Política vigente: Lv30–40 lote (25), Lv50–55 lote em dias ímpares/manual em pares (10), Lv60+ manual (5); data de conclusão em Brasília. HEAD inicial 0eedbbc2, nove commits apenas documentais acima do deploy, autoDeploy Render desligado. Sem mudança funcional, compensação, testes de escrita ou deploy manual. Próximo: somente se proprietário aprovar, avaliar alteração geral de elegibilidade de níveis superiores, sem dupla contagem ou retroatividade implícita.
 
