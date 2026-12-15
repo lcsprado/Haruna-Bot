@@ -10,23 +10,26 @@ function load(name,deps){
  return new Function(...Object.keys(deps),'return ('+source.slice(start,end+2)+')')(...Object.values(deps))
 }
 function fixture(v2=true){
- const games=new Map(),credits=[],stakes=[],balances={alice:100000,bob:100000}
+ const games=new Map(),credits=[],stakes=[],stakeDays=[],balances={alice:100000,bob:100000}
  let clock=1_800_000_000_000,roll=0
+ const day=n=>Math.floor((n-3*60*60*1000)/86400000)
  const math=Object.create(Math);math.random=()=>roll
- const d={V2_ROULETTE,Math:math,Date:{now:()=>clock},
+ const d={V2_ROULETTE,Math:math,Date:{now:()=>clock},process:{env:{}},
   rebootEconomyEnabled:()=>v2,ensureUser:async()=>{},
   assertV2RouletteBet:(amount,choice)=>assertV2RouletteBet(amount,choice,{enabled:v2}),
   groupGamesEventMultiplier:async()=>1,lucky3xPlayerWins:()=>true,lucky3xMultiplier:()=>1}
  d.tx=async fn=>{
-  const before=structuredClone({balances,games:[...games],credits,stakes})
+  const before=structuredClone({balances,games:[...games],credits,stakes,stakeDays})
   try{return await fn({query:async(sql,args)=>{
-    if(sql.includes("'minigame_stake'"))stakes.push({jid:args[0],amount:args[1],kind:args[2]})
+    if(sql.includes('COUNT(*)::int AS attempts'))return {rows:[{attempts:stakes.filter((s,i)=>s.jid===args[0]&&stakeDays[i]===day(args[1])).length}]}
+    if(sql.includes("'minigame_stake'")){stakes.push({jid:args[0],amount:args[1],kind:args[2]});stakeDays.push(day(clock))}
     return {rows:[]}
   }})}catch(err){
     Object.assign(balances,before.balances)
     games.clear();for(const [k,v] of before.games)games.set(k,v)
     credits.length=0;credits.push(...before.credits)
     stakes.length=0;stakes.push(...before.stakes)
+    stakeDays.length=0;stakeDays.push(...before.stakeDays)
     throw err
   }
  }
@@ -112,4 +115,45 @@ test('V1 permanece com apostas e multiplicadores originais',async()=>{
  const result=await f.d.roulette('alice',2000,'verde')
  assert.equal(result.payout,72000)
  assert.equal(f.stakes.length,0)
+})
+
+
+test('proteção individual: três apostas diárias entre modalidades e teto de 50 mil',async()=>{
+ const f=fixture()
+ f.d.process.env.ALPHA_ROULETTE_RESTRICTED_JID='alice'
+ f.balances.alice=1000000
+ f.balances.bob=1000000
+ f.setClock(Date.parse('2026-12-15T23:55:00-03:00'))
+ f.setRoll(0)
+ for(const color of ['vermelho','preto','verde'])await assert.rejects(f.d.roulette('alice',50001,color),/50.000/)
+ await assert.rejects(f.d.createGroupRoulette('cap@g.us','alice',50001,'verde'),/50.000/)
+ await f.d.createGroupRoulette('other@g.us','bob',100000,'verde')
+ await assert.rejects(f.d.joinGroupRoulette('other@g.us','alice',50001,'verde'),/50.000/)
+ assert.equal(f.stakes.filter(s=>s.jid==='alice').length,0)
+ await f.d.roulette('alice',50000,'preto')
+ await f.d.joinGroupRoulette('other@g.us','alice',50000,'preto')
+ await f.d.createGroupRoulette('third@g.us','alice',50000,'preto')
+ await assert.rejects(f.d.roulette('alice',10,'verde'),/3 apostas por dia/)
+ await assert.rejects(f.d.createGroupRoulette('fourth@g.us','alice',10,'verde'),/3 apostas por dia/)
+ await f.d.createGroupRoulette('join@g.us','bob',10,'verde')
+ await assert.rejects(f.d.joinGroupRoulette('join@g.us','alice',10,'verde'),/3 apostas por dia/)
+ assert.equal(f.stakes.filter(s=>s.jid==='alice').length,3)
+ assert.equal(f.balances.alice,850000)
+ f.setClock(Date.parse('2026-12-16T00:00:00-03:00'))
+ await f.d.roulette('alice',10,'preto')
+ assert.equal(f.stakes.filter(s=>s.jid==='alice').length,4)
+})
+test('proteção individual considera débitos anteriores à ativação e não consome tentativa sem saldo',async()=>{
+ const f=fixture()
+ f.setClock(Date.parse('2026-12-15T12:00:00-03:00'))
+ f.setRoll(0)
+ await f.d.roulette('alice',10,'preto')
+ await f.d.roulette('alice',10,'preto')
+ f.d.process.env.ALPHA_ROULETTE_RESTRICTED_JID='alice'
+ f.balances.alice=0
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/Saldo insuficiente/)
+ f.balances.alice=100
+ await f.d.roulette('alice',10,'preto')
+ await assert.rejects(f.d.roulette('alice',10,'preto'),/3 apostas por dia/)
+ assert.equal(f.stakes.length,3)
 })
