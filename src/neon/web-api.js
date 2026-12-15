@@ -6,6 +6,7 @@ import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
 import {listAppliedStoneUpgrades,upgradeAppliedStone,listWebEnchantOptions,applyWebEnchant,STONES} from './enchantments-alpha.js'
 import {stoneUpgradeGroupNotice} from './stone-upgrade-policy.js'
+import {inventoryWithCurrentGearStats} from './equipment-enchant-view.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
 import {buildOfficialWebLoginUrl} from './web-official-link.js'
@@ -602,7 +603,7 @@ async function playerBootstrap(session){
     rebootV2:classesOnlyRebootEnabled(),
     petCollars:getPetCollarCatalog(),
     identity:{jid,groupLinked:Boolean(session.chatJid),sessionExpiresAt:session.expiresAt},
-    profile,combatProfile,activeHeroCombat,inventory,appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
+    profile,combatProfile,activeHeroCombat,inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
     home,cars,motorcycles,businesses,patrimony,cltUber,loans,market,achievements,relationship,relationshipProposals,group,
     events:{doubleReward:doubleRewardEvent,luckyBox:luckyBoxEvent},
     cooldowns:cooldowns.rows||[],

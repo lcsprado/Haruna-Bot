@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261215-integer-stats-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261215-current-gear-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261215-integer-stats-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261215-current-gear-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -2183,7 +2183,7 @@ function equipmentPanel(){
     }).join('')+'</div>'+equipmentBonusMarkup()+'</div>';
 }
 function inventoryLeveledStatsMarkup(item,equippedCopy=false){
-  const stats=item?.equipment_stats;
+  const stats=item?.equipment_current_stats||item?.equipment_stats;
   if(!stats||!['weapon','armor','boots','helmet','shield'].includes(String(item?.category||''))) return '';
   const parts=[];
   if(Number(stats.atk)>0) parts.push('⚔️ +'+statInt(stats.atk)+' ATK');
@@ -2193,9 +2193,15 @@ function inventoryLeveledStatsMarkup(item,equippedCopy=false){
   if(Number(stats.crit)>0) parts.push('🎯 +'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.crit)*100)+'% CRIT');
   if(Number(stats.critResist)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critResist)*100)+' p.p. CRIT inimigo');
   if(Number(stats.critGuard)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critGuard)*100)+'% bônus dano crítico');
+  const pct=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v)*100);
+  for(const [key,label] of [['atkPct','⚔️ ATK percentual'],['defPct','🛡️ DEF percentual'],['hpPct','❤️ HP percentual'],['damage','💥 DANO adicional']]){
+    if(Number(stats[key])>0)parts.push('+'+pct(stats[key])+'% '+label);
+  }
   if(!parts.length) return '';
-  return '<p class="item-bonus"><strong>Atributos reais no Lv.'+num(stats.level||item.equipment_level||1)+'</strong> • '+parts.join(' • ')+'</p>'+
-    (equippedCopy?'':'<p class="muted">Atributos desta cópia, não somados ao equipamento em uso.</p>');
+  const current=Boolean(item.equipment_current_stats);
+  return '<p class="item-bonus"><strong>'+(current?'Atributos atuais (nível + forja + pedras)':'Atributos por nível e forja (sem pedras)')+' • Lv.'+num(stats.level||item.equipment_level||1)+'</strong> • '+parts.join(' • ')+'</p>'+
+    (equippedCopy?'':'<p class="muted">Atributos desta cópia, não somados ao equipamento em uso.</p>')+
+    (current&&['atkPct','defPct','hpPct','damage'].some(key=>Number(stats[key])>0)?'<p class="muted">Bônus percentuais contribuem para o personagem, sujeitos aos limites globais.</p>':'');
 }
 function inventorySaleLimit(item){
   const available=Math.max(0,Math.trunc(Number(item?.quantity||0)));
@@ -2228,7 +2234,7 @@ function inventoryEquipmentCopies(i){
   if(!['weapon','armor','boots','helmet','shield'].includes(i.category)) return {equipped:i.equipped?[{...i,quantity:1}]:[],available:[{...i,quantity:Math.max(0,Number(i.quantity||0)-(i.equipped?1:0))}].filter(c=>c.quantity>0)};
   const scale=[1,1.10,1.22,1.36,1.52,1.70,1.90,2.10,2.30,2.50];
   const tiers=(Array.isArray(i.upgrade_distribution)&&i.upgrade_distribution.length?i.upgrade_distribution:[{level:i.equipment_level||1,quantity:i.quantity}])
-    .map(t=>({level:Number(t.level),quantity:Number(t.quantity),stars:Number(t.stars||1),kind:t.stars!=null?'star':'normal',stats:t.stats||null}))
+    .map(t=>({level:Number(t.level),quantity:Number(t.quantity),stars:Number(t.stars||1),kind:t.stars!=null?'star':'normal',stats:t.stats||null,currentStats:t.currentStats||null}))
     .filter(t=>t.quantity>0);
   const strength=t=>t.stats&&Number.isFinite(Number(t.stats.mult))?Number(t.stats.mult)*Number(t.stats.starMult||1):(scale[t.level-1]||1)*(1+.04*(t.stars-1));
   tiers.sort((a,b)=>{
@@ -2239,7 +2245,7 @@ function inventoryEquipmentCopies(i){
   });
   const best=tiers[0];
   const card=(t,quantity)=>({...i,quantity,equipment_level:t.level,equipment_stars:t.stars,forged_level:t.kind==='star'?t.level:0,sourceKind:t.kind,
-    equipment_stats:t.stats||(Number(i.equipment_stats?.level||i.equipment_level)===t.level&&Number(i.equipment_stats?.stars||1)===t.stars?i.equipment_stats:null)});
+    equipment_current_stats:t.currentStats,equipment_stats:t.stats||(Number(i.equipment_stats?.level||i.equipment_level)===t.level&&Number(i.equipment_stats?.stars||1)===t.stars?i.equipment_stats:null)});
   const equipped=i.equipped&&best?[card(best,1)]:[];
   const available=tiers.map((t,n)=>card(t,t.quantity-(i.equipped&&n===0?1:0))).filter(t=>t.quantity>0);
   // Sale API is model-based and consumes basic/lowest normal tiers before forge.

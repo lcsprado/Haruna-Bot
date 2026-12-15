@@ -4727,7 +4727,7 @@ await reply(
 )
 }
 const EQUIPMENT_BONUS_FIELDS={
-atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],spd:['💨','VEL'],crit:['🎯','CRIT'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual'],critResist:['🛡️','RESIST. CRIT (p.p.)'],critGuard:['🧱','PROTEÇÃO DO BÔNUS CRÍTICO']
+atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO adicional'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual'],critResist:['🛡️','RESIST. CRIT (p.p.)'],critGuard:['🧱','PROTEÇÃO DO BÔNUS CRÍTICO']
 }
 const gearStatKeys=category=>{
 const primary=category==='weapon'?'atk':category==='boots'?'spd':category==='shield'?'critResist':'def'
@@ -4735,7 +4735,7 @@ return [primary,...Object.keys(EQUIPMENT_BONUS_FIELDS).filter(key=>key!==primary
 }
 const gearStatValue=(key,value)=>{
 const n=Number(value||0)
-return ['crit','critResist','critGuard','atkPct','defPct','hpPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(Math.round(n))
+return ['crit','critResist','critGuard','damage','atkPct','defPct','hpPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(Math.round(n))
 }
 const gearStatsText=(stats,category)=>{
 const keys=gearStatKeys(category)
@@ -4789,22 +4789,21 @@ await reply('⚙️ Você não possui armas, armaduras, elmos, botas ou escudos 
 return
 }
 setQuickFlow(chat,sender,'equip_category',{},5*60*1000)
-const [upgradeables]=await Promise.all([listUpgradeableEquipment(sender)])
-const currentMap=new Map(upgradeables.map(i=>[i.item_id,i.current]))
-const weaponStats=currentMap.get(p.weapon_id)||getEquipmentInfo(p.weapon_id)||{}
-const armorStats=currentMap.get(p.armor_id)||getEquipmentInfo(p.armor_id)||{}
-const bootStats=currentMap.get(p.boot_id)||getEquipmentInfo(p.boot_id)||{}
-const helmetStats=currentMap.get(p.helmet_id)||getEquipmentInfo(p.helmet_id)||{}
-const shieldStats=currentMap.get(p.shield_id)||getEquipmentInfo(p.shield_id)||{}
+const equippedStats=slot=>equipmentStatsAtLevel(p[slot+'_id'],Number(p[slot+'_level']||1),Number(p[slot+'_stars']||1))||{}
+const weaponStats=equippedStats('weapon')
+const armorStats=equippedStats('armor')
+const bootStats=equippedStats('boot')
+const helmetStats=equippedStats('helmet')
+const shieldStats=equippedStats('shield')
 const gearEnchants=await equipmentEnchantmentsByItem(db,sender,[p.weapon_id,p.armor_id,p.boot_id,p.helmet_id])
 const decorated=(itemId,stats)=>gearStatsWithEnchants(stats,gearEnchants.get(itemId)||[],STONES)
 await reply(
 `⚙️ *EQUIPAR*
 🗡️ Arma atual: *${p.weapon_name} Lv.${Number(p.weapon_level||1)}${Number(p.weapon_stars||1)>1?' • 🌟 '+Number(p.weapon_stars)+'/5':''}* — ${gearStatsText(decorated(p.weapon_id,weaponStats),'weapon')}
 🛡️ Armadura atual: *${p.armor_name} Lv.${Number(p.armor_level||1)}${Number(p.armor_stars||1)>1?' • 🌟 '+Number(p.armor_stars)+'/5':''}* — ${gearStatsText(decorated(p.armor_id,armorStats),'armor')}
-👢 Botas atuais: *${p.boot_name||'Nenhuma'} Lv.${Number(p.boot_level||1)}* — ${gearStatsText(decorated(p.boot_id,bootStats),'boots')}
-🪖 Elmo atual: *${p.helmet_name||'Nenhum'} Lv.${Number(upgradeables.find(i=>i.item_id===p.helmet_id)?.level||1)}${Number(p.helmet_stars||1)>1?' • 🌟 '+Number(p.helmet_stars)+'/5':''}* — ${gearStatsText(decorated(p.helmet_id,helmetStats),'helmet')}
-🛡️ Escudo atual: *${p.shield_name||'Nenhum'} Lv.${Number(p.shield_level||1)}* — ${p.shield_id?gearStatsText(shieldStats,'shield'):'Nenhum'}
+👢 Botas atuais: *${p.boot_name||'Nenhuma'} Lv.${Number(p.boot_level||1)}${Number(p.boot_stars||1)>1?' • 🌟 '+Number(p.boot_stars)+'/5':''}* — ${gearStatsText(decorated(p.boot_id,bootStats),'boots')}
+🪖 Elmo atual: *${p.helmet_name||'Nenhum'} Lv.${Number(p.helmet_level||1)}${Number(p.helmet_stars||1)>1?' • 🌟 '+Number(p.helmet_stars)+'/5':''}* — ${gearStatsText(decorated(p.helmet_id,helmetStats),'helmet')}
+🛡️ Escudo atual: *${p.shield_name||'Nenhum'} Lv.${Number(p.shield_level||1)}${Number(p.shield_stars||1)>1?' • 🌟 '+Number(p.shield_stars)+'/5':''}* — ${p.shield_id?gearStatsText(shieldStats,'shield'):'Nenhum'}
 O que deseja trocar?
 1️⃣ ⚔️ *Arma* — ${weapons.length} opção(ões)
 2️⃣ 🛡️ *Armadura* — ${armors.length} opção(ões)
@@ -4855,7 +4854,7 @@ if(itemEnchants.length)text+='   💎 Encantamentos aplicados: '+itemEnchants.fi
 if(active)text+='   ✅ *Em uso:* '+activeCopyLabel(isHelmet?{...p,helmet_level:Number(i.equipment_level||1)}:p,category)+'\n'
 text+='   🎒 Reservas: '+Math.max(0,Number(i.quantity||0)-(active?1:0))+'\n\n'
 })
-text+='📌 Atributos apresentados incluem as pedras do modelo. *⭐ Lv.* indica nível. *🌟 ★★* indica forja (+4% por estrela adicional).\n'
+text+='📌 Atributos atuais incluem nível, forja e pedras do modelo. Bônus percentuais contribuem para o personagem, sujeitos aos limites globais. *⭐ Lv.* indica nível. *🌟 ★★* indica forja (+4% por estrela adicional).\n'
 text+='🔎 Cada copia tem atributos proprios; o bot utiliza automaticamente a mais forte do mesmo modelo.\n\n'
 text+='👉 Responda apenas o número do modelo.\n9️⃣ Voltar\n0️⃣ Sair'
 await reply(text)
@@ -8038,8 +8037,8 @@ const isHelmet=info.category==='helmet'
 const isShield=info.category==='shield'
 const currentName=isWeapon?p.weapon_name:isArmor?p.armor_name:isHelmet?p.helmet_name:isShield?p.shield_name:p.boot_name
 const currentId=isWeapon?p.weapon_id:isArmor?p.armor_id:isHelmet?p.helmet_id:isShield?p.shield_id:p.boot_id
-const currentUp=upgradeables.find(i=>i.item_id===currentId)
-const oldStats=currentUp?.current||getEquipmentInfo(currentId)||{}
+const currentSlot=isWeapon?'weapon':isArmor?'armor':isHelmet?'helmet':isShield?'shield':'boot'
+const oldStats=equipmentStatsAtLevel(currentId,Number(p[currentSlot+'_level']||1),Number(p[currentSlot+'_stars']||1))||{}
 const enchantRows=await equipmentEnchantmentsByItem(db,sender,[currentId,itemId])
 const statLines=gearStatsChanges(gearStatsWithEnchants(oldStats,enchantRows.get(currentId)||[],STONES),gearStatsWithEnchants(info,enchantRows.get(itemId)||[],STONES),info.category)
 const selectedStars=Number(up?.forged_level||0)===Number(up?.level||1)?Number(up?.stars||1):1
