@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 15/12 — Formatação inteira de atributos fixos
+- Proprietário restringiu escopo exclusivamente à apresentação dos números quebrados, sem alteração de pets/painel. PR #551 draft, branch fix/v2-integer-attribute-display-20261215, candidato 34295e3a821589836a9c4c87960d815a3007e2f7, base 4c06cd90. Arredondamento visual de atributos fixos em recibos, comparações, encantamentos WA e equipamentos Web; percentuais com até duas casas preservados; cálculos, banco e mecânicas intactos. AssetVersion/cache Web atualizados. Dois testes de regressão adicionados, inspeção de nove arquivos do PR confirmou ausência de mudança administrativa. CI consultada: 1 success, 3 in_progress, 60 queued, zero falhas observadas; homologação não concluída. Render #549 ce761078 continua live. Sem merge, deploy ou escrita produtiva. Próximo: conferir CI e publicar somente após autorização expressa. O diagnóstico anterior sobre TODOS limitado à página não integra este escopo.
+
 ## 15/12 — Validação de aprimoramento da Seráfica Forja II
 - Consulta somente leitura em produção confirmou forja ★2 Lv10, recibos de forja e upgrade Lv1–10 coerentes com custo lendário V2 de 6.000 vezes a soma dos níveis 1–9, cópia e materiais previstos e encantamentos preservados. Atributos do aviso correspondem à curva V2 e aos níveis das pedras; apresentação DEF exibe precisão excessiva (três casas decimais), sem erro numérico. Render #549 ce761078 live, HEAD inicial e8f446f8. Sem troca de equipamento, escrita no banco, alteração funcional ou deploy.
 
