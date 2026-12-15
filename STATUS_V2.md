@@ -2,6 +2,9 @@
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 
+## 15/12 — Auditoria de saída de pedras de Vitalidade
+- Consulta somente leitura no banco V2: histórico de mineração e transações sale_batch reconciliado integralmente para o caso relatado; quantidades obtidas coincidem com vendas registradas, sem Vitalidade livre/aplicada ou recibo de quebra dessa família. Não há evidência de desaparecimento por falha; não é possível inferir pelo recibo se a seleção do lote foi intencional. Render #549 ce761078 live, HEAD inicial 390334a6. Sem alteração de inventário, saldo, regra ou deploy. Próximo: se aprovado, avaliar proteção opcional de famílias percentuais nos atalhos de venda em lote.
+
 ## 15/12 — Consulta de compatibilidade das pedras de encantamento
 - Código efetivo Render #549 ce761078 e consulta somente leitura confirmam filtro por categoria: armadura aceita Fortaleza, Proteção e Vitalidade; arma aceita Força, Precisão, Fúria e Potência; elmo aceita Fortaleza, Precisão, Proteção e Vitalidade; botas aceitam Agilidade. Limites por modelo: três slots, dos quais no máximo dois percentuais; substituição por raridade superior da mesma família sujeita à regra existente. Catálogo e inventário individual consultados sem registrar dados privados. Não constatada falha na regra de compatibilidade; número exibido de opções relatado não reproduzido em sessão autenticada. HEAD inicial 0ba90693, dez commits exclusivamente documentais acima do SHA live. Sem alteração funcional, inventário, encantamento, testes de escrita ou deploy manual.
 
