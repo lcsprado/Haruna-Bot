@@ -1,4 +1,4 @@
-name: PvP endgame Q e R - somente homologacao
+name: PvP endgame S e T - somente homologacao
 on:
   push:
     branches: ['dev/pvp-balance-endgame-20261216']
@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [control, candidate-q, candidate-r]
+        variant: [candidate-s, candidate-t]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Matriz com semente independente
+      - name: Matriz de refinamento comparavel ao R
         run: |
           mkdir -p qa-results
           if [ "$QA_VARIANT" = control ]; then export ALPHA_V2_PVP_BALANCE_QA=""; else export ALPHA_V2_PVP_BALANCE_QA="$QA_VARIANT"; fi
@@ -60,6 +60,6 @@ jobs:
           name: pvp-endgame-${{ matrix.variant }}-matrix
           path: qa-results/
       - name: Gate legado obrigatorio (reprovacao bloqueia promocao)
-        if: matrix.variant == 'candidate-r'
+        if: startsWith(matrix.variant, 'candidate-')
         run: |
-          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('qa-results/report.json','utf8'));if(!r.passed){console.error('Candidato R reprovado; nao promover',r.summary);process.exitCode=1;}"
+          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('qa-results/report.json','utf8'));if(!r.passed){console.error('Candidato reprovado; nao promover',r.summary);process.exitCode=1;}"
