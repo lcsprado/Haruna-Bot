@@ -1,4 +1,4 @@
-name: PvP endgame Q - somente homologacao
+name: PvP endgame Q e R - somente homologacao
 on:
   push:
     branches: ['dev/pvp-balance-endgame-20261216']
@@ -27,6 +27,10 @@ jobs:
           node --test test/pvp-rebalance-qa.test.mjs test/class-skill-guide-20261216.test.mjs test/ten-class-release.test.mjs test/reboot-ten-class-homologation.test.mjs test/reboot-ten-class-pve-skills.test.mjs test/reboot-ten-class-druid-support.test.mjs
   matrix:
     needs: unit
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [control, candidate-q, candidate-r]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -37,6 +41,7 @@ jobs:
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
       PVP_AUDIT_N: '200'
       PVP_AUDIT_SEED: '8173921'
+      QA_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,16 +49,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Matriz controle e candidato com semente independente
+      - name: Matriz com semente independente
         run: |
           mkdir -p qa-results
-          node scripts/pvp-endgame-candidate-qa.mjs > qa-results/control.json
-          ALPHA_V2_PVP_BALANCE_QA=candidate-q node scripts/pvp-endgame-candidate-qa.mjs > qa-results/candidate.json
-          node --input-type=module -e "import fs from 'node:fs'; for(const name of ['control','candidate']){const r=JSON.parse(fs.readFileSync('qa-results/'+name+'.json','utf8')); console.log(name,JSON.stringify({total:r.total,summary:r.summary,passed:r.passed}));}"
+          if [ "$QA_VARIANT" = control ]; then export ALPHA_V2_PVP_BALANCE_QA=""; else export ALPHA_V2_PVP_BALANCE_QA="$QA_VARIANT"; fi
+          node scripts/pvp-endgame-candidate-qa.mjs > qa-results/report.json
+          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('qa-results/report.json','utf8'));console.log('SUMMARY',JSON.stringify({variant:r.variant,total:r.total,summary:r.summary,passed:r.passed}));for(const s of r.rows){if(s.outsideLegacy.length||s.outsideClassLegacy.length||s.level>=310)console.log('SCENARIO',JSON.stringify({level:s.level,stage:s.stage,scenario:s.scenario,style:s.style,rounds:s.meanRounds,short:s.shortRate,serious:s.outsideLegacy,rates:s.rates,counters:s.counters}));}console.log('SENSITIVITY',JSON.stringify(r.sensitivity));"
       - uses: actions/upload-artifact@v4
         with:
-          name: pvp-endgame-q-matrix
+          name: pvp-endgame-${{ matrix.variant }}-matrix
           path: qa-results/
       - name: Gate legado obrigatorio (reprovacao bloqueia promocao)
+        if: matrix.variant == 'candidate-r'
         run: |
-          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('qa-results/candidate.json','utf8'));if(!r.passed){console.error('Candidato reprovado; nao promover',r.summary);process.exitCode=1;}"
+          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('qa-results/report.json','utf8'));if(!r.passed){console.error('Candidato R reprovado; nao promover',r.summary);process.exitCode=1;}"
