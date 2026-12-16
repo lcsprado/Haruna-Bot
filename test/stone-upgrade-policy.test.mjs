@@ -63,7 +63,10 @@ test('Web aplica sob identidade autenticada, snapshot e recibo transacional; int
  assert.ok(backend.includes('JSON.stringify(receipt)'))
  assert.ok(web.includes('data-enchant-apply'))
  assert.ok(web.includes('slots ocupados'))
- assert.ok(web.includes('será perdida definitivamente'))
+ assert.ok(web.includes('retorna ao estoque'))
+ assert.ok(web.includes('fee:o.fee'))
+ assert.ok(backend.includes('chargeStoneRemoval(c,jid,fee)'))
+ assert.ok(backend.includes('returnStone(c,jid,plan.replaceId,returnedLevel)'))
 })
 
 
