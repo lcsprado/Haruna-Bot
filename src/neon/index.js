@@ -5685,8 +5685,8 @@ ${classesOnlyRebootEnabled()?'*!venderpedras* — venda de pedras livres por rar
 *!personagem status* — base sem equipamentos e Despertar da classe atual
 ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do combatente ativo'}
 *!nível* — progresso e resgata recompensas a cada 5 níveis
-*!despertar* — missões permanentes de Despertar
-*!habilidades* — passiva, técnicas adquiridas e efeitos em PvP/Boss/Raid
+*!despertar* — missões do Despertar
+*!habilidades* — técnicas
 *!reliquias* — equipar 1 insígnia de evento por vez
 *!despertar evoluir* — paga e recebe bônus base ao cumprir os desafios
 *!batalhar @pessoa* — duelo${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
