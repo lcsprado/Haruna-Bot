@@ -7,13 +7,15 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9)
 test('Q é opt-in, rejeita produção, DB remoto, perfil errado e flag desconhecida',()=>{
  assert.equal(pvpRebalanceQaEnabled({}),false)
  assert.equal(pvpRebalanceQaEnabled(qa),true)
+ assert.equal(pvpRebalanceQaEnabled({...qa,ALPHA_V2_PVP_BALANCE_QA:'candidate-r'}),true)
+ assert.throws(()=>pvpRebalanceQaEnabled({...qa,ALPHA_V2_PVP_BALANCE_QA:'candidate-r',ALPHA_V2_CLASS_ROSTER:'ten-p'}))
  for(const change of [{ALPHA_V2_CLASS_ROSTER:'ten-p'},{ALPHA_V2_TEN_CLASS_PROFILE:'targeted-o'},{ALPHA_REBOOT_DB_CONFIRMED:'existing-aiven-cutover'},{DATABASE_URL:'postgresql://qa:qa_only@remote.example:5432/alpha_prod_v2'},{ALPHA_REBOOT_ALLOW_WHATSAPP:'cutover-approved'},{ALPHA_V2_PVP_BALANCE_QA:'unknown'},{ALPHA_REBOOT_MODE:''}])assert.throws(()=>pvpRebalanceQaEnabled({...qa,...change}))
  for(const [level,value] of [[21,0],[100,0],[205,.5],[310,1],[500,1],[999,1],[1000,0],[NaN,0]])near(pvpEndgameWeight(level),value)
 })
 const program=`
  import assert from 'node:assert/strict'
  import {TEN_CLASS_IDS} from './src/neon/ten-class-homologation.js'
- import {archerRebalance,pvpEndgameMatchupDelta} from './src/neon/pvp-rebalance-qa.js'
+ import {archerRebalance,pvpEndgameMatchupDelta,pvpQaDamageFactor} from './src/neon/pvp-rebalance-qa.js'
  import {classPvpAttack,classPvpDefense} from './src/neon/pvp-class-powers.js'
  import {buildClassSkillGuide} from './src/neon/class-skill-guide.js'
  import {getAwakeningSkillDescriptions} from './src/neon/game-catalog.js'
@@ -21,6 +23,16 @@ const program=`
  const enabled=Boolean(process.env.ALPHA_V2_PVP_BALANCE_QA),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9)
  assert.deepEqual(V2_PVP_COUNTERS,{paladin:'samurai',samurai:'necromancer',necromancer:'berserker',berserker:'paladin'})
  const f=(classId,generalLevel=310,awakeningStage=5)=>({classId,generalLevel,awakeningStage,classApplied:true})
+ const r=process.env.ALPHA_V2_PVP_BALANCE_QA==='candidate-r'
+ near(pvpQaDamageFactor(f('paladin'),f('archer')),r?.90:1)
+ near(pvpQaDamageFactor(f('archer'),f('paladin',205)),r?.95:1)
+ near(pvpQaDamageFactor(f('paladin',205),f('archer')),r?.95:1)
+ near(pvpQaDamageFactor(f('paladin'),f('paladin')),r?.90:1)
+ assert.equal(pvpQaDamageFactor(f('paladin',100),f('archer')),1)
+ assert.equal(pvpQaDamageFactor(f('paladin'),f('archer',310,4)),1)
+ assert.equal(pvpQaDamageFactor({...f('paladin'),heroId:'hero'},f('archer')),1)
+ assert.equal(pvpQaDamageFactor(f('paladin'),f('archer'),false),1)
+ assert.equal(pvpQaDamageFactor(f('paladin',NaN),f('archer')),1)
  near(pvpEndgameMatchupDelta(f('assassin'),f('archer')),enabled?-.04:0)
  near(pvpEndgameMatchupDelta(f('assassin',205),f('archer')),enabled?-.02:0)
  assert.equal(pvpEndgameMatchupDelta(f('assassin',310,4),f('archer')),0)
@@ -64,8 +76,8 @@ const program=`
   if(id==='archer')assert.match(g.skills[4].pvp,enabled?/4 ataques/:/sexto ataque/)
  }
 `
-test('Q e controle P: integração, limites, guarda, cadência e PvE',()=>{
- for(const flag of ['', 'candidate-q']){
+test('Q, R e controle P: integração, limites, guarda, cadência e PvE',()=>{
+ for(const flag of ['', 'candidate-q', 'candidate-r']){
   const r=spawnSync(process.execPath,['--input-type=module','-e',program],{cwd:new URL('../',import.meta.url),env:{...process.env,...qa,ALPHA_V2_PVP_BALANCE_QA:flag},encoding:'utf8'})
   assert.equal(r.status,0,r.stderr||r.stdout)
  }
