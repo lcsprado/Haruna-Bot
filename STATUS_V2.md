@@ -1,6 +1,9 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 16/12 — PR #558 live no Render oficial
+- Deploy dep-dchht39ksfps739698cg live às 20:28:44 BRT, SHA 77ad2d22a671a2f7fc27c388b1c3a6c6001f5af7. Lock exclusivo adquirido 20:28:45 e conexão escritora V2 confirmada 20:28:46; autenticação WA ainda não observada na última consulta. CI 77 success, 1 skipped; PostgreSQL isolado 13/13. Não houve deploy Web manual, alteração de saldo, classe ou concessão produtiva. Proprietário pode usar !admin no privado, selecionar jogador, conceder itens, buscar reclassificacao, escolher quantidade 1 e confirmar. Restituição ainda não comprovada; não duplicar. Rollback dep-dches5rl550s73f45nig.
+
 ## 16/12 — PR #558 integrado e deploy autorizado iniciado
 - Proprietário autorizou publicar. Candidato dd2e38f51a: 77 workflows success, 1 skipped, zero falhas. Run 49931093799 job 153894532667 PostgreSQL descartável 13/13, zero skips; os seis novos testes de concessão aprovados, incluindo confirmação concorrente idempotente, rollback e isolamento. Branch oficial avançou somente três documentos antes do merge. Squash 77ad2d22a671a2f7fc27c388b1c3a6c6001f5af7, cinco blobs conferidos idênticos ao candidato. Pré-deploy consulta V2 sem RaidLote/Boss auto/mineração/Cerco ativos. Render oficial summoner 7 deploy dep-dchht39ksfps739698cg iniciado 20:28:13 BRT no SHA correto, build em andamento na consulta. Rollback anterior dep-dches5rl550s73f45nig (#555). Sem mudança frontend ou necessidade de deploy Web manual; PR556/557 permanecem isolados. Sem alteração de inventário real; confirmar live, lock, conexão V2 e autenticação WA; restituição via painel do proprietário ainda pendente.
 
