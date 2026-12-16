@@ -3698,7 +3698,7 @@ const adjusted=Math.max(1,Math.round(raw*(damageWithoutPet+Number(from.petBonus?
 const adjustedNoPet=Math.max(1,Math.round(raw*damageWithoutPet))
 const classRoll=Math.random()
 const oldLastProcAttack=from.lastProcAttack
-const attackArgs={classId:from.classId,applied:from.classApplied,critical:crit,
+const attackArgs={classId:from.classId,applied:from.classApplied,critical:crit,generalLevel:from.generalLevel,
 opponentClassId:to.heroId?null:to.classId,opponentStage:Number(to.awakeningStage||0),opponentApplied:Boolean(to.classApplied)&&!to.heroId,opponentShield:Number(to.shieldCritResist||0)>0||Number(to.shieldCritGuard||0)>0,
 hp:from.hp,maxHp:from.maxHp,attackIndex:from.attackIndex,
 lastProcAttack:oldLastProcAttack,roll:classRoll,awakeningStage:from.awakeningStage,awakeningState:from.awakeningState}
@@ -3720,7 +3720,7 @@ from.lastProcAttack=attack.lastProcAttack;
 const defenseRoll=Math.random();
 const defenseStateBefore=to.awakeningState;
 const heroDefenseStateBefore=to.heroState;
-const defenseArgs={classId:to.classId,applied:to.classApplied,damage:dodged?0:attack.damage,roll:defenseRoll,hp:to.hp,maxHp:to.maxHp,awakeningStage:to.awakeningStage,awakeningState:defenseStateBefore};
+const defenseArgs={classId:to.classId,applied:to.classApplied,generalLevel:to.generalLevel,damage:dodged?0:attack.damage,roll:defenseRoll,hp:to.hp,maxHp:to.maxHp,awakeningStage:to.awakeningStage,awakeningState:defenseStateBefore};
 const defense=to.heroId
   ?heroPvpDefense({heroId:to.heroId,damage:dodged?0:attack.damage,state:heroDefenseStateBefore,gear:to.heroGear})
   :classPvpDefense(defenseArgs);
