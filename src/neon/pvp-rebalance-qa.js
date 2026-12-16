@@ -39,5 +39,6 @@ export function pvpEndgameMatchupDelta(from,to,enabled=true){
     from.awakeningStage!==5||to.awakeningStage!==5||
     !validLevel(from.generalLevel)||!validLevel(to.generalLevel))return 0
  const t=pvpEndgameWeight(Math.min(from.generalLevel,to.generalLevel))
+ if(t===0)return 0
  return t*((CLASS_DELTA[from.classId]||0)+(PAIR_DELTA[from.classId+':'+to.classId]||0))
 }
