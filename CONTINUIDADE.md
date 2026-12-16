@@ -1,6 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
+## 16/12 — Revisão transversal de cadência PvP D5
+- Proprietário solicitou avaliar todas as dez classes antes de qualquer benefício ao Arqueiro. Render #555 live reconfirmado (1902ca8a). Revisão estática do motor e guia: todas as classes têm condições distintas; Arqueiro não depende exclusivamente do sexto ataque, mas D4 guarda sem consumidor permanece. Homologação P histórica 90/90 cenários e 1.944.000 duelos não substitui nova medição de endgame. Tentativa de executar matriz D5 Lv100/300 offline com fontes do SHA live interrompida por dependência faltante e limite de chamadas do ambiente; nenhum resultado novo de simulação. Preservar balanceamento; eventual análise de duração, frequência efetiva das técnicas, taxas por par, gear equivalente e vantagem de equipamento antes de testar qualquer ajuste. Nenhuma mudança funcional, dados ou deploy manual.
+
 ## 16/12 — Consulta de equilíbrio do Arqueiro D5
 - Render oficial confirmado live no #555, SHA 1902ca8a. Revisão somente leitura de class-skill-guide.js, pvp-class-powers.js, reboot-combat-progression.js e ten-class-homologation.js: função Arqueiro +13% ataque/-7% recebido, crescimento Lv100 +215 HP/+39 ATK/+16 DEF/+19 SPD; Paladino +8%/-12%, crescimento +360 HP/+40 DEF. Crítico consome marcas antes da verificação da Flecha Celestial no sexto ataque; guarda preparada pelo Arqueiro não tem consumidor defensivo nesse módulo. A homologação histórica P registrou 90/90 cenários e 1.944.000 duelos, não equivale a simulação nova do equipamento atual. Não recomendar nerf por descrição isolada; se autorizado, comparar motor atual com builds equivalentes e testar alternativa de D4 útil sem alterar PvE. Nenhuma mudança funcional, dados, testes de combate ou deploy manual nesta consulta. HEAD inicial 9a2fc409.
 
