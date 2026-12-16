@@ -1,6 +1,9 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 16/12 — Desenvolvimento isolado: variantes S/T, PR #556
+- S/T experimentais com ajustes de sustentação do Druida, quatro compensações iniciais e, em T, teste de piso do Paladino. CI 49920536178: 19/19 testes selecionados; 882.000 duelos de calibração, ambas reprovadas (12 extremos, três médias fora da faixa). R independente 49919021978 também reprovado (16 extremos, uma média fora). SHA cd3a019269. Sem merge ou deploy. Próximo: diagnóstico diferencial e integração real descartável.
+
 ## 16/12 — Desenvolvimento isolado (não integrado): candidato R no PR #556
 - Fator PvP simétrico de 0,90 no endgame, gradual a partir Lv100 e somente D5 bilateral, opt-in exclusivo QA descartável. Q/P preservados. 388.800 duelos de triagem; extremos Q 29→16 na matriz comparativa endgame, mas sem aprovação integral. 54.011 verificações diretas passaram, CI 49919021978 pendente de conclusão confirmada. SHA dcb5a39e1e, sem merge/deploy. Próximo: matriz independente e regressões, refinamento dos extremos.
 
