@@ -1,6 +1,9 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 16/12 — Desenvolvimento isolado (não integrado): candidato R no PR #556
+- Fator PvP simétrico de 0,90 no endgame, gradual a partir Lv100 e somente D5 bilateral, opt-in exclusivo QA descartável. Q/P preservados. 388.800 duelos de triagem; extremos Q 29→16 na matriz comparativa endgame, mas sem aprovação integral. 54.011 verificações diretas passaram, CI 49919021978 pendente de conclusão confirmada. SHA dcb5a39e1e, sem merge/deploy. Próximo: matriz independente e regressões, refinamento dos extremos.
+
 ## 16/12 — Desenvolvimento isolado (não integrado): candidato Q de PvP, PR #556
 - Branch experimental com cadência/guarda do Arqueiro e compensações graduais entre classes no D5, sem alterações no perfil P atual; Intervenção Divina preservada. 19/19 testes de regressão selecionados aprovados no candidato 6d191db3, CI 49915025095. Gate de balanceamento reprovado (52→27 desvios fora 25–75% na matriz independente; controle e candidato 441.000 duelos cada). PR rascunho, não publicar, sem merge/deploy. Próximo: refinamento de counters, builds extremas e regressão completa. Nenhuma mudança funcional na branch oficial.
 
