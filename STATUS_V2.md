@@ -1,6 +1,9 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 16/12 — Especialização em esquiva: PR #557 em QA, sem ativação
+- Protótipo de pedras, botas/manto e política de esquiva com limites PvP/PvE, ramo separado do PR556. SHA 4033289116; CI 49924723777 testes de política aprovados, matriz offline sem resultado confirmado. Não promover. Sem integração a catálogo/inventário/runtime; produção #555 1902ca8a intacta. Consulte CONTINUIDADE.md.
+
 ## 16/12 — PvP: R, S e T não homologados; produção inalterada
 - PR #556 draft, SHA cd3a019269; CI R 49919021978 reprovado (16 extremos; uma média fora 35–65%); CI S/T 49920536178 19/19 testes funcionais, matriz reprovada (12 extremos e três médias fora da faixa para cada). Correções iniciais promissoras, sustentação requer refinamento. Não promover. Render #555 permanece live 1902ca8a. Consulte CONTINUIDADE.md.
 
