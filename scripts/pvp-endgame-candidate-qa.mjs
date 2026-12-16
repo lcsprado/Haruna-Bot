@@ -12,7 +12,7 @@ import {classPvpCritBonus} from '../src/neon/pvp-class-powers.js'
 import {applyVitalCombatHp} from '../src/neon/vital-pets.js'
 import {antiCritShieldStats} from '../src/neon/anti-crit-shields.js'
 if(!tenClassHomologationEnabled()||tenClassRuntimeProfile()!=='targeted-p')throw Error('Somente perfil P em ambiente descartável.')
-const variant=pvpRebalanceQaEnabled()?'candidate-q':'targeted-p'
+const variant=pvpRebalanceQaEnabled()?process.env.ALPHA_V2_PVP_BALANCE_QA:'targeted-p'
 const n=Number(process.env.PVP_AUDIT_N||200)
 if(!Number.isSafeInteger(n)||n<40||n>1000||n%2)throw Error('Amostra deve ser par, entre 40 e 1000.')
 const seed=Number(process.env.PVP_AUDIT_SEED||5973917)
@@ -37,14 +37,14 @@ for(const [level,stage] of profiles){
  if(level>=310)scenarios.push(['petShield','tank'],['petShield','burst'])
  for(const [scenario,style] of scenarios){
   const wins=Object.fromEntries(TEN_CLASS_IDS.map(id=>[id,0])),pairs=[]
-  let better=0,betterN=0
+  let better=0,betterN=0,rounds=0,short=0
   for(let i=0;i<TEN_CLASS_IDS.length;i++)for(let j=i+1;j<TEN_CLASS_IDS.length;j++){
    const a=TEN_CLASS_IDS[i],b=TEN_CLASS_IDS[j];let w=0,gb=0
    for(let k=0;k<n;k++){
     const x=k%2?b:a,y=k%2?a:b
     const sd=seed+level*100000+stage*10000000+i*10000+j*1000+k+(style==='tank'?681:style==='burst'?1423:0)
     const run=(gx=1,gy=1)=>duel(fighter(x,level,stage,scenario,gx,style),fighter(y,level,stage,scenario,gy,style),randomFor(sd))
-    const r=run();wins[r.winner]++;w+=Number(r.winner===a);total++
+    const r=run();rounds+=r.rounds;short+=Number(r.rounds<6);wins[r.winner]++;w+=Number(r.winner===a);total++
     if(scenario==='gear'){gb+=Number(run(1.25,1).winner===x);betterN++;total++}
    }
    better+=gb;pairs.push({a,b,n,winA:w/n,gearAdvantage:scenario==='gear'?gb/n:null})
@@ -54,7 +54,7 @@ for(const [level,stage] of profiles){
    const p=pairs.find(p=>p.a===a&&p.b===b||p.a===b&&p.b===a)
    return {counter:a,opponent:b,win:p.a===a?p.winA:1-p.winA}
   })
-  rows.push({level,stage,scenario,style,pairs,rates,counters,gearAdvantage:betterN?better/betterN:null,
+  rows.push({level,stage,scenario,style,pairs,rates,counters,meanRounds:rounds/(45*n),shortRate:short/(45*n),gearAdvantage:betterN?better/betterN:null,
    flagged:pairs.filter(p=>p.winA<.30||p.winA>.70),outsideLegacy:pairs.filter(p=>p.winA<.25||p.winA>.75),
    outsideClassTarget:Object.entries(rates).filter(([,v])=>v<.45||v>.55),outsideClassLegacy:Object.entries(rates).filter(([,v])=>v<.35||v>.65)})
  }
