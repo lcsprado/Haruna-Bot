@@ -5,7 +5,7 @@ import {classAttack,classDefense,classCritBonus} from './game-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {V2_PVP_ROLES,v2PvpDamageAdjustment} from './reboot-combat-progression.js'
 import {tenClassAssassinExecutionFallback} from './ten-class-homologation.js'
-import {archerRebalance} from './pvp-rebalance-qa.js'
+import {archerRebalance,druidQaSustain,paladinQaMiracleFloor} from './pvp-rebalance-qa.js'
 
 const stageOf=(applied,stage)=>applied?Math.max(0,Math.min(5,Math.floor(Number(stage)||0))):0
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,Number(v)||0))
@@ -144,10 +144,11 @@ export function classPvpAttack({
       trigger(technique||'Drenagem Superior')
     }
   }else if(id==='druid'){
-    if(index%(stage>=5?4:stage>=3?6:8)===0&&hp>0){
-      const pct=stage>=5?(ratio<.35?.04:.03):stage>=3?.025:.02
+    const sustain=druidQaSustain(stage)
+    if(index%(sustain?.cadence??(stage>=5?4:stage>=3?6:8))===0&&hp>0){
+      const pct=sustain?(ratio<.35?sustain.lowHeal:sustain.heal):stage>=5?(ratio<.35?.04:.03):stage>=3?.025:.02
       heal=Math.max(heal,Math.floor(maxHp*pct))
-      if(stage>=3){addShield(state,maxHp,stage>=5?.03:.02);trigger('Semente Curativa')}
+      if(stage>=3){addShield(state,maxHp,sustain?.shield??(stage>=5?.03:.02));trigger('Semente Curativa')}
       else trigger('Natureza Viva')
     }
   }else if(id==='samurai'){
@@ -211,7 +212,7 @@ export function classPvpDefense({
     if(stage>=4)reduction+=.01
     if(stage>=5&&!state.miracle&&n>=hp&&hp>0){
       state.miracle=true
-      n=Math.max(0,Math.floor(Number(hp)-Math.ceil(maxHp*.05)))
+      n=Math.max(0,Math.floor(Number(hp)-Math.ceil(maxHp*paladinQaMiracleFloor(generalLevel,stage))))
       technique='Intervenção Divina'
     }
   }else if(id==='berserker'&&stage>=4&&ratio<(classesOnlyRebootEnabled()?.45:.4)&&incoming>0){
