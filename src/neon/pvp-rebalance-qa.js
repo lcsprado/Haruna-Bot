@@ -6,12 +6,14 @@ import {tenClassHomologationEnabled} from './ten-class-homologation.js'
 export function pvpRebalanceQaEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_PVP_BALANCE_QA||'')
  if(!flag)return false
- if(!['candidate-q','candidate-r'].includes(flag)||env.ALPHA_V2_CLASS_ROSTER||
+ if(!['candidate-q','candidate-r','candidate-s','candidate-t'].includes(flag)||env.ALPHA_V2_CLASS_ROSTER||
     env.ALPHA_V2_TEN_CLASS_PROFILE!=='targeted-p'||!tenClassHomologationEnabled(env))
   throw Error('PvP QA: candidato permitido somente em QA descartável, perfil P.')
  return true
 }
 const active=pvpRebalanceQaEnabled()
+const variant=active?process.env.ALPHA_V2_PVP_BALANCE_QA:''
+const refinement=['candidate-s','candidate-t'].includes(variant)
 const validLevel=n=>Number.isSafeInteger(n)&&n>=21&&n<=999
 export function pvpEndgameWeight(level){
  return validLevel(level)?Math.max(0,Math.min(1,(level-100)/210)):0
@@ -47,10 +49,42 @@ export function pvpEndgameMatchupDelta(from,to,enabled=true){
 // Menor nível dos dois evita favorecer o veterano por uma regra unilateral.
 // Não altera HP, DEF, inventário, escalas de cura, fadiga ou PvE.
 export function pvpQaDamageFactor(from,to,enabled=true){
- if(!active||process.env.ALPHA_V2_PVP_BALANCE_QA!=='candidate-r'||!enabled||
+ if(!active||!['candidate-r','candidate-s','candidate-t'].includes(variant)||!enabled||
     !from?.classApplied||!to?.classApplied||from.heroId||to.heroId||
     !IDS.has(from.classId)||!IDS.has(to.classId)||
     from.awakeningStage!==5||to.awakeningStage!==5||
     !validLevel(from.generalLevel)||!validLevel(to.generalLevel))return 1
  return 1-.10*pvpEndgameWeight(Math.min(from.generalLevel,to.generalLevel))
+}
+
+// S/T: hipóteses separadas, para medir sustentação sem mudar atributos de gear.
+// D5: cadência de 3 em vez de 4; menor cura e escudo por ativação.
+export function druidQaSustain(stage){
+ return refinement&&stage===5?{cadence:3,heal:.02,lowHeal:.027,shield:.02}:null
+}
+// T mantém o salvamento único, mas testa um piso menor na fórmula original.
+// Não muda a ordem do cálculo (já reprovada em bateria anterior).
+export function paladinQaMiracleFloor(level,stage){
+ return variant==='candidate-t'&&stage===5?.05-.04*pvpEndgameWeight(level):.05
+}
+// Quatro desvios iniciais confirmados na matriz. Nenhum dos quatro pertence
+// ao ciclo de counters original. Apenas estágios bilaterais específicos.
+const EARLY=Object.freeze({'assassin:mage:0':.025,'assassin:warrior:2':.02,'warrior:druid:2':.025,'monk:warrior:3':.02})
+export function pvpQaRefinementDelta(from,to,enabled=true){
+ if(!refinement||!enabled||!from?.classApplied||!to?.classApplied||from.heroId||to.heroId||
+  !IDS.has(from.classId)||!IDS.has(to.classId)||from.classId===to.classId||
+  !validLevel(from.generalLevel)||!validLevel(to.generalLevel)||
+  !Number.isSafeInteger(from.awakeningStage)||from.awakeningStage!==to.awakeningStage)return 0
+ const level=Math.min(from.generalLevel,to.generalLevel)
+ if(from.awakeningStage<=3){
+  const n=EARLY[from.classId+':'+to.classId+':'+from.awakeningStage]||0
+  return n*Math.max(0,Math.min(1,(100-level)/50))
+ }
+ // Reduzir a compensação adicional ao Druida contra Paladino em R; não
+ // introduz novo counter. O efeito cresce com a progressão.
+ if(from.awakeningStage===5&&from.classId==='druid'&&to.classId==='paladin'){
+  const t=pvpEndgameWeight(level)
+  return t===0?0:-.02*t
+ }
+ return 0
 }
