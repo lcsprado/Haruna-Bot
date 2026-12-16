@@ -1,6 +1,9 @@
 # CHANGELOG — Alpha Bot
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
+## 16/12 — Desenvolvimento isolado (não integrado): esquiva, PR #557
+- Módulo experimental de especialização de equipamentos/pedras, limites e gatilhos do Monge; auditoria offline e testes de política. SHA 4033289116, CI 49924723777 política aprovada e matriz pendente de confirmação. Sem alteração do motor ou catálogo oficial, merge/deploy. Valores candidatos ainda não homologados.
+
 ## 16/12 — Desenvolvimento isolado: variantes S/T, PR #556
 - S/T experimentais com ajustes de sustentação do Druida, quatro compensações iniciais e, em T, teste de piso do Paladino. CI 49920536178: 19/19 testes selecionados; 882.000 duelos de calibração, ambas reprovadas (12 extremos, três médias fora da faixa). R independente 49919021978 também reprovado (16 extremos, uma média fora). SHA cd3a019269. Sem merge ou deploy. Próximo: diagnóstico diferencial e integração real descartável.
 
