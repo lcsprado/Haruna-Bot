@@ -4255,6 +4255,35 @@ VALUES('admin',$1,0,'admin_item_grant',$2)
 return { item, qty, total }
 })
 }
+// Catalog for private owner administration; never changes what is purchasable.
+export async function getV2AdminGrantCatalog(){
+ if(!classesOnlyRebootEnabled())throw Error('Catálogo administrativo exclusivo da V2.')
+ const {rows}=await db.query('SELECT id,name,category FROM items ORDER BY name,id')
+ return rows.filter(i=>{try{return assertRebootItemAllowed(i.id)}catch{return false}})
+}
+export async function ownerGrantV2Item(ctx,jid,itemId,qty,requestKey){
+ const canonical=v=>typeof v==='string'&&/^\d{10,15}@s\.whatsapp\.net$/.test(v)
+ if(!classesOnlyRebootEnabled()||!ctx?.isOwner||ctx.isGroup!==false||!canonical(ctx.actor)||!canonical(jid))throw Error('Administração V2 disponível apenas ao proprietário no privado.')
+ assertRebootItemAllowed(itemId)
+ if(!Number.isSafeInteger(qty)||qty<1||qty>999||typeof requestKey!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey))throw Error('Concessão inválida.')
+ return transaction(async client=>{
+  const player=await client.query("SELECT u.jid FROM users u JOIN stats s USING(jid) WHERE u.jid=$1 AND NOT u.banned AND s.class_applied=TRUE FOR UPDATE OF u",[jid])
+  if(player.rowCount!==1)throw Error('Jogador V2 não encontrado ou bloqueado.')
+  const item=(await client.query('SELECT id,name FROM items WHERE id=$1',[itemId])).rows[0]
+  if(!item)throw Error('Item não encontrado.')
+  const marker='v2-grant:'+requestKey+':'
+  const old=(await client.query("SELECT from_jid,note FROM transactions WHERE to_jid=$1 AND type='admin_item_grant' AND starts_with(note,$2) LIMIT 1",[jid,marker])).rows[0]
+  if(old){
+   const receipt=JSON.parse(old.note.slice(marker.length))
+   if(old.from_jid!==ctx.actor||receipt.itemId!==itemId||receipt.qty!==qty)throw Error('Confirmação administrativa divergente.')
+   return {item,qty,total:receipt.total,replayed:true}
+  }
+  const granted=await client.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,$3) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+EXCLUDED.quantity RETURNING quantity',[jid,itemId,qty])
+  const total=Number(granted.rows[0].quantity)
+  await client.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$2,0,'admin_item_grant',$3)",[ctx.actor,jid,marker+JSON.stringify({itemId,qty,total})])
+  return {item,qty,total}
+ })
+}
 const XP_ITEM_EFFECTS=Object.freeze({
 elixir_disciplina:{type:'boost',name:'Elixir da Disciplina',percent:20,seconds:20*60,cap:1200},
 elixir_sombras:{type:'boost',name:'Elixir das Sombras',percent:20,seconds:20*60,cap:1200},

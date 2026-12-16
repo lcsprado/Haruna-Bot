@@ -24,6 +24,7 @@ import 'dotenv/config'
 import {createHash} from 'node:crypto'
 import {createV2AdminPets} from './admin-v2-pets.js'
 import {createAdminV2Menu} from './admin-v2-menu.js'
+import {createV2AdminGrantMenu} from './admin-v2-grant-menu.js'
 import {petSummonStartLevel as adminPetSummonStartLevel} from './reboot-pet-economy.js'
 import {PECADOS_HERO_IDS as ADMIN_HERO_IDS} from './sete-pecados-catalog.js'
 import makeWASocket, {
@@ -60,7 +61,7 @@ deposit, withdraw, transfer, getShop, buyItem, buyRaidFragmentBoxes, purchaseSer
 equipItem, getEquipmentInfo, equipmentStatsAtLevel, sellDuplicateEquipment, listUpgradeableEquipment, listUpgradeableCopies, upgradeEquipment, listStarForgeEquipment, forgeEquipmentStar, listAutoForgeInventoryOptions, getAutoForgeInventoryQuote, executeAutoForgeInventory, listShopForge5Equipment, getShopForge5Quote, completeShopForge5, usePotion, usePetPotion, usePetEnergyItem, useXpConsumable, getXpBuffStatus, getCombatProfile, setPlayerClass, battle, combatLeaderboard, claimLevelRewards,
 acquireRuntimeLock, ownerAddBalance, ownerRemoveBalance, ownerAddExp,
 ownerSetBalance, ownerResetBalance, ownerResetExp, ownerResetInventory, ownerResetTotal,
-ownerSetLevel, ownerHeal, ownerGrantItem,
+ownerSetLevel, ownerHeal, ownerGrantItem, getV2AdminGrantCatalog, ownerGrantV2Item,
 getGroupLicense, ensureGroupTrial, activateGroupLicense, blockGroupLicense,
 listGroupLicenses, groupLicenseIsActive, getGroupSettings, setGroupSetting,
 getLaunchPrice, setLaunchPrice, getDoubleRewardEvent, startDoubleRewardEvent, stopDoubleRewardEvent, getLuckyBoxEvent,
@@ -5976,6 +5977,7 @@ const privateV2Admin=classesOnlyRebootEnabled()&&isOwner&&!isGroup
 const adminPetCtx={actor:sender,isOwner,isGroup}
 const adminPetOps=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
 const adminV2Menu=createAdminV2Menu({ops:adminPetOps,ctx:adminPetCtx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:adminMainMenu})
+const adminV2GrantMenu=createV2AdminGrantMenu({ctx:adminPetCtx,getPlayer:adminPetOps.getPlayer,catalog:getV2AdminGrantCatalog,grant:ownerGrantV2Item,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,back:()=>adminPlayersMenu()})
 const openAdminPlayerAction=async(action,target)=>{
 if(action==='resetplayer'){
 setQuickFlow(chat,sender,'admin_player_reset',{target},5*60*1000)
@@ -5998,6 +6000,10 @@ await reply('❤️ Curar completamente o jogador selecionado?\n\n1️⃣ Confir
 return true
 }
 if(action==='daritem'){
+if(classesOnlyRebootEnabled()){
+ if(!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado do bot.');return true}
+ return adminV2GrantMenu.open(target)
+}
 const shop=await getShop()
 const items=shop.filter(i=>SHOP_IDS.includes(i.id || i.item_id))
 const ids=items.map(i=>i.id || i.item_id)
@@ -6885,6 +6891,13 @@ Protocolo: *${ticket.code}*
 Entrega: *${delivered?'enviada ao usuário':'não foi possível entregar automaticamente'}*`
 )
 return await adminSupportMenu(),true
+}
+if(flow.stage.startsWith('admin_v2_grant_')){
+ if(!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado do bot.');return true}
+ return await adminV2GrantMenu.handle(flow,input)
+}
+if(classesOnlyRebootEnabled()&&(flow.stage.startsWith('admin_item_')||(flow.stage==='admin_confirm'&&flow.data?.action==='daritem'))){
+ clearQuickFlow(chat,sender);await reply('⚠️ Menu de itens atualizado. Abra !admin no privado e selecione o jogador novamente.');return true
 }
 if(flow.stage.startsWith('admin_v2_')){
 if(!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado do bot.');return true}
