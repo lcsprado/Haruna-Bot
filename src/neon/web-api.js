@@ -4,7 +4,7 @@ import {NATAL_PHASE2_PRODUCTS} from './natal-alpha-phase2-policy.js'
 import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
-import {listAppliedStoneUpgrades,upgradeAppliedStone,listWebEnchantOptions,applyWebEnchant,removeAppliedStone,STONES} from './enchantments-alpha.js'
+import {listAppliedStoneUpgrades,upgradeAppliedStone,listWebEnchantOptions,applyWebEnchant,removeAppliedStone,listRecoveredStones,STONES} from './enchantments-alpha.js'
 import {stoneUpgradeGroupNotice} from './stone-upgrade-policy.js'
 import {buildClassSkillGuide} from './class-skill-guide.js'
 import {inventoryWithCurrentGearStats} from './equipment-enchant-view.js'
@@ -548,7 +548,7 @@ async function groupSnapshot(chatJid){
 async function playerBootstrap(session){
   const jid=session.jid
   const [
-    profile,combatProfile,inventory,appliedStoneUpgrades,pets,petTeam,petExpeditions,dailyMissions,streak,career,
+    profile,combatProfile,inventory,appliedStoneUpgrades,recoveredStones,pets,petTeam,petExpeditions,dailyMissions,streak,career,
     home,cars,motorcycles,businesses,patrimony,cltUber,loans,market,achievements,relationship,relationshipProposals,group,
     doubleRewardEvent,luckyBoxEvent,cooldowns,sleep,carpinar,recentTransactions,heroes
   ]=await Promise.all([
@@ -556,6 +556,7 @@ async function playerBootstrap(session){
     getCombatProfile(jid),
     getInventory(jid),
     listAppliedStoneUpgrades(jid),
+    listRecoveredStones(jid),
     listPets(jid),
     getPetTeam(jid),
     getPetExpeditions(jid),
@@ -604,7 +605,7 @@ async function playerBootstrap(session){
     rebootV2:classesOnlyRebootEnabled(),
     petCollars:getPetCollarCatalog(),
     identity:{jid,groupLinked:Boolean(session.chatJid),sessionExpiresAt:session.expiresAt},
-    profile,combatProfile,activeHeroCombat,inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),classSkillGuide:buildClassSkillGuide(profile,{heroActive:Boolean(activeHeroCombat)}),appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
+    profile,combatProfile,activeHeroCombat,inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),classSkillGuide:buildClassSkillGuide(profile,{heroActive:Boolean(activeHeroCombat)}),appliedStoneUpgrades,recoveredStones,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
     home,cars,motorcycles,businesses,patrimony,cltUber,loans,market,achievements,relationship,relationshipProposals,group,
     events:{doubleReward:doubleRewardEvent,luckyBox:luckyBoxEvent},
     cooldowns:cooldowns.rows||[],

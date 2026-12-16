@@ -7,6 +7,31 @@ import {stoneLevels,stoneLevelValue,stoneRowValue,stoneUpgradeQuote,stoneUpgrade
 import {STONES,planStoneApplication,isPercentageStoneStat,limitStoneAttributePercent} from './enchantment-stones-catalog.js'
 export {STONES}
 const fm=n=>Number(n).toLocaleString('pt-BR')
+// A raridade incomum não está no catálogo V2; valor reservado se for introduzida.
+export const STONE_REMOVAL_FEES=Object.freeze({common:25000,uncommon:50000,rare:100000,epic:200000,legendary:350000})
+export function stoneRemovalFee(stoneId){
+ const fee=STONE_REMOVAL_FEES[STONES[stoneId]?.rarity]
+ if(!fee)throw Error('Pedra inválida para remoção.')
+ return fee
+}
+async function chargeStoneRemoval(c,jid,fee){
+ if(!fee)return null
+ const debit=await c.query('UPDATE wallets SET cash=cash-$2,updated_at=EXTRACT(EPOCH FROM NOW())::BIGINT WHERE jid=$1 AND cash>=$2 RETURNING cash',[jid,fee])
+ if(!debit.rowCount)throw Error('Saldo insuficiente na carteira.')
+ return Number(debit.rows[0].cash)
+}
+// Lv.1 volta ao inventário normal. Pedras aprimoradas têm estoque próprio por
+// nível, para não perder aprimoramentos em vendas/transferências de pilhas Lv.1.
+async function returnStone(c,jid,stoneId,level){
+ if(level===1)await c.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=inventories.quantity+1',[jid,stoneId])
+ else await c.query('INSERT INTO recovered_enchantment_stones(jid,stone_id,level,quantity) VALUES($1,$2,$3,1) ON CONFLICT(jid,stone_id,level) DO UPDATE SET quantity=recovered_enchantment_stones.quantity+1',[jid,stoneId,level])
+}
+export async function listRecoveredStones(jid){
+ if(!classesOnlyRebootEnabled())return []
+ await initEnchantments()
+ const {rows}=await db.query('SELECT stone_id,level,quantity FROM recovered_enchantment_stones WHERE jid=$1 AND quantity>0 ORDER BY stone_id,level DESC',[jid])
+ return rows.filter(r=>STONES[r.stone_id]).map(r=>({stoneId:r.stone_id,stoneName:STONES[r.stone_id].name,level:Number(r.level),quantity:Number(r.quantity),label:stoneLevelLabel(STONES[r.stone_id],Number(r.level))}))
+}
 const itemRows=Object.entries(STONES).map(([id,v])=>[id,v.name,'Encantamento permanente: '+v.label+'. Até 3 pedras por equipamento.','consumable',0,v.rarity])
 
 // AFTER (não BEFORE): ON CONFLICT DO UPDATE de uma cópia existente não é uma reaquisição.
@@ -45,6 +70,7 @@ export async function initEnchantments(){
   await db.query('CREATE TABLE IF NOT EXISTS equipment_enchantments (jid TEXT NOT NULL REFERENCES users(jid) ON DELETE CASCADE, item_id TEXT NOT NULL REFERENCES items(id), stone_id TEXT NOT NULL REFERENCES items(id), quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 3), PRIMARY KEY(jid,item_id,stone_id))')
   await db.query("ALTER TABLE equipment_enchantments ADD COLUMN IF NOT EXISTS upgrade_levels jsonb NOT NULL DEFAULT '[]'::jsonb")
   await initEnchantmentInventoryLifecycle(db)
+  await db.query('CREATE TABLE IF NOT EXISTS recovered_enchantment_stones (jid TEXT NOT NULL REFERENCES users(jid) ON DELETE CASCADE, stone_id TEXT NOT NULL REFERENCES items(id), level INTEGER NOT NULL CHECK(level BETWEEN 2 AND 10), quantity INTEGER NOT NULL CHECK(quantity>=0), PRIMARY KEY(jid,stone_id,level))')
   await db.query('CREATE TABLE IF NOT EXISTS equipment_stone_attempts (token uuid PRIMARY KEY, jid TEXT NOT NULL REFERENCES users(jid) ON DELETE CASCADE, receipt jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now())')
   for(const [id,name,description,category,price,rarity] of itemRows){
     await db.query('INSERT INTO items(id,name,description,category,price,rarity,sellable,stackable) VALUES($1,$2,$3,$4,$5,$6,TRUE,TRUE) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,sellable=TRUE',
@@ -100,13 +126,16 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null,web=null){
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['stone-attempt:'+web.token])
       const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[web.token])).rows[0]
       if(prior){
-        if(prior.jid!==jid||prior.receipt?.kind!=='application'||prior.receipt.itemId!==itemId||prior.receipt.stoneId!==stoneId||prior.receipt.snapshot!==web.snapshot||prior.receipt.replaceId!==expectedReplaceId||prior.receipt.level!==web.level||prior.receipt.stars!==web.stars)throw Error('Confirmação inválida.')
+        if(prior.jid!==jid||prior.receipt?.kind!=='application'||prior.receipt.itemId!==itemId||prior.receipt.stoneId!==stoneId||prior.receipt.snapshot!==web.snapshot||prior.receipt.replaceId!==expectedReplaceId||prior.receipt.level!==web.level||prior.receipt.stars!==web.stars||prior.receipt.stoneLevel!==web.stoneLevel||prior.receipt.fee!==web.fee)throw Error('Confirmação inválida.')
         await c.query('COMMIT');return {...prior.receipt,replayed:true}
       }
     }
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant-user:'+jid])
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant:'+jid+':'+itemId])
     const inv=(await c.query('SELECT item_id,quantity FROM inventories WHERE jid=$1 AND item_id=ANY($2::text[]) AND quantity>0 FOR UPDATE',[jid,[stoneId,itemId]])).rows
-    if(!inv.some(x=>x.item_id===stoneId))throw Error('Você não possui essa pedra.')
+    const recovered=classesOnlyRebootEnabled()?(await c.query('SELECT level,quantity FROM recovered_enchantment_stones WHERE jid=$1 AND stone_id=$2 AND quantity>0 ORDER BY level DESC FOR UPDATE',[jid,stoneId])).rows:[]
+    const stoneLevel=web?.stoneLevel??1
+    if(stoneLevel===1?!inv.some(x=>x.item_id===stoneId):!recovered.some(r=>Number(r.level)===stoneLevel))throw Error('Você não possui essa pedra no nível selecionado.')
     if(!inv.some(x=>x.item_id===itemId))throw Error('Você não possui esse equipamento.')
     const current=(await c.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,itemId])).rows
     if(web&&enchantmentSnapshot(current)!==web.snapshot)throw Error('Encantamentos alterados. Atualize a prévia.')
@@ -118,15 +147,25 @@ async function applyStone(jid,stoneId,itemId,expectedReplaceId=null,web=null){
     const plan=planStoneApplication(current,stoneId)
     if(!plan)throw Error('Sem espaço para encantamento ou substituição por pedra superior da mesma família.')
     if(plan.replaceId!==expectedReplaceId)throw Error('Os encantamentos mudaram. Abra o menu novamente.')
+    const fee=classesOnlyRebootEnabled()&&plan.replaceId?stoneRemovalFee(plan.replaceId):0
+    // Clients antigos não podem confirmar uma substituição com informação de gratuidade.
+    if(classesOnlyRebootEnabled()&&(!web||web.fee!==fee))throw Error('Valor ou confirmação desatualizada. Abra o menu novamente.')
+    const cash=await chargeStoneRemoval(c,jid,fee)
+    let returnedLevel=null
     if(plan.replaceId){
-      const old=current.find(x=>x.stone_id===plan.replaceId)
-      if(Number(old.quantity)===1)await c.query('DELETE FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,plan.replaceId])
-      else {const levels=stoneLevels(old);levels.splice(levels.indexOf(Math.min(...levels)),1);await c.query('UPDATE equipment_enchantments SET quantity=quantity-1,upgrade_levels=$4::jsonb WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,plan.replaceId,JSON.stringify(levels)])}
+      const old=current.find(x=>x.stone_id===plan.replaceId),levels=stoneLevels(old)
+      returnedLevel=Math.min(...levels)
+      levels.splice(levels.indexOf(returnedLevel),1)
+      if(!levels.length)await c.query('DELETE FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,plan.replaceId])
+      else await c.query('UPDATE equipment_enchantments SET quantity=$4,upgrade_levels=$5::jsonb WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,plan.replaceId,levels.length,JSON.stringify(levels)])
+      if(classesOnlyRebootEnabled())await returnStone(c,jid,plan.replaceId,returnedLevel)
     }
-    await c.query('UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id=$2',[jid,stoneId])
-    await c.query('INSERT INTO equipment_enchantments(jid,item_id,stone_id,quantity) VALUES($1,$2,$3,1) ON CONFLICT(jid,item_id,stone_id) DO UPDATE SET quantity=equipment_enchantments.quantity+1',[jid,itemId,stoneId])
-    await c.query('INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$1,0,$2,$3)',[jid,'equipment_enchant',stoneId+':'+itemId+(plan.replaceId?':replace:'+plan.replaceId:'')])
-    const receipt=web?{kind:'application',itemId,stoneId,stoneName:stone.name,itemName:eq.name,replaceId:plan.replaceId,snapshot:web.snapshot,level:web.level,stars:web.stars}:null
+    if(stoneLevel===1)await c.query('UPDATE inventories SET quantity=quantity-1 WHERE jid=$1 AND item_id=$2',[jid,stoneId])
+    else await c.query('UPDATE recovered_enchantment_stones SET quantity=quantity-1 WHERE jid=$1 AND stone_id=$2 AND level=$3',[jid,stoneId,stoneLevel])
+    const newLevels=[...stoneLevels(current.find(x=>x.stone_id===stoneId)),stoneLevel]
+    await c.query('INSERT INTO equipment_enchantments(jid,item_id,stone_id,quantity,upgrade_levels) VALUES($1,$2,$3,$4,$5::jsonb) ON CONFLICT(jid,item_id,stone_id) DO UPDATE SET quantity=EXCLUDED.quantity,upgrade_levels=EXCLUDED.upgrade_levels',[jid,itemId,stoneId,newLevels.length,JSON.stringify(newLevels)])
+    await c.query('INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$2,$3,$4,$5)',[jid,fee?'enchant':jid,fee,'equipment_enchant',stoneId+':'+itemId+(plan.replaceId?':replace:'+plan.replaceId+':'+returnedLevel:'')])
+    const receipt=web?{kind:'application',itemId,stoneId,stoneName:stone.name,itemName:eq.name,replaceId:plan.replaceId,snapshot:web.snapshot,level:web.level,stars:web.stars,stoneLevel,returnedLevel,fee,cash}:null
     if(receipt)await c.query('INSERT INTO equipment_stone_attempts(token,jid,receipt) VALUES($1,$2,$3::jsonb)',[web.token,jid,JSON.stringify(receipt)])
     await c.query('COMMIT')
     if(receipt)return receipt
@@ -142,11 +181,13 @@ const nChoice=raw=>/^\d+$/.test(String(raw||''))?Number(raw):NaN
 async function stoneChoices(jid){
   const owned=(await db.query('SELECT item_id,quantity FROM inventories WHERE jid=$1 AND quantity>0 AND item_id=ANY($2::text[])',[jid,Object.keys(STONES)])).rows
   const counts=new Map(owned.map(r=>[r.item_id,Number(r.quantity)]))
-  return Object.keys(STONES).filter(id=>Number(counts.get(id)||0)>0).map(id=>({id,quantity:counts.get(id),...STONES[id]}))
+  const regular=Object.keys(STONES).filter(id=>Number(counts.get(id)||0)>0).map(id=>({id,quantity:counts.get(id),stoneLevel:1,...STONES[id]}))
+  const recovered=await listRecoveredStones(jid)
+  return [...regular,...recovered.map(r=>({id:r.stoneId,quantity:r.quantity,stoneLevel:r.level,...STONES[r.stoneId],label:r.label}))]
 }
 // Prévia somente de leitura: nível do equipamento + encantamentos existentes.
 // A nova pedra é simulada, sem modificar atributos ou consumir inventário.
-export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1){
+export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1,stoneLevel=1){
   const base=equipmentStatsAtLevel(itemId,level,stars)
   const stone=STONES[stoneId]
   if(!base||!stone)return null
@@ -163,9 +204,10 @@ export function previewEquipmentEnchantment(itemId,level,rows=[],stoneId,stars=1
   const plan=planStoneApplication(rows,stoneId)
   if(!plan)return null
   const removed=plan.replaceId?stoneLevelValue(STONES[plan.replaceId].value,Math.min(...stoneLevels(rows.find(r=>r.stone_id===plan.replaceId)))):0
-  const after={...before,[stone.stat]:before[stone.stat]+stone.value-removed}
-  if(stone.stat==='damage')after.damage=Math.min(.24,rows.filter(r=>STONES[r.stone_id]?.stat==='damage').reduce((n,r)=>n+stoneRowValue(STONES[r.stone_id].value,r),0)+stone.value-removed)
-  if(['atkPct','defPct','hpPct'].includes(stone.stat))after[stone.stat]=limitStoneAttributePercent(rows.filter(r=>STONES[r.stone_id]?.stat===stone.stat).reduce((n,r)=>n+stoneRowValue(STONES[r.stone_id].value,r),0)+stone.value-removed)
+  const added=stoneLevelValue(stone.value,stoneLevel)
+  const after={...before,[stone.stat]:before[stone.stat]+added-removed}
+  if(stone.stat==='damage')after.damage=Math.min(.24,rows.filter(r=>STONES[r.stone_id]?.stat==='damage').reduce((n,r)=>n+stoneRowValue(STONES[r.stone_id].value,r),0)+added-removed)
+  if(['atkPct','defPct','hpPct'].includes(stone.stat))after[stone.stat]=limitStoneAttributePercent(rows.filter(r=>STONES[r.stone_id]?.stat===stone.stat).reduce((n,r)=>n+stoneRowValue(STONES[r.stone_id].value,r),0)+added-removed)
   return {before,after,...plan}
 }
 const statDescriptions={
@@ -216,18 +258,18 @@ export async function listWebEnchantOptions(jid,itemId){
  const [stones,enchantResult,stars]=await Promise.all([stoneChoices(jid),db.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2',[jid,itemId]),getEquipmentStarLevels(jid,[itemId])])
  const rows=enchantResult.rows,snapshot=enchantmentSnapshot(rows)
  const options=stones.filter(s=>s.categories.includes(eq.category)).flatMap(s=>{
-  const p=previewEquipmentEnchantment(itemId,owned.level,rows,s.id,stars[itemId]||1)
+  const p=previewEquipmentEnchantment(itemId,owned.level,rows,s.id,stars[itemId]||1,s.stoneLevel)
   if(!p)return []
   const old=p.replaceId?rows.find(r=>r.stone_id===p.replaceId):null
-  return [{stoneId:s.id,stoneName:s.name,label:s.label,quantity:s.quantity,replaceId:p.replaceId,replaceName:old?STONES[old.stone_id].name:null,replaceLevel:old?Math.min(...stoneLevels(old)):null,before:equipmentStatLine(p.before),after:equipmentStatLine(p.after),totalAfter:p.totalAfter,snapshot,level:Number(owned.level),stars:stars[itemId]||1,token:randomUUID()}]
+  return [{stoneId:s.id,stoneName:s.name,label:s.label,quantity:s.quantity,replaceId:p.replaceId,replaceName:old?STONES[old.stone_id].name:null,replaceLevel:old?Math.min(...stoneLevels(old)):null,stoneLevel:s.stoneLevel,fee:old?stoneRemovalFee(old.stone_id):0,before:equipmentStatLine(p.before),after:equipmentStatLine(p.after),totalAfter:p.totalAfter,snapshot,level:Number(owned.level),stars:stars[itemId]||1,token:randomUUID()}]
  })
  return {itemId,itemName:eq.name,usedSlots:rows.reduce((n,r)=>n+Number(r.quantity),0),usedPercentage:rows.filter(r=>isPercentageStoneStat(STONES[r.stone_id]?.stat)).reduce((n,r)=>n+Number(r.quantity),0),options}
 }
-export async function applyWebEnchant(jid,{itemId,stoneId,replaceId,snapshot,token,level,stars}={}){
+export async function applyWebEnchant(jid,{itemId,stoneId,replaceId,snapshot,token,level,stars,stoneLevel,fee}={}){
  if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
- if(!Number.isInteger(level)||level<1||level>10||!Number.isInteger(stars)||stars<1||stars>5||typeof itemId!=='string'||typeof stoneId!=='string'||!(replaceId===null||typeof replaceId==='string')||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token))throw Error('Confirmação inválida. Atualize a prévia.')
+ if(!Number.isInteger(stoneLevel)||stoneLevel<1||stoneLevel>10||!Number.isInteger(fee)||fee<0||!Number.isInteger(level)||level<1||level>10||!Number.isInteger(stars)||stars<1||stars>5||typeof itemId!=='string'||typeof stoneId!=='string'||!(replaceId===null||typeof replaceId==='string')||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token))throw Error('Confirmação inválida. Atualize a prévia.')
  await initEnchantments()
- return applyStone(jid,stoneId,itemId,replaceId,{snapshot,token,level,stars})
+ return applyStone(jid,stoneId,itemId,replaceId,{snapshot,token,level,stars,stoneLevel,fee})
 }
 // V2: list every owned, catalogued enchantable piece before choosing a stone.
 export async function listOwnedEnchantGear(jid){
@@ -253,9 +295,9 @@ async function ownedGearMenu(jid,page=0){
 async function itemStoneMenu(jid,itemId){
   const quote=await listWebEnchantOptions(jid,itemId)
   let text='💎 *ESCOLHA A PEDRA*\n⚙️ '+quote.itemName+' • '+quote.usedSlots+'/3 slots • '+quote.usedPercentage+'/2 percentuais\n\n'
-  text+=quote.options.map((o,i)=>(i+1)+'. *'+o.stoneName+'* — '+o.label+' (×'+fm(o.quantity)+')'+(o.replaceId?' • substitui '+o.replaceName:'')).join('\n')||'Nenhuma pedra compatível disponível ou os limites de slots impedem a aplicação. A peça continua no menu.'
+  text+=quote.options.map((o,i)=>(i+1)+'. *'+o.stoneName+' Lv.'+o.stoneLevel+'* — '+o.label+' (×'+fm(o.quantity)+')'+(o.replaceId?' • substitui '+o.replaceName+' • R$ '+fm(o.fee):'')).join('\n')||'Nenhuma pedra compatível disponível ou os limites de slots impedem a aplicação. A peça continua no menu.'
   text+='\n\n99 — Voltar aos equipamentos • 0 — Sair'
-  return {ids:quote.options.map(o=>o.stoneId),text}
+  return {ids:quote.options.map(o=>o.stoneId),options:quote.options.map(o=>({...o,itemId})),text}
 }
 async function stoneMenu(jid){
   const stones=await stoneChoices(jid)
@@ -282,7 +324,16 @@ async function gearMenu(jid,stoneId){
   text+='\n👉 Responda apenas o número do equipamento.\n99 — Voltar às pedras • 0️⃣ Cancelar'
   return {ids:shown.map(g=>g.item_id),text}
 }
+function paidApplicationMenu(o,itemName){
+ return {replaceId:o.replaceId,quote:o,text:'✨ *CONFIRMAR ENCANTAMENTO?*\n💎 '+o.stoneName+' Lv.'+o.stoneLevel+'\n⚙️ '+itemName+'\n📊 Atual: '+o.before+'\n📈 Depois: '+o.after+'\n'+(o.replaceId?'↩️ Retorna '+o.replaceName+' Lv.'+o.replaceLevel+' ao estoque de pedras.\n':'')+'💰 Taxa: R$ '+fm(o.fee)+'\n\n1️⃣ Confirmar aplicação\n2️⃣ Cancelar\n9️⃣ Voltar\n0️⃣ Sair'}
+}
 async function confirmMenu(jid,stoneId,itemId){
+  if(classesOnlyRebootEnabled()){
+    const quote=await listWebEnchantOptions(jid,itemId)
+    const o=quote.options.find(x=>x.stoneId===stoneId&&x.stoneLevel===1)||quote.options.find(x=>x.stoneId===stoneId)
+    if(!o)throw Error('Pedra indisponível ou sem espaço.')
+    return paidApplicationMenu({...o,itemId},quote.itemName)
+  }
   const stone=STONES[stoneId]
   const gear=(await equipmentChoices(jid,stoneId)).find(g=>g.item_id===itemId)
   if(!stone||!gear)throw Error('Equipamento indisponível ou sem espaço para essa pedra. Escolha outro.')
@@ -315,7 +366,7 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
     if(!itemId){await reply('Escolha um equipamento da página ou 0 para sair.');return true}
     try{
       const menu=await itemStoneMenu(sender,itemId)
-      set('enchant_item_stone',{itemId,stoneIds:menu.ids,page:data.page})
+      set('enchant_item_stone',{itemId,stoneIds:menu.ids,options:menu.options,page:data.page})
       await reply(menu.text)
     }catch(e){await reply('❌ '+String(e.message||e));await openOwned(data.page)}
     return true
@@ -325,10 +376,29 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
     const stoneId=data?.stoneIds?.[nChoice(input)-1]
     if(!STONES[stoneId]){await reply('Escolha uma pedra da lista, 99 para voltar ou 0 para sair.');return true}
     try{
-      const menu=await confirmMenu(sender,stoneId,data.itemId)
-      set('enchant_confirm',{stoneId,itemId:data.itemId,replaceId:menu.replaceId,equipmentFirst:true,page:data.page})
+      const selected=data.options?.[nChoice(input)-1]
+      if(!selected)throw Error('Menu desatualizado. Abra novamente.')
+      const menu=paidApplicationMenu(selected,getEquipmentInfo(data.itemId)?.name||data.itemId)
+      set('enchant_confirm',{stoneId,itemId:data.itemId,replaceId:menu.replaceId,quote:menu.quote,equipmentFirst:true,page:data.page})
       await reply(menu.text)
     }catch(e){await reply('❌ '+String(e.message||e));await openOwned(data.page)}
+    return true
+  }
+  if(stage==='enchant_remove_pick'){
+    const selected=data?.choices?.[nChoice(input)-1]
+    if(!selected){await reply('Escolha uma pedra da lista ou 0 para sair.');return true}
+    set('enchant_remove_confirm',{...selected,token:randomUUID(),confirmReturn:true,fee:selected.removalFee})
+    await reply('💎 *REMOVER PEDRA?*\n⚙️ '+selected.itemName+'\n'+selected.stoneName+' Lv.'+selected.level+'\n💰 Taxa: R$ '+fm(selected.removalFee)+'\nA pedra retorna ao estoque com o mesmo nível.\n\n1️⃣ Confirmar\n2️⃣ Cancelar')
+    return true
+  }
+  if(stage==='enchant_remove_confirm'){
+    if(input==='2'){clearFlow();await reply('Cancelado. Nenhuma cobrança.');return true}
+    if(input!=='1'){await reply('Responda 1 para confirmar ou 2 para cancelar.');return true}
+    set('enchant_processing',{})
+    let r
+    try{r=await removeAppliedStone(sender,data)}catch(e){clearFlow();await reply('❌ '+String(e.message||e));return true}
+    clearFlow()
+    await reply('💎 *PEDRA REMOVIDA!*\n'+r.stoneName+' Lv.'+r.level+' devolvida.\n💰 Taxa: R$ '+fm(r.fee)+' • Saldo: R$ '+fm(r.cash))
     return true
   }
   if(stage==='enchant_upgrade_pick'){
@@ -367,7 +437,7 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
     if(!itemId){await reply('❌ Escolha um equipamento pelo número, *99* para voltar ou *0* para sair.');return true}
     try{
       const menu=await confirmMenu(sender,data.stoneId,itemId)
-      set('enchant_confirm',{stoneId:data.stoneId,itemId,replaceId:menu.replaceId})
+      set('enchant_confirm',{stoneId:data.stoneId,itemId,replaceId:menu.replaceId,quote:menu.quote})
       await reply(menu.text)
     }catch(e){await reply('❌ '+String(e.message||e)+'\n9️⃣ Voltar • 0️⃣ Sair')}
     return true
@@ -394,7 +464,11 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
     set('enchant_processing',{stoneId:data.stoneId,itemId:data.itemId})
     let receipt
     try{
-      receipt=await applyStone(sender,String(data.stoneId),String(data.itemId),data.replaceId??null)
+      if(classesOnlyRebootEnabled()){
+        if(!data.quote)throw Error('Menu desatualizado. Abra novamente.')
+        const r=await applyWebEnchant(sender,data.quote)
+        receipt='✨ *ENCANTAMENTO APLICADO!*\n⚙️ '+r.itemName+'\n💎 '+r.stoneName+' Lv.'+r.stoneLevel+'\n💰 Taxa: R$ '+fm(r.fee)+(r.replaceId?'\n↩️ '+STONES[r.replaceId].name+' Lv.'+r.returnedLevel+' devolvida.':'')
+      }else receipt=await applyStone(sender,String(data.stoneId),String(data.itemId),data.replaceId??null)
     }catch(e){
       clearFlow()
       await reply('❌ '+String(e.message||e)+'\nNenhuma pedra foi consumida. Use *!encantar* para recomeçar.')
@@ -422,6 +496,13 @@ export async function handleEnchantFlow({stage,data,input,sender,reply,setFlow,c
 export async function handleEnchantCommand({cmd,args,sender,reply,setFlow,clearFlow}){
   if(cmd!=='encantar'&&cmd!=='encantamentos'&&cmd!=='uparencanto')return false
   await initEnchantments()
+  if(cmd==='encantamentos'&&args[0]==='remover'){
+    const choices=(await listAppliedStoneUpgrades(sender)).slice(0,40)
+    if(!choices.length){clearFlow();await reply('Nenhum encantamento aplicado disponível para remover.');return true}
+    setFlow('enchant_remove_pick',{choices},ENCHANT_FLOW_MINUTES*60*1000)
+    await reply('💎 *REMOVER ENCANTAMENTO*\n\n'+choices.map((x,i)=>(i+1)+'. '+x.itemName+' — '+x.stoneName+' Lv.'+x.level+' • R$ '+fm(x.removalFee)).join('\n')+'\n\nEscolha o número ou 0 para sair.')
+    return true
+  }
   if(cmd==='uparencanto'||(cmd==='encantamentos'&&args[0]==='upar')){
     if(!classesOnlyRebootEnabled()){await reply('Disponível na temporada V2.');return true}
     const choices=(await listAppliedStoneUpgrades(sender)).filter(x=>x.level<10).slice(0,40)
@@ -436,7 +517,7 @@ export async function handleEnchantCommand({cmd,args,sender,reply,setFlow,clearF
       const stoneId=String(args[0]),itemId=String(args[1])
       try{
         const message=await confirmMenu(sender,stoneId,itemId)
-        setFlow('enchant_confirm',{stoneId,itemId,replaceId:message.replaceId},ENCHANT_FLOW_MINUTES*60*1000)
+        setFlow('enchant_confirm',{stoneId,itemId,replaceId:message.replaceId,quote:message.quote},ENCHANT_FLOW_MINUTES*60*1000)
         await reply(message.text)
       }catch(e){await reply('❌ '+String(e.message||e)+'\nUse *!encantar* para escolher pelas listas numeradas.')}
       return true
@@ -461,13 +542,15 @@ export async function handleEnchantCommand({cmd,args,sender,reply,setFlow,clearF
   const enchanted=ids.length?(await db.query(`SELECT item_id,stone_id,quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE jid=$1 AND item_id=ANY($2::text[]) AND EXISTS (SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0)`,[sender,ids])).rows:[]
   let out='✨ *ENCANTAMENTOS ALPHA*\n\n💎 *Suas pedras:*\n'
   out+=stones.length?stones.map(x=>'• '+x.name+' ×'+fm(x.quantity)+' — '+STONES[x.item_id].label).join('\n'):'Nenhuma pedra no inventário.'
+  const recovered=await listRecoveredStones(sender)
+  if(recovered.length)out+='\n\n💎 *Pedras aprimoradas recuperadas (reaplicáveis):*\n'+recovered.map(r=>'• '+r.stoneName+' Lv.'+r.level+' ×'+fm(r.quantity)).join('\n')
   out+='\n\n⚙️ *Encantamentos nos equipamentos:*\n'
   const enchantedGear=gear.filter(x=>getEquipmentInfo(x.item_id)&&(!classesOnlyRebootEnabled()||!isRebootCollabItemId(x.item_id)))
   out+=enchantedGear.length?enchantedGear.map(x=>{
     const rows=enchanted.filter(y=>y.item_id===x.item_id)
     return '• '+x.name+': '+(rows.length?rows.map(y=>(STONES[y.stone_id]?.name||y.stone_id)+' '+stoneLevels(y).map(lv=>'Lv.'+lv+(STONES[y.stone_id]?' ('+stoneLevelLabel(STONES[y.stone_id],lv)+')':'')).join(', ')).join(', '):'0/3 slots • sem pedras')
   }).join('\n'):'Nenhum equipamento encantável.'
-  out+='\n\n👉 Digite *!encantar* para escolher o equipamento e a pedra pelos números.\n⬆️ *!uparencanto* — evoluir pedras aplicadas até Lv.10.'
+  out+='\n\n👉 Digite *!encantar* para escolher o equipamento e a pedra pelos números.\n⬆️ *!uparencanto* — evoluir pedras aplicadas até Lv.10.\n↩️ *!encantamentos remover* — retirar pedra mediante taxa.'
   await reply(out)
   return true
 }
@@ -480,15 +563,13 @@ export async function listAppliedStoneUpgrades(jid){
  const snapshots=new Map([...byItem].map(([id,entries])=>[id,enchantmentSnapshot(entries)]))
  return rows.filter(r=>STONES[r.stone_id]&&!isRebootCollabItemId(r.item_id)).flatMap(r=>{
   const levels=stoneLevels(r)
-  return levels.map((level,index)=>({itemId:r.item_id,itemName:r.name,stoneId:r.stone_id,stoneName:STONES[r.stone_id].name,label:stoneLevelLabel(STONES[r.stone_id],level),nextLabel:level<10?stoneLevelLabel(STONES[r.stone_id],level+1):null,level,index,levels,snapshot:snapshots.get(r.item_id),quote:level<10?stoneUpgradeQuote(STONES[r.stone_id],level):null}))
+  return levels.map((level,index)=>({itemId:r.item_id,itemName:r.name,stoneId:r.stone_id,stoneName:STONES[r.stone_id].name,label:stoneLevelLabel(STONES[r.stone_id],level),nextLabel:level<10?stoneLevelLabel(STONES[r.stone_id],level+1):null,level,index,levels,snapshot:snapshots.get(r.item_id),removalFee:stoneRemovalFee(r.stone_id),quote:level<10?stoneUpgradeQuote(STONES[r.stone_id],level):null}))
  })
 }
-// Remoção voluntária: mesma perda definitiva da substituição já existente.
-// Snapshot integral, lock compartilhado por peça e recibo idempotente.
-// Não devolve pedra nem dinheiro; não modifica equipamento ou outros slots.
-export async function removeAppliedStone(jid,{itemId,stoneId,index,level,levels,snapshot,token,confirmDestroy}={}){
+// Remoção paga e devolução no mesmo nível, com recibo idempotente.
+export async function removeAppliedStone(jid,{itemId,stoneId,index,level,levels,snapshot,token,confirmReturn,fee}={}){
  if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
- if(typeof itemId!=='string'||!Object.hasOwn(STONES,stoneId)||!Number.isInteger(index)||index<0||index>2||!Number.isInteger(level)||level<1||level>10||!Array.isArray(levels)||levels.length>3||levels[index]!==level||!levels.every(n=>Number.isInteger(n)&&n>=1&&n<=10)||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token)||confirmDestroy!==true)throw Error('Confirmação inválida. Atualize o inventário.')
+ if(typeof itemId!=='string'||!Object.hasOwn(STONES,stoneId)||!Number.isInteger(index)||index<0||index>2||!Number.isInteger(level)||level<1||level>10||!Array.isArray(levels)||levels.length>3||levels[index]!==level||!levels.every(n=>Number.isInteger(n)&&n>=1&&n<=10)||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token)||confirmReturn!==true||fee!==stoneRemovalFee(stoneId))throw Error('Confirmação inválida ou taxa desatualizada. Atualize o inventário.')
  assertRebootItemAllowed(itemId)
  const eq=getEquipmentInfo(itemId)
  if(!eq)throw Error('Equipamento inválido.')
@@ -500,20 +581,23 @@ export async function removeAppliedStone(jid,{itemId,stoneId,index,level,levels,
   const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[token])).rows[0]
   if(prior){
    const r=prior.receipt
-   if(prior.jid!==jid||r?.kind!=='removal'||r.itemId!==itemId||r.stoneId!==stoneId||r.index!==index||r.level!==level||r.snapshot!==snapshot||JSON.stringify(r.levels)!==JSON.stringify(levels))throw Error('Confirmação inválida.')
+   if(prior.jid!==jid||r?.kind!=='removal'||r.itemId!==itemId||r.stoneId!==stoneId||r.index!==index||r.level!==level||r.snapshot!==snapshot||r.fee!==fee||JSON.stringify(r.levels)!==JSON.stringify(levels))throw Error('Confirmação inválida.')
    await c.query('COMMIT');return {...r,replayed:true}
   }
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant-user:'+jid])
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant:'+jid+':'+itemId])
   const owned=(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 AND quantity>0 FOR UPDATE',[jid,itemId])).rows[0]
   if(!owned)throw Error('Você não possui mais o equipamento.')
   const current=(await c.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,itemId])).rows
   const row=current.find(r=>r.stone_id===stoneId),now=stoneLevels(row)
   if(!row||enchantmentSnapshot(current)!==snapshot||JSON.stringify(now)!==JSON.stringify(levels)||now[index]!==level)throw Error('Encantamento alterado. Atualize o inventário.')
+  const cash=await chargeStoneRemoval(c,jid,fee)
+  await returnStone(c,jid,stoneId,level)
   now.splice(index,1)
   if(!now.length)await c.query('DELETE FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,stoneId])
   else await c.query('UPDATE equipment_enchantments SET quantity=$4,upgrade_levels=$5::jsonb WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,stoneId,now.length,JSON.stringify(now)])
-  const receipt={kind:'removal',itemId,itemName:eq.name,stoneId,stoneName:STONES[stoneId].name,index,level,levels,snapshot,destroyed:true}
-  await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$1,0,'equipment_enchant',$2)",[jid,stoneId+':'+itemId+':remove:'+level+':'+token])
+  const receipt={kind:'removal',itemId,itemName:eq.name,stoneId,stoneName:STONES[stoneId].name,index,level,levels,snapshot,returned:true,fee,cash}
+  await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,'enchant',$2,'equipment_enchant',$3)",[jid,fee,stoneId+':'+itemId+':remove:'+level+':'+token])
   await c.query('INSERT INTO equipment_stone_attempts(token,jid,receipt) VALUES($1,$2,$3::jsonb)',[token,jid,JSON.stringify(receipt)])
   await c.query('COMMIT')
   return receipt

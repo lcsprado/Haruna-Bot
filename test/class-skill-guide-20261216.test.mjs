@@ -27,6 +27,6 @@ test('WA e Web usam o mesmo guia e remoção exige confirmação, snapshot e ide
  assert.match(read('src/neon/index.js'),/DESPERTAR MÁXIMO[\s\S]*?HABILIDADES DESBLOQUEADAS/)
  assert.match(read('src/neon/web-api.js'),/case 'stone.remove': return removeAppliedStone\(jid,body\)/)
  assert.match(read('web/app.js'),/data-stone-remove/)
- assert.match(read('web/app.js'),/confirmDestroy:true/)
- assert.match(read('src/neon/enchantments-alpha.js'),/confirmDestroy!==true/)
+ assert.match(read('web/app.js'),/confirmReturn:true,fee:r.removalFee/)
+ assert.match(read('src/neon/enchantments-alpha.js'),/confirmReturn!==true/)
 })
