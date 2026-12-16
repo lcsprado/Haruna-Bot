@@ -3,7 +3,7 @@
 // a guaranteed victory. No database changes, inventory mutations or PvE effects.
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {tenClassMatchupCorrection} from './ten-class-homologation.js'
-import {pvpEndgameMatchupDelta} from './pvp-rebalance-qa.js'
+import {pvpEndgameMatchupDelta,pvpQaRefinementDelta} from './pvp-rebalance-qa.js'
 export const V2_PVP_DEFENSE_COEFFICIENT=.50
 export const V2_PVP_COUNTERS=Object.freeze({paladin:'samurai',samurai:'necromancer',necromancer:'berserker',berserker:'paladin'})
 // Early awakenings have a narrower stat budget. Gradual calibration avoids
@@ -28,5 +28,5 @@ function rawMatchupAdjustment(from,to,enabled){
 }
 
 export function v2PvpMatchupAdjustment(from,to,enabled=classesOnlyRebootEnabled()){
- return rawMatchupAdjustment(from,to,enabled)*(earlyMatch(from,to)?.7:1)+(enabled?tenClassMatchupCorrection(from,to):0)+pvpEndgameMatchupDelta(from,to,enabled)
+ return rawMatchupAdjustment(from,to,enabled)*(earlyMatch(from,to)?.7:1)+(enabled?tenClassMatchupCorrection(from,to):0)+pvpEndgameMatchupDelta(from,to,enabled)+pvpQaRefinementDelta(from,to,enabled)
 }
