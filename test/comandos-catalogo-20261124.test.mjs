@@ -28,7 +28,7 @@ test('nove páginas por número preservadas, cada uma abaixo do limite de 4096 c
 const cases={
   2:['!cltifood','!centralifood','!coletaifood','!bolsafamilia','!motos','!garagem'],
   3:['!encantamentos','!encantar','!uparencanto','!encantamentos upar','!picaretas','!comprarpicareta madeira','!repararpicareta madeira','Ouro','Diamante'],
-  4:['!raid 50 go','!raid 50 go sempet','!raid 30 sempet','!entrar 30 sempet','!go 30 sempet','!desistir 30',
+  4:['!habilidades','!raid 50 go','!raid 50 go sempet','!raid 30 sempet','!entrar 30 sempet','!go 30 sempet','!desistir 30',
      '!raidlote 50 4h','!raidlote 50 8h','!raidlote 50 12h','!raidlote 50 8h sempet',
      '!raidlote confirmar','!raidlote status','!raidlote painel','!raidlote recibo','!raidlote cancelar','!raidlote historico'],
   5:['!atacar sempet','!pararatacar','!bingov2','!bingo','!cartelav2','!cartela','!leilao','!leilaov2','!lancev2',

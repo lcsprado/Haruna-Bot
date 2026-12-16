@@ -4,8 +4,9 @@ import {NATAL_PHASE2_PRODUCTS} from './natal-alpha-phase2-policy.js'
 import {natalAction,natalRuntimeEnabled,readNatalStatus,readNatalRanking,NATAL_PRODUCTS} from './natal-alpha.js'
 import {classCombatHp,classCombatStats} from './class-combat-balance.js'
 import {pvpCritChance} from './pvp-crit.js'
-import {listAppliedStoneUpgrades,upgradeAppliedStone,listWebEnchantOptions,applyWebEnchant,STONES} from './enchantments-alpha.js'
+import {listAppliedStoneUpgrades,upgradeAppliedStone,listWebEnchantOptions,applyWebEnchant,removeAppliedStone,STONES} from './enchantments-alpha.js'
 import {stoneUpgradeGroupNotice} from './stone-upgrade-policy.js'
+import {buildClassSkillGuide} from './class-skill-guide.js'
 import {inventoryWithCurrentGearStats} from './equipment-enchant-view.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
@@ -603,7 +604,7 @@ async function playerBootstrap(session){
     rebootV2:classesOnlyRebootEnabled(),
     petCollars:getPetCollarCatalog(),
     identity:{jid,groupLinked:Boolean(session.chatJid),sessionExpiresAt:session.expiresAt},
-    profile,combatProfile,activeHeroCombat,inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
+    profile,combatProfile,activeHeroCombat,inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),classSkillGuide:buildClassSkillGuide(profile,{heroActive:Boolean(activeHeroCombat)}),appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
     home,cars,motorcycles,businesses,patrimony,cltUber,loans,market,achievements,relationship,relationshipProposals,group,
     events:{doubleReward:doubleRewardEvent,luckyBox:luckyBoxEvent},
     cooldowns:cooldowns.rows||[],
@@ -1342,6 +1343,7 @@ async function runAction(session,name,body={}){
     case 'item.sell': return sellItem(jid,String(body.itemId||''),positiveInt(body.qty||1,'Quantidade',9999))
     case 'item.equip': return equipItem(jid,String(body.itemId||''))
     case 'stone.apply': return applyWebEnchant(jid,body)
+    case 'stone.remove': return removeAppliedStone(jid,body)
     case 'stone.upgrade': return upgradeAppliedStone(jid,body)
     case 'item.upgrade': return upgradeEquipment(jid,String(body.itemId||''),body.targetLevel==null?null:positiveInt(body.targetLevel,'Nível',10),body.sourceLevel==null?null:positiveInt(body.sourceLevel,'Nível de origem',9),body.sourceKind==='star'?'star':'normal')
     case 'item.forge.list': return listStarForgeWeapons(jid)
@@ -1804,7 +1806,7 @@ export async function handleWebApi(req,res){
       const body=await readJson(req)
       const rawResult=await runAction(session,actionName,body)
       // Auction broadcasts are already queued for both groups by auction-alpha.
-      if(!['auction.bid','auctionV2.bid','bingoV2.buy','stone.apply','arena.battle'].includes(actionName))await sendWebGroupActivity(session,actionName,body,rawResult).catch(err=>console.error('[Web Activity]',err?.message||err))
+      if(!['auction.bid','auctionV2.bid','bingoV2.buy','stone.apply','stone.remove','arena.battle'].includes(actionName))await sendWebGroupActivity(session,actionName,body,rawResult).catch(err=>console.error('[Web Activity]',err?.message||err))
       const result=sanitizePrivateRefs(sanitizeActionResult(actionName,rawResult),session)
       json(res,200,{ok:true,result})
       return true

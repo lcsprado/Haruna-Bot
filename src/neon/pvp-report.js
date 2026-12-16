@@ -195,11 +195,15 @@ export function formatCompactPvpBattleReport(r){
       lines.push(from+' '+(e.crit?'🔥':'⚔️')+' '+hit+(e.crit?' crítico':' dano')+' → '+to+' ❤️ '+fmt(e.hp)+(actual!==hit?' ('+actual+' efetivo)':''))
     }
     const skills=Array.isArray(e.classTechniques)&&e.classTechniques.length?e.classTechniques:e.classTechnique?[e.classTechnique]:[]
-    const effects=[...skills,e.heroTechnique,e.defenseTechnique].filter(Boolean)
+    const effects=[...skills,e.heroTechnique].filter(Boolean)
+    if(skills.length&&Number(e.classSkillBonusPct)>0&&!e.dodged)effects.push('+'+percent(e.classSkillBonusPct)+' bônus da técnica')
     if(Number(e.classShieldCreated)>0)effects.push('escudo +'+fmt(e.classShieldCreated))
-    if(Number(e.shieldAbsorbed)>0)effects.push('absorveu '+fmt(e.shieldAbsorbed))
-    if(Number(e.fatigueDamage)>0)effects.push('fadiga +'+fmt(e.fatigueDamage))
-    if(effects.length)lines.push('  ✨ '+effects.join(' • '))
+    if(effects.length)lines.push('  ✨ '+from+' '+effects.join(' • '))
+    const defense=[e.defenseTechnique].filter(Boolean)
+    if(e.defenseTechnique&&Number(e.defenseBlocked)>0)defense.push(fmt(e.defenseBlocked)+' bloqueado no golpe (total)')
+    if(Number(e.shieldAbsorbed)>0)defense.push('escudo absorveu '+fmt(e.shieldAbsorbed))
+    if(defense.length)lines.push('  🛡️ '+to+' '+defense.join(' • '))
+    if(Number(e.fatigueDamage)>0)lines.push('  🔥 fadiga +'+fmt(e.fatigueDamage))
   }
   lines.push('','📊 *DESEMPENHO*')
   for(const p of players){

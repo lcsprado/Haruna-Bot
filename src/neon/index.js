@@ -5685,7 +5685,8 @@ ${classesOnlyRebootEnabled()?'*!venderpedras* — venda de pedras livres por rar
 *!personagem status* — base sem equipamentos e Despertar da classe atual
 ${classesOnlyRebootEnabled()?'':'*!heroi status* — mesma consulta da base do combatente ativo'}
 *!nível* — progresso e resgata recompensas a cada 5 níveis
-*!despertar* — missões permanentes de Despertar
+*!despertar* — missões do Despertar
+*!habilidades* — técnicas
 *!reliquias* — equipar 1 insígnia de evento por vez
 *!despertar evoluir* — paga e recebe bônus base ao cumprir os desafios
 *!batalhar @pessoa* — duelo${classesOnlyRebootEnabled()?' (ambos Lv.21+)':''}
@@ -11226,6 +11227,7 @@ if(await handleBingoNov15Command({cmd,sender,name:msg.pushName||'Jogador',chat,r
 if(await handleBingoRebootCommand({cmd,sender,name:msg.pushName||'Jogador',chat,reply})) continue
 }
 if(!classesOnlyRebootEnabled()&&await handleBauGolpeCommand({cmd,sender,chat,reply})) continue
+if(['habilidades','habilidade','skills'].includes(cmd)&&isGroup&&!isOwner&&!(await groupModuleEnabled(chat,'rpg_enabled'))){await reply('🔒 RPG desativado neste grupo.');continue}
 if(await handlePlayableHeroCommand({cmd,args,sender,reply})) continue
 if(classesOnlyRebootEnabled()&&['7pecados','setepecados','pecados7'].includes(cmd)){
  await reply(REBOOT_HERO_MESSAGE)
@@ -11490,7 +11492,10 @@ if(!prog.tier){
 await reply(`🌌 *DESPERTAR MÁXIMO*
 🏆 ${prog.className} — ${prog.path}
 ✨ Todas as cinco etapas concluídas.
-⚜️ Passiva original preservada.`)
+⚜️ Passiva original preservada.
+🌟 *HABILIDADES DESBLOQUEADAS (BOSS/RAID)*
+${getAwakeningSkillDescriptions(prog.classId).slice(0,prog.stage).map((desc,i)=>'✅ Despertar '+['I','II','III','IV','V'][i]+': '+desc).join('\n')}
+📖 Use *!habilidades* para consultar também os efeitos em PvP.`)
 }else{
 const t=prog.tier
 let msg=`🌌 *JORNADA DO DESPERTAR*
@@ -11516,7 +11521,7 @@ msg+=`
 🏦 Seu saldo total: *R$ ${fmt(prog.balance)}*
 ${prog.ready?'✅ Missões e nível completos!':'⏳ Complete os requisitos para evoluir.'}
 ${prog.ready?'👉 Use *!despertar evoluir* para confirmar.':'📈 As missões não expiram e ficam acumuladas.'}
-⚖️ Passivas originais preservadas. As habilidades extras funcionam só em Boss/Raid; os atributos ganhos também contam no PvP.
+⚖️ Passivas originais preservadas. As habilidades possuem efeitos específicos em PvP e PvE. Use *!habilidades* para conferir.
 🔁 Trocar de classe preserva os estágios concluídos e reinicia apenas as missões do estágio pendente.
 ${t.stage===5?'🤝 Despertar V: as Raids cooperativas exigem pelo menos 2 jogadores com 2%+ do dano cada.':''}`
 await reply(msg)

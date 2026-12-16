@@ -4,6 +4,7 @@ import {classesOnlyRebootEnabled,assertRebootHeroSelection,REBOOT_HERO_MESSAGE} 
 import {PLAYER_CLASSES,getPlayerClass} from './game-catalog.js'
 import {classComparisonBonuses,classComparisonLevel} from './hero-class-comparison.js'
 import {formatActiveClassBaseStatus,formatSavedClassStatus} from './character-base-status-format.js'
+import {buildClassSkillGuide,formatClassSkillGuide} from './class-skill-guide.js'
 import {formatPlayableHeroMasteryEffects} from './hero-mastery-format.js'
 import {playableHero,heroMasteryStage,HERO_SKILL_GUIDE,HERO_COMBAT_PROFILES,heroCombatSheetFromProfile,HERO_MASTERY_XP,HERO_MASTERY_COST,heroMasteryNext,heroCollabGearBonus,raid75MasteryBonusActive,heroMasteryAwardPolicy,heroLevelAwardPolicy,sevenSinsProgressWeekActive} from './playable-heroes-core.js'
 import {archiveSevenSinsPetAssignments} from './hero-only-pet-migration.js'
@@ -393,6 +394,12 @@ export async function evolvePlayableHeroMastery(jid,heroId){
 }
 
 export async function handlePlayableHeroCommand({cmd,args=[],sender,reply}={}){
+  if(['habilidades','habilidade','skills'].includes(String(cmd||'').toLowerCase())){
+    const profile=await getProfile(sender);
+    const activeHero=classesOnlyRebootEnabled()?null:await getActivePlayableHero(db,sender);
+    await reply(formatClassSkillGuide(buildClassSkillGuide(profile,{heroActive:Boolean(activeHero)})));
+    return true;
+  }
   // Interceptado antes do !status geral pelo roteador WhatsApp.
   if(String(cmd||'').toLowerCase()==='status'&&['classe','class'].includes(String(args[0]||'').toLowerCase())){
     const output=await getSavedClassStatus(sender);

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 const dsn=process.env.ALPHA_V2_TEST_DATABASE_URL
 test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and replacement',async t=>{
  if(!dsn){t.skip('requires disposable V2 PostgreSQL');return}
@@ -7,7 +8,7 @@ test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and r
  assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'5432');assert.equal(url.pathname,'/alpha_reboot_ci')
  assert.equal(process.env.DATABASE_URL,dsn);assert.equal(process.env.ALPHA_REBOOT_MODE,'classes_only');assert.equal(process.env.ALPHA_REBOOT_DB_CONFIRMED,'isolated-v2')
  const {db,initDatabase,initCommunityPack,ensureUser}=await import('../src/neon/db.js')
- const {initEnchantments,listWebEnchantOptions,applyWebEnchant,listAppliedStoneUpgrades,listOwnedEnchantGear,handleEnchantCommand,handleEnchantFlow}=await import('../src/neon/enchantments-alpha.js')
+ const {initEnchantments,listWebEnchantOptions,applyWebEnchant,removeAppliedStone,listAppliedStoneUpgrades,listOwnedEnchantGear,handleEnchantCommand,handleEnchantFlow}=await import('../src/neon/enchantments-alpha.js')
  const {LEGENDARY_BOX_GEAR}=await import('../src/neon/legendary-box-gear.js')
  const a='5511000000951@s.whatsapp.net',b='5511000000952@s.whatsapp.net',item='espada_aco'
  const force='pedra_forca_alpha',rare='pedra_forca_rara_alpha',crit='pedra_precisao_alpha',damage='pedra_furia_alpha',pct='pedra_potencia_alpha'
@@ -35,6 +36,29 @@ test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and r
   assert.equal(await count(force),2);assert.equal(await count(rare),2);assert.equal(await cash(),before)
   const applied=await listAppliedStoneUpgrades(a);assert.equal(applied.length,3);assert.ok(applied.some(x=>x.stoneId===rare));assert.ok(!applied.some(x=>x.stoneId===force))
   assert.equal((await listAppliedStoneUpgrades(b)).length,0)
+  const target=applied.find(x=>x.stoneId===rare)
+  const removal={...target,token:randomUUID(),confirmDestroy:true}
+  await assert.rejects(removeAppliedStone(a,{...removal,confirmDestroy:false}),/Confirmação inválida/)
+  await assert.rejects(removeAppliedStone(b,removal),/não possui/)
+  const removed=await Promise.all([removeAppliedStone(a,removal),removeAppliedStone(a,removal)])
+  assert.equal(removed.filter(x=>x.replayed===true).length,1)
+  assert.equal((await listWebEnchantOptions(a,item)).usedSlots,2)
+  assert.equal(await count(rare),2);assert.equal(await cash(),before)
+  await assert.rejects(removeAppliedStone(a,{...removal,token:randomUUID()}),/alterado/)
+  await assert.rejects(removeAppliedStone(b,removal),/Confirmação inválida/)
+  await applyWebEnchant(a,await quote(force));assert.equal((await listWebEnchantOptions(a,item)).usedSlots,3)
+  const critRow=(await listAppliedStoneUpgrades(a)).find(x=>x.itemId===item&&x.stoneId===crit)
+  await removeAppliedStone(a,{...critRow,token:randomUUID(),confirmDestroy:true})
+  await applyWebEnchant(a,await quote(force))
+  // Fixture: two copies of the same stone, with distinct upgrade levels.
+  await db.query('UPDATE equipment_enchantments SET upgrade_levels=$4::jsonb WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[a,item,force,JSON.stringify([2,8])])
+  const duplicate=(await listAppliedStoneUpgrades(a)).find(x=>x.itemId===item&&x.stoneId===force&&x.level===8)
+  assert.ok(duplicate)
+  await removeAppliedStone(a,{...duplicate,token:randomUUID(),confirmDestroy:true})
+  const retained=(await listAppliedStoneUpgrades(a)).filter(x=>x.itemId===item&&x.stoneId===force)
+  assert.deepEqual(retained.map(x=>x.level),[2]);assert.equal(await cash(),before)
+  // Restock the independent catalog-coverage fixture after consuming all free Force stones.
+  await db.query('UPDATE inventories SET quantity=1 WHERE jid=$1 AND item_id=$2',[a,force])
   const armor='couraca_eclipse_real_20261030',def='pedra_fortaleza_epica_alpha',spd='pedra_agilidade_epica_alpha'
   for(const id of [...LEGENDARY_BOX_GEAR.map(g=>g.id),def,spd])await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[a,id])
   const owned=await listOwnedEnchantGear(a)
