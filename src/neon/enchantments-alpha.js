@@ -475,10 +475,49 @@ export async function handleEnchantCommand({cmd,args,sender,reply,setFlow,clearF
 export async function listAppliedStoneUpgrades(jid){
  if(!classesOnlyRebootEnabled())return []
  const {rows}=await db.query("SELECT e.item_id,e.stone_id,e.quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels,i.name FROM equipment_enchantments e JOIN inventories v ON v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0 JOIN items i ON i.id=e.item_id WHERE e.jid=$1 ORDER BY i.name,e.stone_id",[jid])
+ const byItem=new Map()
+ for(const row of rows){if(!byItem.has(row.item_id))byItem.set(row.item_id,[]);byItem.get(row.item_id).push(row)}
+ const snapshots=new Map([...byItem].map(([id,entries])=>[id,enchantmentSnapshot(entries)]))
  return rows.filter(r=>STONES[r.stone_id]&&!isRebootCollabItemId(r.item_id)).flatMap(r=>{
   const levels=stoneLevels(r)
-  return levels.map((level,index)=>({itemId:r.item_id,itemName:r.name,stoneId:r.stone_id,stoneName:STONES[r.stone_id].name,label:stoneLevelLabel(STONES[r.stone_id],level),nextLabel:level<10?stoneLevelLabel(STONES[r.stone_id],level+1):null,level,index,levels,quote:level<10?stoneUpgradeQuote(STONES[r.stone_id],level):null}))
+  return levels.map((level,index)=>({itemId:r.item_id,itemName:r.name,stoneId:r.stone_id,stoneName:STONES[r.stone_id].name,label:stoneLevelLabel(STONES[r.stone_id],level),nextLabel:level<10?stoneLevelLabel(STONES[r.stone_id],level+1):null,level,index,levels,snapshot:snapshots.get(r.item_id),quote:level<10?stoneUpgradeQuote(STONES[r.stone_id],level):null}))
  })
+}
+// Remoção voluntária: mesma perda definitiva da substituição já existente.
+// Snapshot integral, lock compartilhado por peça e recibo idempotente.
+// Não devolve pedra nem dinheiro; não modifica equipamento ou outros slots.
+export async function removeAppliedStone(jid,{itemId,stoneId,index,level,levels,snapshot,token,confirmDestroy}={}){
+ if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
+ if(typeof itemId!=='string'||!Object.hasOwn(STONES,stoneId)||!Number.isInteger(index)||index<0||index>2||!Number.isInteger(level)||level<1||level>10||!Array.isArray(levels)||levels.length>3||levels[index]!==level||!levels.every(n=>Number.isInteger(n)&&n>=1&&n<=10)||typeof snapshot!=='string'||!/^[a-f0-9]{64}$/.test(snapshot)||typeof token!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(token)||confirmDestroy!==true)throw Error('Confirmação inválida. Atualize o inventário.')
+ assertRebootItemAllowed(itemId)
+ const eq=getEquipmentInfo(itemId)
+ if(!eq)throw Error('Equipamento inválido.')
+ await initEnchantments()
+ const c=await db.connect()
+ try{
+  await c.query('BEGIN')
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['stone-attempt:'+token])
+  const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[token])).rows[0]
+  if(prior){
+   const r=prior.receipt
+   if(prior.jid!==jid||r?.kind!=='removal'||r.itemId!==itemId||r.stoneId!==stoneId||r.index!==index||r.level!==level||r.snapshot!==snapshot||JSON.stringify(r.levels)!==JSON.stringify(levels))throw Error('Confirmação inválida.')
+   await c.query('COMMIT');return {...r,replayed:true}
+  }
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant:'+jid+':'+itemId])
+  const owned=(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 AND quantity>0 FOR UPDATE',[jid,itemId])).rows[0]
+  if(!owned)throw Error('Você não possui mais o equipamento.')
+  const current=(await c.query('SELECT stone_id,quantity,upgrade_levels FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 FOR UPDATE',[jid,itemId])).rows
+  const row=current.find(r=>r.stone_id===stoneId),now=stoneLevels(row)
+  if(!row||enchantmentSnapshot(current)!==snapshot||JSON.stringify(now)!==JSON.stringify(levels)||now[index]!==level)throw Error('Encantamento alterado. Atualize o inventário.')
+  now.splice(index,1)
+  if(!now.length)await c.query('DELETE FROM equipment_enchantments WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,stoneId])
+  else await c.query('UPDATE equipment_enchantments SET quantity=$4,upgrade_levels=$5::jsonb WHERE jid=$1 AND item_id=$2 AND stone_id=$3',[jid,itemId,stoneId,now.length,JSON.stringify(now)])
+  const receipt={kind:'removal',itemId,itemName:eq.name,stoneId,stoneName:STONES[stoneId].name,index,level,levels,snapshot,destroyed:true}
+  await c.query("INSERT INTO transactions(from_jid,to_jid,amount,type,note) VALUES($1,$1,0,'equipment_enchant',$2)",[jid,stoneId+':'+itemId+':remove:'+level+':'+token])
+  await c.query('INSERT INTO equipment_stone_attempts(token,jid,receipt) VALUES($1,$2,$3::jsonb)',[token,jid,JSON.stringify(receipt)])
+  await c.query('COMMIT')
+  return receipt
+ }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
 }
 export async function upgradeAppliedStone(jid,{itemId,stoneId,index,level,levels,token}={}){
  if(!classesOnlyRebootEnabled())throw Error('Disponível somente na V2.')
@@ -491,7 +530,7 @@ export async function upgradeAppliedStone(jid,{itemId,stoneId,index,level,levels
   await c.query('BEGIN')
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['stone-attempt:'+token])
   const prior=(await c.query('SELECT jid,receipt FROM equipment_stone_attempts WHERE token=$1',[token])).rows[0]
-  if(prior){if(prior.jid!==jid||prior.receipt?.kind==='application')throw Error('Confirmação inválida.');await c.query('COMMIT');return prior.receipt}
+  if(prior){if(prior.jid!==jid||['application','removal'].includes(prior.receipt?.kind))throw Error('Confirmação inválida.');await c.query('COMMIT');return prior.receipt}
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['enchant:'+jid+':'+itemId])
   const inv=(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2 AND quantity>0 FOR UPDATE',[jid,itemId])).rows[0]
   if(!inv)throw Error('Você não possui mais o equipamento.')
