@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261216-skills-stones-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261216-paid-stones-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261216-skills-stones-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261216-paid-stones-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -2327,10 +2327,11 @@ async function loadEnchantQuote(itemId){
 async function confirmEnchantOption(index){
  const q=ui.enchantQuote,o=q?.options?.[index];
  if(!o||q.itemId!==ui.inventoryStoneItem||ui.enchantBusy||ui.enchantLoading)return;
- if(!confirm('Aplicar '+o.stoneName+' em '+q.itemName+'?\nAtual: '+o.before+'\nDepois: '+o.after+'\n'+(o.replaceId?'A pedra '+o.replaceName+' Lv.'+o.replaceLevel+' será perdida definitivamente.\n':'')+'Consome uma pedra do inventário; sem custo em dinheiro.'))return;
+ if(!Number.isInteger(o.fee)||!Number.isInteger(o.stoneLevel)){toast('Atualize a prévia de encantamentos.');return;}
+ if(!confirm('Aplicar '+o.stoneName+' Lv.'+o.stoneLevel+' em '+q.itemName+'?\nAtual: '+o.before+'\nDepois: '+o.after+'\n'+(o.replaceId?'A pedra '+o.replaceName+' Lv.'+o.replaceLevel+' retorna ao estoque.\n':'')+'Taxa: '+money(o.fee)))return;
  const token=ui.token;ui.enchantBusy=true;render();
  try{
-  await doAction('stone.apply',{itemId:q.itemId,stoneId:o.stoneId,replaceId:o.replaceId,snapshot:o.snapshot,token:o.token,level:o.level,stars:o.stars},{success:'💎 Encantamento aplicado.'});
+  await doAction('stone.apply',{itemId:q.itemId,stoneId:o.stoneId,replaceId:o.replaceId,snapshot:o.snapshot,token:o.token,level:o.level,stars:o.stars,stoneLevel:o.stoneLevel,fee:o.fee},{success:'💎 Encantamento aplicado.'});
   if(ui.token===token){ui.enchantQuote=null;ui.enchantError='';}
  }catch(e){if(ui.token===token)toast('Confira o inventário. Para repetir a mesma confirmação, use a prévia atual; para uma nova aplicação, atualize a prévia.');}
  finally{if(ui.token===token){ui.enchantBusy=false;render();}}
@@ -2358,10 +2359,11 @@ function renderStoneUpgrades(){
       const q=r.quote,short=Number.isFinite(cash)&&q&&cash<Number(q.cost);
       return '<article class="stone-card"><div class="stone-card-head"><strong>Slot '+(entries.findIndex(x=>x.i===i)+1)+' — '+esc(r.stoneName)+'</strong><span class="tag">Lv.'+num(r.level)+(q?' → '+num(q.next):' • Máx.')+'</span></div>'+
         '<div class="stone-stat"><div><small>Atual</small><strong>'+esc(r.label)+'</strong></div>'+(q?'<span aria-hidden="true">→</span><div><small>Após aprimorar</small><strong class="stone-next">'+esc(r.nextLabel)+'</strong></div>':'')+'</div>'+
-        (q?'<div class="stone-chances"><span>Sucesso <strong>'+num(q.success)+'%</strong></span><span>Falha <strong>'+num(q.failure)+'%</strong></span><span>Quebra <strong>'+num(q.breakage)+'%</strong></span></div><div class="stone-footer"><strong>'+money(q.cost)+'</strong><button type="button" class="btn primary" data-stone-upgrade="'+i+'"'+(short?' disabled title="Saldo insuficiente"':ui.enchantBusy||ui.enchantLoading?' disabled':'')+'>'+(short?'Saldo insuficiente':'Aprimorar')+'</button></div>':'<small>Nível máximo atingido</small>')+'<div class="stone-footer"><button type="button" class="btn" data-stone-remove="'+i+'"'+(!r.snapshot||ui.enchantBusy||ui.enchantLoading?' disabled':'')+'>Remover pedra</button></div></article>';
+        (q?'<div class="stone-chances"><span>Sucesso <strong>'+num(q.success)+'%</strong></span><span>Falha <strong>'+num(q.failure)+'%</strong></span><span>Quebra <strong>'+num(q.breakage)+'%</strong></span></div><div class="stone-footer"><strong>'+money(q.cost)+'</strong><button type="button" class="btn primary" data-stone-upgrade="'+i+'"'+(short?' disabled title="Saldo insuficiente"':ui.enchantBusy||ui.enchantLoading?' disabled':'')+'>'+(short?'Saldo insuficiente':'Aprimorar')+'</button></div>':'<small>Nível máximo atingido</small>')+'<div class="stone-footer"><strong>Retirada: '+money(r.removalFee)+'</strong><button type="button" class="btn" data-stone-remove="'+i+'"'+(!r.snapshot||!r.removalFee||ui.enchantBusy||ui.enchantLoading||(Number.isFinite(cash)&&cash<r.removalFee)?' disabled':'')+'>Remover pedra</button></div></article>';
     }).join('')+'</div></section>';
   }).filter(Boolean).join('');
-  return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra ou remoção confirmada destrói apenas a pedra selecionada. Remover libera o slot, sem devolução; para trocar por pedra de outra família, remova e aplique uma compatível. A substituição direta mantém as regras de raridade e família.</p></details>'+
+  return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra destrói a pedra. Remover ou substituir custa a taxa da pedra retirada e devolve a pedra com o mesmo nível. Pedras recuperadas acima de Lv.1 ficam no estoque de reaplicação, sem venda ou transferência. Comum: R$ 25.000; rara: R$ 100.000; épica: R$ 200.000; lendária: R$ 350.000. A substituição direta mantém as regras de raridade e família.</p></details>'+
+    ((ui.data.recoveredStones||[]).length?'<div class="notice"><strong>Pedras recuperadas aprimoradas</strong><p>'+ui.data.recoveredStones.map(r=>esc(r.stoneName)+' Lv.'+num(r.level)+' ×'+num(r.quantity)).join('<br>')+'</p><small>Escolha um equipamento para reaplicar.</small></div>':'')+
     (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Escolher equipamento (inclusive sem pedras)</label><select class="inventory-search" id="stone-equipment-select"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
     (cards||'<div class="empty">'+(grouped.size?'Nenhum equipamento corresponde ao filtro.':'Nenhum equipamento disponível.')+'</div>')+'</section>';
 }
@@ -2371,9 +2373,9 @@ function renderEnchantOptions(){
  if(ui.enchantError)return '<div class="notice">'+esc(ui.enchantError)+'</div>';
  if(!q||q.itemId!==ui.inventoryStoneItem)return '';
  return '<div class="card section"><h4>💎 Aplicar ou substituir pedra</h4><p>'+esc(q.itemName)+' • '+num(q.usedSlots)+'/3 slots • '+num(q.usedPercentage)+'/2 percentuais</p>'+
- (q.options.length?q.options.map((o,i)=>'<article class="stone-card"><div class="stone-card-head"><strong>'+esc(o.stoneName)+'</strong><span class="tag">×'+num(o.quantity)+'</span></div><p>'+esc(o.label)+'</p><p>Atual: '+esc(o.before)+'</p><p>Após aplicar: '+esc(o.after)+'</p>'+
- (o.replaceId?'<div class="notice">⚠️ Perde definitivamente '+esc(o.replaceName)+' Lv.'+num(o.replaceLevel)+'.</div>':'<small>Ocupa um espaço livre.</small>')+
- '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível, ou os limites de slots impedem a aplicação. O equipamento permanece selecionável.</div>')+'</div>';
+ (q.options.length?q.options.map((o,i)=>'<article class="stone-card"><div class="stone-card-head"><strong>'+esc(o.stoneName)+' Lv.'+num(o.stoneLevel)+'</strong><span class="tag">×'+num(o.quantity)+'</span></div><p>'+esc(o.label)+'</p><p>Atual: '+esc(o.before)+'</p><p>Após aplicar: '+esc(o.after)+'</p>'+
+ (o.replaceId?'<div class="notice">↩️ Devolve '+esc(o.replaceName)+' Lv.'+num(o.replaceLevel)+' • Taxa: '+money(o.fee)+'.</div>':'<small>Ocupa um espaço livre • sem taxa.</small>')+
+ '<button type="button" class="btn primary" data-enchant-apply="'+i+'"'+(ui.enchantBusy||!Number.isInteger(o.fee)||(Number.isFinite(Number(ui.data.profile?.cash))&&Number(ui.data.profile?.cash)<o.fee)?' disabled':'')+'>'+(o.replaceId?'Substituir':'Aplicar')+'</button></article>').join(''):'<div class="empty">Nenhuma pedra compatível disponível, ou os limites de slots impedem a aplicação. O equipamento permanece selecionável.</div>')+'</div>';
 }
 async function loadForgeOptions(){
   if(!ui.token||ui.forgeLoading)return;
@@ -3819,10 +3821,11 @@ function bind(){
   document.querySelectorAll('[data-stone-remove]').forEach(x=>x.onclick=async()=>{
     const r=(ui.data.appliedStoneUpgrades||[])[Number(x.dataset.stoneRemove)];
     if(!r?.snapshot||ui.enchantBusy||ui.enchantLoading||x.disabled)return;
-    if(!confirm('Remover '+r.stoneName+' Lv.'+r.level+' de '+r.itemName+'?\nA pedra e seus níveis serão perdidos DEFINITIVAMENTE. O equipamento permanece intacto e o slot será liberado. Sem custo ou reembolso.'))return;
+    if(!Number.isInteger(r.removalFee)||!r.removalFee){toast('Atualize o inventário.');return;}
+    if(!confirm('Remover '+r.stoneName+' Lv.'+r.level+' de '+r.itemName+'?\nTaxa: '+money(r.removalFee)+'\nA pedra retorna ao estoque mantendo seu nível; o slot será liberado.'))return;
     const token=ui.token;ui.enchantBusy=true;ui.inventoryStoneItem=r.itemId;ui.enchantQuote=null;ui.enchantError='';render();
     try{
-      await doAction('stone.remove',{itemId:r.itemId,stoneId:r.stoneId,index:r.index,level:r.level,levels:r.levels,snapshot:r.snapshot,token:crypto.randomUUID(),confirmDestroy:true},{success:'💎 Pedra removida. Slot liberado.'});
+      await doAction('stone.remove',{itemId:r.itemId,stoneId:r.stoneId,index:r.index,level:r.level,levels:r.levels,snapshot:r.snapshot,token:crypto.randomUUID(),confirmReturn:true,fee:r.removalFee},{success:'💎 Pedra removida e devolvida. Slot liberado.'});
     }catch(e){if(ui.token===token)await sync(true,true).catch(()=>null);}
     finally{if(ui.token===token){ui.enchantBusy=false;render();if(ui.page==='inventory'&&ui.inventorySection==='stones')await loadEnchantQuote(r.itemId);}}
   });
