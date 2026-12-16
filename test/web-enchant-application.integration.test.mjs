@@ -105,6 +105,32 @@ test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and r
   assert.equal((await listWebEnchantOptions(a,armor)).usedSlots,1)
   assert.ok((await listOwnedEnchantGear(a)).some(x=>x.item_id===armor))
   assert.equal((await listOwnedEnchantGear(b)).length,0)
+  // Same WhatsApp confirmation flow and fees, including returning the weakest
+  // level of a replaced family and cancellation without a debit.
+  await handleEnchantCommand({cmd:'encantamentos',args:['remover'],sender:a,reply,setFlow,clearFlow})
+  assert.equal(flow.stage,'enchant_remove_pick')
+  let idx=flow.data.choices.findIndex(x=>x.itemId===armor&&x.stoneId===def)+1
+  assert.ok(idx>0)
+  await handleEnchantFlow({...flow,input:String(idx),sender:a,reply,setFlow,clearFlow})
+  assert.equal(flow.stage,'enchant_remove_confirm')
+  assert.match(replyText,/200\.000/)
+  await handleEnchantFlow({...flow,input:'2',sender:a,reply,setFlow,clearFlow})
+  assert.equal(Number(await cash()),Number(before)-175000)
+  await handleEnchantCommand({cmd:'encantamentos',args:['remover'],sender:a,reply,setFlow,clearFlow})
+  idx=flow.data.choices.findIndex(x=>x.itemId===armor&&x.stoneId===def)+1
+  await handleEnchantFlow({...flow,input:String(idx),sender:a,reply,setFlow,clearFlow})
+  await handleEnchantFlow({...flow,input:'1',sender:a,reply,setFlow,clearFlow})
+  assert.equal(Number(await cash()),Number(before)-375000)
+  assert.equal(await count(def),1)
+  assert.equal((await listWebEnchantOptions(a,armor)).usedSlots,0)
+  await handleEnchantCommand({cmd:'encantar',args:[rare,item],sender:a,reply,setFlow,clearFlow})
+  assert.equal(flow.stage,'enchant_confirm')
+  assert.equal(flow.data.quote.fee,25000)
+  await handleEnchantFlow({...flow,input:'1',sender:a,reply,setFlow,clearFlow})
+  assert.equal(Number(await cash()),Number(before)-400000)
+  assert.deepEqual((await listAppliedStoneUpgrades(a)).filter(x=>x.itemId===item&&x.stoneId===force).map(x=>x.level),[8])
+  assert.ok((await listRecoveredStones(a)).some(x=>x.stoneId===force&&x.level===2&&x.quantity===1))
+  assert.equal((await listWebEnchantOptions(a,item)).usedSlots,3)
   console.log('ALPHA_V2_WEB_ENCHANT_APPLICATION_OK')
  }finally{await db.end()}
 })
