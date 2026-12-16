@@ -27,7 +27,7 @@ export function createV2AdminGrantMenu({ctx,getPlayer,catalog,grant,setFlow,clea
   const d=flow.data||{}
   if(input==='0'){clearFlow();await reply('✅ Administração encerrada.');return true}
   if(flow.stage==='admin_v2_grant_select'){
-   if(input==='9')return back(),true
+   if(input==='9'){await back();return true}
    if(input==='lista')return open(d.target)
    if(input==='proxima'||input==='próxima')return open(d.target,d.query,d.page+1)
    if(input==='anterior')return open(d.target,d.query,d.page-1)
