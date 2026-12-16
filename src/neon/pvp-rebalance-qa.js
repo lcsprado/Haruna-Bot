@@ -6,9 +6,9 @@ import {tenClassHomologationEnabled} from './ten-class-homologation.js'
 export function pvpRebalanceQaEnabled(env=process.env){
  const flag=String(env?.ALPHA_V2_PVP_BALANCE_QA||'')
  if(!flag)return false
- if(flag!=='candidate-q'||env.ALPHA_V2_CLASS_ROSTER||
+ if(!['candidate-q','candidate-r'].includes(flag)||env.ALPHA_V2_CLASS_ROSTER||
     env.ALPHA_V2_TEN_CLASS_PROFILE!=='targeted-p'||!tenClassHomologationEnabled(env))
-  throw Error('PvP Q: candidato permitido somente em QA descartável, perfil P.')
+  throw Error('PvP QA: candidato permitido somente em QA descartável, perfil P.')
  return true
 }
 const active=pvpRebalanceQaEnabled()
@@ -41,4 +41,16 @@ export function pvpEndgameMatchupDelta(from,to,enabled=true){
  const t=pvpEndgameWeight(Math.min(from.generalLevel,to.generalLevel))
  if(t===0)return 0
  return t*((CLASS_DELTA[from.classId]||0)+(PAIR_DELTA[from.classId+':'+to.classId]||0))
+}
+
+// R: redução simétrica do dano-base, exclusivamente PvP QA, D5 bilateral.
+// Menor nível dos dois evita favorecer o veterano por uma regra unilateral.
+// Não altera HP, DEF, inventário, escalas de cura, fadiga ou PvE.
+export function pvpQaDamageFactor(from,to,enabled=true){
+ if(!active||process.env.ALPHA_V2_PVP_BALANCE_QA!=='candidate-r'||!enabled||
+    !from?.classApplied||!to?.classApplied||from.heroId||to.heroId||
+    !IDS.has(from.classId)||!IDS.has(to.classId)||
+    from.awakeningStage!==5||to.awakeningStage!==5||
+    !validLevel(from.generalLevel)||!validLevel(to.generalLevel))return 1
+ return 1-.10*pvpEndgameWeight(Math.min(from.generalLevel,to.generalLevel))
 }
