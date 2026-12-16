@@ -162,3 +162,14 @@ test('V2 preserva dígitos visíveis e separa tokens numéricos para evitar auto
  assert.match(formatPvpBattleReport(sample()),/2\.504\/2\.504/)
  assert.doesNotMatch(formatPvpBattleReport(sample()),/\u200B/)
 })
+
+test('V2 compacto informa efeitos numéricos reais e diferencia o lado que defendeu',()=>{
+ const r=sample()
+ Object.assign(r.log[1],{classTechnique:'Julgamento Divino',classTechniques:['Julgamento Divino'],classSkillBonusPct:.05,classShieldCreated:15})
+ Object.assign(r.log[3],{defenseTechnique:'Escudo de Despertar',defenseBlocked:22,shieldAbsorbed:15})
+ const msg=visiblePvp(formatCompactPvpBattleReport(r))
+ assert.match(msg,/Julgamento Divino.*\+5% bônus da técnica/)
+ assert.match(msg,/escudo \+15/)
+ assert.match(msg,/22 bloqueado no golpe \(total\)/)
+ assert.match(msg,/escudo absorveu 15/)
+})

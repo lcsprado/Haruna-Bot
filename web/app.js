@@ -1604,6 +1604,17 @@ function catalogPetCard(p){
   '</div>';
 }
 
+function renderClassSkillGuide(){
+  const g=ui.data?.classSkillGuide;
+  if(!g)return '';
+  return '<section class="card section"><div class="section-title"><h3>📜 Habilidades — '+esc(g.className)+'</h3><span class="tag good">Despertar '+num(g.stage)+'/5</span></div>'+
+    (!g.active?'<p>Classe preservada, inativa enquanto o herói estiver equipado.</p>':'')+
+    (g.passive?'<p><strong>⚜️ '+esc(g.passive.name)+'</strong> — '+esc(g.passive.description)+'</p>':'')+
+    '<p>⚔️ PvP: bônus de função +'+percent(g.pvpRole.attack)+'% dano / -'+percent(g.pvpRole.defense)+'% dano recebido.</p>'+
+    g.skills.map(s=>'<details class="stone-rules" '+(s.unlocked?'open':'')+'><summary>'+(s.unlocked?'✅':'🔒')+' Despertar '+esc(s.roman)+' — '+esc(s.name)+'</summary>'+
+      (s.unlocked?'<p><strong>🐉 '+esc(g.pveContext)+'</strong>: '+esc(s.pve)+'</p>'+(s.pvp?'<p><strong>⚔️ PvP / Arena</strong>: '+esc(s.pvp)+'</p>':''):'<p>Ainda não desbloqueado.</p>')+'</details>').join('')+
+    '<small>'+esc(g.pvpNote)+'</small></section>';
+}
 function renderCharacter(){
   const selected=selectedCharacter();
   const activeHero=activePlayableHero();
@@ -1618,7 +1629,7 @@ function renderCharacter(){
     : '<div class="notice"><strong>Troca de classe disponível.</strong><br>Custa 1 Pergaminho de Reclassificação por troca, sem recarga • Pergaminhos: '+num(scrolls)+'</div>';
 
   return '<div class="page-head"><div><h2>Seu personagem</h2><p>Cada classe tem uma distribuição própria de HP, ATK, DEF e SPD. Não existem mais bônus negativos nem atributo zerado.</p></div><span class="tag '+(applied?'good':'')+'">'+esc(applied?selected.name+' ativo':'Escolha sua classe')+'</span></div>'+
-    reclassNotice+heroBanner+
+    reclassNotice+heroBanner+renderClassSkillGuide()+
     '<div class="card class-current"><div class="section-title"><div><h3>Status atual</h3><small>'+(currentRule?esc(currentRule.role):'Sem classe aplicada')+'</small></div><button class="btn heal" data-player-heal '+(Number(cp.effective_hp||cp.hp)>=Number(cp.effective_max_hp||cp.max_hp)?'disabled':'')+'>'+(Number(cp.effective_hp||cp.hp)>=Number(cp.effective_max_hp||cp.max_hp)?'❤️ HP cheio':'❤️ Curar personagem')+'</button></div>'+
       '<div class="stat-strip"><span>❤️ '+num(cp.effective_hp||cp.hp)+'/'+num(cp.effective_max_hp||cp.max_hp)+'</span><span>⚔️ '+num(cp.effective_atk||cp.atk)+'</span><span>🛡️ '+num(cp.effective_def||cp.def)+'</span><span>💨 '+num(cp.effective_spd||cp.spd)+'</span></div>'+
       '<div class="character-equipment-summary">'+INVENTORY_GROUPS.filter(([key])=>EQUIPMENT_GROUP_KEYS.has(key)).map(([key,label])=>'<span>'+label+': <strong>'+equipmentSlotText(key)+'</strong></span>').join('')+'</div>'+
@@ -2346,10 +2357,10 @@ function renderStoneUpgrades(){
       const q=r.quote,short=Number.isFinite(cash)&&q&&cash<Number(q.cost);
       return '<article class="stone-card"><div class="stone-card-head"><strong>Slot '+(entries.findIndex(x=>x.i===i)+1)+' — '+esc(r.stoneName)+'</strong><span class="tag">Lv.'+num(r.level)+(q?' → '+num(q.next):' • Máx.')+'</span></div>'+
         '<div class="stone-stat"><div><small>Atual</small><strong>'+esc(r.label)+'</strong></div>'+(q?'<span aria-hidden="true">→</span><div><small>Após aprimorar</small><strong class="stone-next">'+esc(r.nextLabel)+'</strong></div>':'')+'</div>'+
-        (q?'<div class="stone-chances"><span>Sucesso <strong>'+num(q.success)+'%</strong></span><span>Falha <strong>'+num(q.failure)+'%</strong></span><span>Quebra <strong>'+num(q.breakage)+'%</strong></span></div><div class="stone-footer"><strong>'+money(q.cost)+'</strong><button type="button" class="btn primary" data-stone-upgrade="'+i+'"'+(short?' disabled title="Saldo insuficiente"':'')+'>'+(short?'Saldo insuficiente':'Aprimorar')+'</button></div>':'<small>Nível máximo atingido</small>')+'</article>';
+        (q?'<div class="stone-chances"><span>Sucesso <strong>'+num(q.success)+'%</strong></span><span>Falha <strong>'+num(q.failure)+'%</strong></span><span>Quebra <strong>'+num(q.breakage)+'%</strong></span></div><div class="stone-footer"><strong>'+money(q.cost)+'</strong><button type="button" class="btn primary" data-stone-upgrade="'+i+'"'+(short?' disabled title="Saldo insuficiente"':ui.enchantBusy||ui.enchantLoading?' disabled':'')+'>'+(short?'Saldo insuficiente':'Aprimorar')+'</button></div>':'<small>Nível máximo atingido</small>')+'<div class="stone-footer"><button type="button" class="btn" data-stone-remove="'+i+'"'+(!r.snapshot||ui.enchantBusy||ui.enchantLoading?' disabled':'')+'>Remover pedra</button></div></article>';
     }).join('')+'</div></section>';
   }).filter(Boolean).join('');
-  return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra destrói apenas a pedra selecionada.</p></details>'+
+  return '<section class="card section stone-panel"><div class="section-title"><h3>💎 Encantamentos</h3><small>'+rows.length+' pedra(s)</small></div><details class="stone-rules"><summary>Regras de aprimoramento</summary><p>Até Lv.10. Falha cobra somente dinheiro; quebra ou remoção confirmada destrói apenas a pedra selecionada. Remover libera o slot, sem devolução; para trocar por pedra de outra família, remova e aplique uma compatível. A substituição direta mantém as regras de raridade e família.</p></details>'+
     (grouped.size?'<label class="inventory-search-label" for="stone-equipment-select">Escolher equipamento (inclusive sem pedras)</label><select class="inventory-search" id="stone-equipment-select"'+(ui.enchantBusy||ui.enchantLoading?' disabled':'')+'><option value="">Todos os equipamentos</option>'+[...grouped.entries()].map(([key,entries])=>'<option value="'+esc(key)+'"'+(ui.inventoryStoneItem===key?' selected':'')+'>'+esc(equipment.find(x=>String(x.item_id)===key)?.name||entries[0]?.r.itemName||key)+' ('+entries.length+'/3)</option>').join('')+'</select>':'')+
     (cards||'<div class="empty">'+(grouped.size?'Nenhum equipamento corresponde ao filtro.':'Nenhum equipamento disponível.')+'</div>')+'</section>';
 }
@@ -2752,7 +2763,7 @@ function renderCombatResult(value){
       const technique=(x.heroTechnique?'<small>✨ '+esc(x.heroTechnique)+'</small>':'')+
         (skills.length?'<small>⚜️ '+esc(skills.join(' / '))+skillEffects+'</small>':'');
       const fatigue=Number(x.fatigueDamage)>0?'<small>🔥 Fadiga: +'+num(x.fatigueDamage)+' dano inevitável</small>':'';
-      const defense=x.defenseTechnique?'<small>🛡️ '+esc(x.defenseTechnique)+(Number(x.defenseBlocked)>0?' • '+num(x.defenseBlocked)+' bloqueado':'')+(Number(x.shieldAbsorbed)>0?' • escudo absorveu '+num(x.shieldAbsorbed):'')+'</small>':'';
+      const defense=x.defenseTechnique?'<small>🛡️ '+esc(x.defenseTechnique)+(Number(x.defenseBlocked)>0?' • '+num(x.defenseBlocked)+' bloqueado no golpe (total)':'')+(Number(x.shieldAbsorbed)>0?' • escudo absorveu '+num(x.shieldAbsorbed):'')+'</small>':'';
       return heading+'<div class="combat-hit '+(x.crit?'critical':'')+'"><span>'+label+
         (technique||defense||fatigue?'<span class="combat-techniques">'+technique+defense+fatigue+'</span>':'')+
         '</span><strong>'+detail+'</strong></div>';
@@ -3804,6 +3815,16 @@ function bind(){
   document.querySelectorAll('#stone-equipment-select').forEach(x=>x.onchange=()=>{ui.inventorySearch='';ui.inventoryStoneItem=x.value;ui.enchantQuote=null;ui.enchantError='';if(x.value)loadEnchantQuote(x.value);else render();});
   document.querySelectorAll('[data-enchant-quote]').forEach(x=>x.onclick=()=>loadEnchantQuote(x.dataset.enchantQuote));
   document.querySelectorAll('[data-enchant-apply]').forEach(x=>x.onclick=()=>confirmEnchantOption(Number(x.dataset.enchantApply)));
+  document.querySelectorAll('[data-stone-remove]').forEach(x=>x.onclick=async()=>{
+    const r=(ui.data.appliedStoneUpgrades||[])[Number(x.dataset.stoneRemove)];
+    if(!r?.snapshot||ui.enchantBusy||ui.enchantLoading||x.disabled)return;
+    if(!confirm('Remover '+r.stoneName+' Lv.'+r.level+' de '+r.itemName+'?\nA pedra e seus níveis serão perdidos DEFINITIVAMENTE. O equipamento permanece intacto e o slot será liberado. Sem custo ou reembolso.'))return;
+    const token=ui.token;ui.enchantBusy=true;ui.inventoryStoneItem=r.itemId;ui.enchantQuote=null;ui.enchantError='';render();
+    try{
+      await doAction('stone.remove',{itemId:r.itemId,stoneId:r.stoneId,index:r.index,level:r.level,levels:r.levels,snapshot:r.snapshot,token:crypto.randomUUID(),confirmDestroy:true},{success:'💎 Pedra removida. Slot liberado.'});
+    }catch(e){if(ui.token===token)await sync(true,true).catch(()=>null);}
+    finally{if(ui.token===token){ui.enchantBusy=false;render();if(ui.page==='inventory'&&ui.inventorySection==='stones')await loadEnchantQuote(r.itemId);}}
+  });
   document.querySelectorAll('[data-stone-item]').forEach(x=>x.onclick=()=>{ui.inventorySection='stones';ui.inventorySearch='';ui.inventoryStoneItem=x.dataset.stoneItem;ui.enchantQuote=null;ui.enchantError='';loadEnchantQuote(x.dataset.stoneItem);document.querySelector('.stone-panel')?.scrollIntoView({block:'start',behavior:'smooth'});});
   document.querySelectorAll('[data-inventory-tab]').forEach(x=>x.onclick=()=>{
     const tabs=document.querySelector('.inventory-tabs');
@@ -3972,7 +3993,7 @@ function bind(){
   });
   document.querySelectorAll('[data-stone-upgrade]').forEach(x=>x.onclick=async()=>{
    const r=(ui.data.appliedStoneUpgrades||[])[Number(x.dataset.stoneUpgrade)];
-   if(!r?.quote||x.disabled)return;
+   if(!r?.quote||x.disabled||ui.enchantBusy||ui.enchantLoading)return;
    const q=r.quote;
    if(!confirm('Aprimorar '+r.stoneName+' Lv.'+r.level+' → Lv.'+q.next+' por '+money(q.cost)+'? Sucesso '+q.success+'%, falha '+q.failure+'%, quebra '+q.breakage+'%. Na quebra perde somente a pedra.'))return;
    x.disabled=true;
