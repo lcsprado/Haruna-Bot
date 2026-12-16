@@ -1607,6 +1607,7 @@ function catalogPetCard(p){
 function renderClassSkillGuide(){
   const g=ui.data?.classSkillGuide;
   if(!g)return '';
+  const percent=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v||0)*100);
   return '<section class="card section"><div class="section-title"><h3>📜 Habilidades — '+esc(g.className)+'</h3><span class="tag good">Despertar '+num(g.stage)+'/5</span></div>'+
     (!g.active?'<p>Classe preservada, inativa enquanto o herói estiver equipado.</p>':'')+
     (g.passive?'<p><strong>⚜️ '+esc(g.passive.name)+'</strong> — '+esc(g.passive.description)+'</p>':'')+

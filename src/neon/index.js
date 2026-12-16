@@ -11227,6 +11227,7 @@ if(await handleBingoNov15Command({cmd,sender,name:msg.pushName||'Jogador',chat,r
 if(await handleBingoRebootCommand({cmd,sender,name:msg.pushName||'Jogador',chat,reply})) continue
 }
 if(!classesOnlyRebootEnabled()&&await handleBauGolpeCommand({cmd,sender,chat,reply})) continue
+if(['habilidades','habilidade','skills'].includes(cmd)&&isGroup&&!isOwner&&!(await groupModuleEnabled(chat,'rpg_enabled'))){await reply('🔒 RPG desativado neste grupo.');continue}
 if(await handlePlayableHeroCommand({cmd,args,sender,reply})) continue
 if(classesOnlyRebootEnabled()&&['7pecados','setepecados','pecados7'].includes(cmd)){
  await reply(REBOOT_HERO_MESSAGE)

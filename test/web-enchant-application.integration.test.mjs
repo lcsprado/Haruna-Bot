@@ -57,6 +57,8 @@ test('Web enchantment: real PostgreSQL, ownership, preview, limits, replay and r
   await removeAppliedStone(a,{...duplicate,token:randomUUID(),confirmDestroy:true})
   const retained=(await listAppliedStoneUpgrades(a)).filter(x=>x.itemId===item&&x.stoneId===force)
   assert.deepEqual(retained.map(x=>x.level),[2]);assert.equal(await cash(),before)
+  // Restock the independent catalog-coverage fixture after consuming all free Force stones.
+  await db.query('UPDATE inventories SET quantity=1 WHERE jid=$1 AND item_id=$2',[a,force])
   const armor='couraca_eclipse_real_20261030',def='pedra_fortaleza_epica_alpha',spd='pedra_agilidade_epica_alpha'
   for(const id of [...LEGENDARY_BOX_GEAR.map(g=>g.id),def,spd])await db.query('INSERT INTO inventories(jid,item_id,quantity) VALUES($1,$2,1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1',[a,id])
   const owned=await listOwnedEnchantGear(a)
