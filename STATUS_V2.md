@@ -1,6 +1,9 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 16/12 — Monge: B integrado em QA, PR #557 continua bloqueado
+- CI B/C 49925626958 success (1.008.000 duelos); B escolhido. Runtime B no SHA 7a98de9d CI 49928984494: 8/8 testes e 504.000 duelos; Monge unilateral Lv310 pet 55,56% vs gear equivalente e 24,67% vs superior +25%. Catálogo/combate somente com flag QA local; apresentação WA/Web adicionada no HEAD 21a359f6 com checagem direta, CI final integral pendente. Lendária Lv10 4,2% (curva nativa). Sem aquisição/mineração, integração real ou publicação. Render #555 1902ca8a intacto.
+
 ## 16/12 — Esquiva: A testado, B/C em homologação no PR #557
 - A: CI 49924723777 success, 504.000 duelos e 5/5 testes; Monge full unilateral Lv310 pet 41,56%, custo de oportunidade excessivo nesse cenário. B/C ampliam esquiva, 115.200 verificações diretas passaram. CI 49925626958 em execução no SHA 1b4bc08d2d, resultado de combate ainda não confirmado. Sem integração de catálogo/runtime, produção inalterada. Não promover.
 
