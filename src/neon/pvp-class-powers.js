@@ -205,7 +205,7 @@ export function classPvpDefense({
     }
   }else if(id==='assassin'&&stage>=4&&state.smoke){
     reduction+=.06;state.smoke=false;technique='Passo Fantasma'
-  }else if(id==='archer'&&state.guard&&archerRebalance(generalLevel,stage)){
+  }else if(id==='archer'&&incoming>0&&state.guard&&archerRebalance(generalLevel,stage)){
     reduction+=archerRebalance(generalLevel,stage).guard;state.guard=false;technique='Guarda de Caça'
   }else if(id==='paladin'){
     if(stage>=4)reduction+=.01
