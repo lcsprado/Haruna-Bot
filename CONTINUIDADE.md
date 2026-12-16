@@ -2,6 +2,9 @@
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 
+## 16/12 — Web Analytics habilitado no site de divulgação (instrumentação pendente)
+- Autorizado pelo proprietário, ativado exclusivamente no projeto Vercel alphabot-rpg-oficial (prj_nSOMIcKeBIbizE1Kpo7TTxU2qdgt), enabledAt 1797420541406 confirmado por get_project. Deploy original dpl_6rdYMkL9uWUR5KXWBktYV4TfwhPs permanece READY e sem alterações. Conector de arquivos devolveu HTML base64 truncado (marcador ...[truncated]); projeto sem Git vinculado, cópia integral não localizada na Library. Consulta pública confirmou a página, mas extrator oferece HTML sem estilos/scripts. Não republicar conteúdo incompleto. Pendente recuperar fonte original integral e inserir o script Web Analytics, republicar somente o site e validar coleta real. Métricas históricas não recuperadas; eventos customizados sujeitos ao plano Vercel. Sem alteração no RPG, Render, Web jogável, saldo ou regras.
+
 ## 16/12 — Consulta de audiência do site de divulgação
 - Projeto Vercel separado alphabot-rpg-oficial, domínio alphabot.lcsprado.com.br, deployment dpl_6rdYMkL9uWUR5KXWBktYV4TfwhPs READY. Web Analytics sem data de ativação; HTML consultado sem rastreador identificado. API de observabilidade para contagem de requisições retornou HTTP 400, portanto audiência histórica não quantificada; ausência de métricas não significa ausência de visitas. Recomendada instrumentação futura mediante aprovação, sem alteração de site, configuração, código funcional ou deploy. Consulta exclusivamente de leitura.
 
