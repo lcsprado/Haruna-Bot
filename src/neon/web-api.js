@@ -604,7 +604,7 @@ async function playerBootstrap(session){
     rebootV2:classesOnlyRebootEnabled(),
     petCollars:getPetCollarCatalog(),
     identity:{jid,groupLinked:Boolean(session.chatJid),sessionExpiresAt:session.expiresAt},
-    profile,combatProfile,activeHeroCombat,classSkillGuide:buildClassSkillGuide(profile,{heroActive:Boolean(activeHeroCombat)}),inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
+    profile,combatProfile,activeHeroCombat,inventory:inventoryWithCurrentGearStats(inventory,appliedStoneUpgrades,STONES),classSkillGuide:buildClassSkillGuide(profile,{heroActive:Boolean(activeHeroCombat)}),appliedStoneUpgrades,pets,petTeam,petTeamSynergy:petTeamSynergy(excludeActiveHeroPet(petTeam,heroes.find(h=>h.active)?.id)),heroes,petExpeditions,dailyMissions,streak,career,
     home,cars,motorcycles,businesses,patrimony,cltUber,loans,market,achievements,relationship,relationshipProposals,group,
     events:{doubleReward:doubleRewardEvent,luckyBox:luckyBoxEvent},
     cooldowns:cooldowns.rows||[],
