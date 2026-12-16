@@ -1,6 +1,9 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 16/12 — PvP: candidato R implementado em QA; produção inalterada
+- PR #556 draft, SHA dcb5a39e1e, R herda Q e reduz dano-base de forma simétrica e gradual em até 10% para D5 bilateral em endgame. 388.800 duelos de triagem, 54.011 verificações diretas de política/integração textual passaram; matriz independente P/Q/R CI 49919021978 sem conclusão confirmada. Não promover; ainda há extremos. Render #555 permanece live 1902ca8a. Nenhuma alteração funcional oficial.
+
 ## 16/12 — PvP: candidato Q em desenvolvimento isolado (produção inalterada)
 - PR #556 rascunho, branch `dev/pvp-balance-endgame-20261216`, SHA 6d191db3; 19/19 testes funcionais aprovados, matriz independente CI 49915025095 reprovada (27 pares-cenário fora da faixa 25–75%, 3 médias fora 35–65%). Não promover. Flag exclusiva QA local, código ainda não integrado. Render oficial permanece #555 1902ca8a live; sem alteração em jogadores, PvE ou produção. Consulte CONTINUIDADE.md para evidência, limitações e ponto de retomada.
 
