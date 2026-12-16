@@ -45,7 +45,7 @@ const program=`
  const def=classPvpDefense({classId:'archer',applied:true,damage:200,hp:1000,maxHp:1000,roll:.5,awakeningStage:5,awakeningState:state,generalLevel:310})
  const def2=classPvpDefense({classId:'archer',applied:true,damage:200,hp:1000,maxHp:1000,roll:.5,awakeningStage:5,awakeningState:def.awakeningState,generalLevel:310})
  assert.equal(def.technique,enabled?'Guarda de Caça':null)
- if(enabled){assert.equal(def.awakeningState.guard,false);assert.ok(def.damage<def2.damage)}
+ if(enabled){assert.equal(def.awakeningState.guard,false);assert.ok(def.damage<def2.damage);const miss=classPvpDefense({classId:'archer',applied:true,damage:0,hp:1000,maxHp:1000,roll:.5,awakeningStage:5,awakeningState:state,generalLevel:310});assert.equal(miss.awakeningState.guard,true);assert.equal(miss.damage,0)}
  // D4 só prepara guarda ao gastar três marcas; D3 não concede guarda.
  assert.equal(attack(3,{marks:2},3,310,true).awakeningState.guard,undefined)
  assert.equal(attack(3,{marks:2},4,310,true).awakeningState.guard,true)
