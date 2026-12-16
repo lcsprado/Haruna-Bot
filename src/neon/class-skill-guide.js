@@ -4,7 +4,7 @@ import {PLAYER_CLASSES,getClassPassive,getAwakeningSkillDescriptions} from './ga
 import {PVP_AWAKENING_ROLES} from './pvp-class-powers.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {tenClassRuntimeEnabled,tenClassRuntimeProfile} from './ten-class-homologation.js'
-import {pvpRebalanceQaEnabled} from './pvp-rebalance-qa.js'
+import {pvpRebalanceQaEnabled,druidQaSustain,paladinQaMiracleFloor} from './pvp-rebalance-qa.js'
 const ROMAN=['I','II','III','IV','V']
 const PVP={
  warrior:[
@@ -91,13 +91,15 @@ export function buildClassSkillGuide(profile,{heroActive=false,v2=classesOnlyReb
   skills[3].pvp='Ao consumir 3 marcas, prepara Guarda de Caça: reduz o próximo golpe em 2,5 a 5 p.p. conforme nível geral.'
   skills[4].pvp='A cada 4 ataques, com 3 marcas ainda disponíveis, Flecha Celestial consome as marcas para +7% a 9% de dano conforme nível geral.'
  }
+ if(v2&&id==='druid'&&druidQaSustain(5))skills[4].pvp='Forma Ancestral: a cada 3 ataques cura 2% HP máximo (2,7% abaixo de 35% HP) e cria escudo de 2%.'
+ if(v2&&id==='paladin'&&paladinQaMiracleFloor(310,5)<.05)skills[4].pvp='Intervenção Divina: uma vez por duelo, limita o golpe fatal com piso de 1% a 5% HP máximo conforme nível geral, se já tiver essa vida.'
  if(v2&&id==='assassin'&&tenClassRuntimeEnabled()&&['targeted-o','targeted-p'].includes(tenClassRuntimeProfile())){
   skills[4].pvp+=' Contra Paladino D5 com escudo anticrítico ativo, pode ativar Execução a cada 5 ataques sem exigir cargas.'
  }
  return {classId:id,className:PLAYER_CLASSES[id].name,stage,active:!heroActive,passive:passive?{name:passive.name,description:passive.description}:null,
   pveContext:v2?'Boss / Raid / Dungeon (conforme contexto)':'Boss / Raid',
   pvpRole:{attack:Number(role.attack||0)*stage/5,defense:Number(role.defense||0)*stage/5},
-  pvpNote:v2?'Bônus adicionais de técnica somados até 22%; redução adicional de função/técnica até 24%; até 2 criações de escudo de Despertar por duelo, escudo até 6% HP máximo. Curas limitadas à vida faltante.'+(pvpRebalanceQaEnabled()?' QA Q: cadência e compensações PvP experimentais; não autorizado em produção.':''):'Consulte !status classe para o bônus de função PvP da versão.',
+  pvpNote:v2?'Bônus adicionais de técnica somados até 22%; redução adicional de função/técnica até 24%; até 2 criações de escudo de Despertar por duelo, escudo até 6% HP máximo. Curas limitadas à vida faltante.'+(pvpRebalanceQaEnabled()?' QA: habilidades e compensações PvP experimentais; não autorizado em produção.':''):'Consulte !status classe para o bônus de função PvP da versão.',
   skills}
 }
 const pct=n=>(Number(n||0)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%'
