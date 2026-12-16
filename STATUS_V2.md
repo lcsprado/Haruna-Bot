@@ -1,6 +1,9 @@
 # Alpha Bot — STATUS_V2
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
+## 16/12 — Esquiva: A testado, B/C em homologação no PR #557
+- A: CI 49924723777 success, 504.000 duelos e 5/5 testes; Monge full unilateral Lv310 pet 41,56%, custo de oportunidade excessivo nesse cenário. B/C ampliam esquiva, 115.200 verificações diretas passaram. CI 49925626958 em execução no SHA 1b4bc08d2d, resultado de combate ainda não confirmado. Sem integração de catálogo/runtime, produção inalterada. Não promover.
+
 ## 16/12 — Especialização em esquiva: PR #557 em QA, sem ativação
 - Protótipo de pedras, botas/manto e política de esquiva com limites PvP/PvE, ramo separado do PR556. SHA 4033289116; CI 49924723777 testes de política aprovados, matriz offline sem resultado confirmado. Não promover. Sem integração a catálogo/inventário/runtime; produção #555 1902ca8a intacta. Consulte CONTINUIDADE.md.
 
