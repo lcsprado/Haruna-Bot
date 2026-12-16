@@ -12,6 +12,7 @@ import {applyVitalCombatHp,vitalPulseHeal} from '../src/neon/vital-pets.js';
 import {pvpDefenseCoefficient,v2PvpMatchupAdjustment} from '../src/neon/pvp-equipment-counter-policy.js';
 import {pvpWinnerByHealth} from '../src/neon/pvp-outcome-policy.js';
 import {pvpFatigueDamage} from '../src/neon/v2-pvp-hp-policy.js';
+import {pvpQaDamageFactor} from '../src/neon/pvp-rebalance-qa.js';
 import {REBOOT_CLASS_IDS,classesOnlyRebootEnabled} from '../src/neon/reboot-classes-policy.js';
 const IDS=REBOOT_CLASS_IDS.length===10?REBOOT_CLASS_IDS:['paladin','necromancer','samurai','berserker'];
 const LEVELS=[1,25,50,75,100];
@@ -30,7 +31,7 @@ export function compileClassDuel(dbSource){
  const body=dbSource.slice(start,end);
  if(!body.includes('classPvpAttack(')||!body.includes('classPvpDefense(')||!body.includes('(unlimited||round<=20)')||!body.includes('pvpFatigueDamage(')||
     /await\s|\.query\(|process\.|require\(|import\s|fetch\(/.test(body))throw Error('Trecho de combate não é puro ou mudou.');
- const deps={classPvpAttack,classPvpDefense,vitalPulseHeal,effectiveShieldedCritChance,shieldedCriticalMultiplier,pvpWinnerByHealth,pvpDefenseCoefficient,v2PvpMatchupAdjustment,pvpFatigueDamage,classesOnlyRebootEnabled};
+ const deps={classPvpAttack,classPvpDefense,vitalPulseHeal,effectiveShieldedCritChance,shieldedCriticalMultiplier,pvpWinnerByHealth,pvpDefenseCoefficient,v2PvpMatchupAdjustment,pvpFatigueDamage,classesOnlyRebootEnabled,pvpQaDamageFactor};
  // Fonte local versionada, trecho sem I/O. A ramificação de herói nunca é executada.
  const duel=new Function(...Object.keys(deps),'A','B','Math',body+'\nif(A.hp>0&&B.hp>0)throw Error("Duelo V2 sem nocaute");return {winner:pvpWinnerByHealth(A,B,Math.random()).classId,ending:[A.hp,B.hp],rounds:Math.max(A.attackIndex,B.attackIndex)}');
  return (a,b,random)=>{const math=Object.create(Math);math.random=random;return duel(...Object.values(deps),a,b,math)};

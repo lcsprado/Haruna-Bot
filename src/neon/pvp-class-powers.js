@@ -5,6 +5,7 @@ import {classAttack,classDefense,classCritBonus} from './game-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {V2_PVP_ROLES,v2PvpDamageAdjustment} from './reboot-combat-progression.js'
 import {tenClassAssassinExecutionFallback} from './ten-class-homologation.js'
+import {archerRebalance,druidQaSustain,paladinQaMiracleFloor} from './pvp-rebalance-qa.js'
 
 const stageOf=(applied,stage)=>applied?Math.max(0,Math.min(5,Math.floor(Number(stage)||0))):0
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,Number(v)||0))
@@ -35,7 +36,7 @@ export function classPvpCritBonus(classId,applied=true,awakeningStage=0){
 export function classPvpAttack({
   classId,applied=true,damage=0,critical=false,hp=1,maxHp=1,
   attackIndex=1,lastProcAttack=0,roll=Math.random(),awakeningStage=0,awakeningState={},
-  opponentClassId=null,opponentStage=0,opponentApplied=false,opponentShield=false
+  opponentClassId=null,opponentStage=0,opponentApplied=false,opponentShield=false,generalLevel=null
 }={}){
   const id=String(classId||'').toLowerCase(),stage=stageOf(applied,awakeningStage)
   const base=classAttack({classId:id,applied,damage,critical,hp,maxHp,
@@ -78,17 +79,18 @@ export function classPvpAttack({
     }
     if(stage>=4&&base.proc){addShield(state,maxHp,.03);trigger(technique||'Barreira Arcana')}
   }else if(id==='archer'){
+    const q=archerRebalance(generalLevel,stage)
     bonus+=.01
     if(stage>=3)state.marks=Math.min(3,Number(state.marks||0)+1)
-    if(stage>=2&&index%6===0){bonus+=.08;trigger('Flecha Perfurante')}
+    if(stage>=2&&index%(q?.cadence??6)===0){bonus+=q?.piercing??.08;trigger('Flecha Perfurante')}
     if(stage>=3&&critical){
       bonus+=.02*Number(state.marks||0)
       if(stage>=4&&state.marks>=3)state.guard=true
       state.marks=0
       trigger('Marca de Caça')
     }
-    if(stage>=5&&index%6===0&&state.marks>=3){
-      bonus+=.13;state.marks=0;state.guard=true;trigger('Flecha Celestial')
+    if(stage>=5&&index%(q?.cadence??6)===0&&state.marks>=3){
+      bonus+=q?.celestial??.13;state.marks=0;state.guard=true;trigger('Flecha Celestial')
     }
   }else if(id==='paladin'){
     const cadence=v2?4:8
@@ -142,10 +144,11 @@ export function classPvpAttack({
       trigger(technique||'Drenagem Superior')
     }
   }else if(id==='druid'){
-    if(index%(stage>=5?4:stage>=3?6:8)===0&&hp>0){
-      const pct=stage>=5?(ratio<.35?.04:.03):stage>=3?.025:.02
+    const sustain=druidQaSustain(stage)
+    if(index%(sustain?.cadence??(stage>=5?4:stage>=3?6:8))===0&&hp>0){
+      const pct=sustain?(ratio<.35?sustain.lowHeal:sustain.heal):stage>=5?(ratio<.35?.04:.03):stage>=3?.025:.02
       heal=Math.max(heal,Math.floor(maxHp*pct))
-      if(stage>=3){addShield(state,maxHp,stage>=5?.03:.02);trigger('Semente Curativa')}
+      if(stage>=3){addShield(state,maxHp,sustain?.shield??(stage>=5?.03:.02));trigger('Semente Curativa')}
       else trigger('Natureza Viva')
     }
   }else if(id==='samurai'){
@@ -175,7 +178,7 @@ export function classPvpAttack({
 
 export function classPvpDefense({
   classId,applied=true,damage=0,roll=Math.random(),hp=1,maxHp=1,
-  awakeningStage=0,awakeningState={}
+  awakeningStage=0,awakeningState={},generalLevel=null
 }={}){
   const id=String(classId||'').toLowerCase(),stage=stageOf(applied,awakeningStage)
   const state={...(awakeningState||{})},incoming=rounded(damage)
@@ -203,11 +206,13 @@ export function classPvpDefense({
     }
   }else if(id==='assassin'&&stage>=4&&state.smoke){
     reduction+=.06;state.smoke=false;technique='Passo Fantasma'
+  }else if(id==='archer'&&incoming>0&&state.guard&&archerRebalance(generalLevel,stage)){
+    reduction+=archerRebalance(generalLevel,stage).guard;state.guard=false;technique='Guarda de Caça'
   }else if(id==='paladin'){
     if(stage>=4)reduction+=.01
     if(stage>=5&&!state.miracle&&n>=hp&&hp>0){
       state.miracle=true
-      n=Math.max(0,Math.floor(Number(hp)-Math.ceil(maxHp*.05)))
+      n=Math.max(0,Math.floor(Number(hp)-Math.ceil(maxHp*paladinQaMiracleFloor(generalLevel,stage))))
       technique='Intervenção Divina'
     }
   }else if(id==='berserker'&&stage>=4&&ratio<(classesOnlyRebootEnabled()?.45:.4)&&incoming>0){
