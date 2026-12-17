@@ -1,7 +1,7 @@
 // Read-only: PvE catalog and the separate V2 PvP adaptation.
 // Descriptions follow pvp-class-powers.js; no combat formulas are changed.
 import {PLAYER_CLASSES,getClassPassive,getAwakeningSkillDescriptions} from './game-catalog.js'
-import {PVP_AWAKENING_ROLES} from './pvp-class-powers.js'
+import {pvpAwakeningRole} from './pvp-class-powers.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {tenClassRuntimeEnabled,tenClassRuntimeProfile} from './ten-class-homologation.js'
 const ROMAN=['I','II','III','IV','V']
@@ -83,14 +83,14 @@ export function buildClassSkillGuide(profile,{heroActive=false,v2=classesOnlyReb
  if(!profile?.class_applied||!PLAYER_CLASSES[id])return null
  const stage=stageOf(profile.awakening_stage)
  const passive=getClassPassive(id,true)
- const role=PVP_AWAKENING_ROLES[id]||{}
+ const role=pvpAwakeningRole(id,stage)
  const skills=getAwakeningSkillDescriptions(id).map((pve,i)=>({stage:i+1,roman:ROMAN[i],unlocked:i<stage,name:pve.split(':')[0],pve,pvp:v2?PVP[id]?.[i]||null:null}))
  if(v2&&id==='assassin'&&tenClassRuntimeEnabled()&&['targeted-o','targeted-p'].includes(tenClassRuntimeProfile())){
   skills[4].pvp+=' Contra Paladino D5 com escudo anticrítico ativo, pode ativar Execução a cada 5 ataques sem exigir cargas.'
  }
  return {classId:id,className:PLAYER_CLASSES[id].name,stage,active:!heroActive,passive:passive?{name:passive.name,description:passive.description}:null,
   pveContext:v2?'Boss / Raid / Dungeon (conforme contexto)':'Boss / Raid',
-  pvpRole:{attack:Number(role.attack||0)*stage/5,defense:Number(role.defense||0)*stage/5},
+  pvpRole:role,
   pvpNote:v2?'Bônus adicionais de técnica somados até 22%; redução adicional de função/técnica até 24%; até 2 criações de escudo de Despertar por duelo, escudo até 6% HP máximo. Curas limitadas à vida faltante.':'Consulte !status classe para o bônus de função PvP da versão.',
   skills}
 }

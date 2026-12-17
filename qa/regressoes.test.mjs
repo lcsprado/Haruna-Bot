@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {classPvpAttack,classPvpDefense} from '../src/neon/pvp-class-powers.js'
+import {classPvpAttack,classPvpDefense,pvpAwakeningRole} from '../src/neon/pvp-class-powers.js'
+import {classesOnlyRebootEnabled} from '../src/neon/reboot-classes-policy.js'
+import {tenClassRuntimeEnabled} from '../src/neon/ten-class-homologation.js'
 import {classDefense} from '../src/neon/game-catalog.js'
 import {V2_PVP_ROLES} from '../src/neon/reboot-combat-progression.js'
 const defense={maxHp:4000,hp:500,roll:.99,awakeningStage:5,applied:true}
@@ -44,7 +46,12 @@ test('desempate usa sorteio somente com velocidades iguais',()=>{
  assert.equal(choose(a,{spd:79},{random:()=>assert.fail('sorteio indevido')}),a)
 })
 test('orçamento, foco e Chi correspondem ao candidato',()=>{
- assert.deepEqual(V2_PVP_ROLES.necromancer,{attack:.11,defense:.08})
+ assert.deepEqual(V2_PVP_ROLES.necromancer,{attack:.12,defense:.09})
+ if(classesOnlyRebootEnabled()){
+  assert.ok(Math.abs(pvpAwakeningRole('paladin',5).defense-.11)<1e-9)
+  assert.ok(Math.abs(pvpAwakeningRole('necromancer',4).defense-.072)<1e-9)
+  assert.deepEqual(pvpAwakeningRole('necromancer',5),tenClassRuntimeEnabled()?{attack:.115,defense:.085}:{attack:.12,defense:.09})
+ }
  const args={damage:1000,roll:.99,hp:2500,maxHp:4000,awakeningStage:5,applied:true}
  const lunar=classPvpAttack({...args,classId:'samurai',critical:true,attackIndex:3,awakeningState:{focus:2}})
  assert.equal(lunar.technique,'Corte da Lua')

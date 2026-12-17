@@ -4,7 +4,7 @@
 import {classAttack,classDefense,classCritBonus} from './game-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {V2_PVP_ROLES,v2PvpDamageAdjustment} from './reboot-combat-progression.js'
-import {tenClassAssassinExecutionFallback} from './ten-class-homologation.js'
+import {tenClassAssassinExecutionFallback,tenClassRuntimeEnabled} from './ten-class-homologation.js'
 
 const stageOf=(applied,stage)=>applied?Math.max(0,Math.min(5,Math.floor(Number(stage)||0))):0
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,Number(v)||0))
@@ -20,6 +20,19 @@ export const PVP_AWAKENING_ROLES=Object.freeze(classesOnlyRebootEnabled()?V2_PVP
  monk:{attack:.10,defense:.12},necromancer:{attack:.18,defense:.10},
  druid:{attack:.08,defense:.17},samurai:{attack:.17,defense:.07}
 })
+// Keep stages I–IV and the four-class compatibility roster intact.
+// D5 ten-class candidate: retain half of the tested Necromancer adjustment.
+// Paladin D5 budget compensates the corrected, later Intervention trigger.
+const tenClassPvp=classesOnlyRebootEnabled()&&tenClassRuntimeEnabled()
+export function pvpAwakeningRole(classId,awakeningStage){
+  const id=String(classId||'').toLowerCase(),stage=stageOf(true,awakeningStage)
+  const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
+  if(classesOnlyRebootEnabled()&&stage===5){
+    if(id==='paladin')return {attack:role.attack,defense:Math.max(0,role.defense-.01)}
+    if(tenClassPvp&&id==='necromancer')return {attack:.115,defense:.085}
+  }
+  return {attack:Number(role.attack||0)*stage/5,defense:Number(role.defense||0)*stage/5}
+}
 const addShield=(s,maxHp,ratio)=>{
   if(Number(s.shieldsCreated||0)>=2)return
   const amount=Math.ceil(Math.max(1,Number(maxHp)||1)*ratio)
@@ -165,8 +178,7 @@ export function classPvpAttack({
     }
   }
   // Additional PvP-only damage is bounded even when effects coincide.
-  const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
-  const roleBonus=Number(role.attack||0)*stage/5
+  const roleBonus=pvpAwakeningRole(id,stage).attack
   const result=v2PvpDamageAdjustment(Math.max(1,Math.round(base.damage*(1+clamp(bonus,0,.22))*(1+roleBonus))),id,stage,applied)
   return {damage:result,heal:Math.max(0,heal),proc:base.proc,
     lastProcAttack:base.lastProcAttack,awakeningState:state,technique,
@@ -194,8 +206,7 @@ export function classPvpDefense({
       healAfter:0,technique:stage>=2?'Reflexos Supremos':null}
   }
   const ratio=clamp(Number(hp)/Math.max(1,Number(maxHp)||1),0,1)
-  const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
-  let reduction=Number(role.defense||0)*stage/5
+  let reduction=pvpAwakeningRole(id,stage).defense
   if(id==='warrior'){
     if(stage>=2&&ratio<.5)reduction+=.01
     if(stage>=4){

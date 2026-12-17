@@ -26,6 +26,7 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
   const {initGames,getRaidCatalog,createRaid,joinRaid,startRaid,raidRound,cancelRaid}=await import('../src/neon/games.js')
   const {PLAYER_CLASSES,SELECTABLE_PLAYER_CLASS_IDS}=await import('../src/neon/game-catalog.js')
   const {V2_CONSUMABLE_PRICES}=await import('../src/neon/reboot-progression-rewards.js')
+  const {assertRaid70V2Start}=await import('../src/neon/reboot-economy-policy.js')
   async function transaction(fn){
     const c=await db.connect()
     try{await c.query('BEGIN');const value=await fn(c);await c.query('COMMIT');return value}
@@ -225,16 +226,22 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal(dungeonResult.ok,true)
     assert.equal(dungeonResult.eventMultiplier,1)
     assert.equal((await dungeon(jids[3])).ok,false)
-    // A Raid70 lobby with a single player cannot consume its already purchased key.
+    // Current policy explicitly allows manual Raid70 solo; RaidLote70 stays blocked.
     const highChat='v2-ci-raid70@g.us',high=catalog.find(r=>Number(r.level)===70)
     await db.query('UPDATE wallets SET cash=100000 WHERE jid=$1',[jids[1]])
     await createRaid(highChat,jids[1],'Solo',70)
-    await assert.rejects(startRaid(highChat,jids[1],70),/3 jogadores/)
     assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jids[1],high.keyId])).rows[0].quantity),1)
+    const solo70=await startRaid(highChat,jids[1],70)
+    assert.equal(solo70.status,'active')
+    assert.equal(Object.keys(solo70.players).length,1)
+    assert.equal(solo70.maxHp,high.hp)
+    assert.equal(Number((await db.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2',[jids[1],high.keyId])).rows[0].quantity),0)
+    assert.throws(()=>assertRaid70V2Start({level:70,partySize:1,mode:'lote',enabled:true}),/exclusivamente manual/)
+    const {withdrawRaid}=await import('../src/neon/games.js')
+    assert.equal((await withdrawRaid(highChat,jids[1],70)).ended,true)
     // Live SQL lifecycle at FULL Raid70 HP, not a pre-damaged room.
     // Endgame fixture injects legitimate catalogue gear and documented
     // level-100 / awakening-V stats directly: acquisition is not tested.
-    await cancelRaid(highChat,jids[1],70)
     const highGroup='v2-ci-coop70@g.us',highJids=roles.map((_,n)=>'55110000000'+String(n+6).padStart(2,'0')+'@s.whatsapp.net')
     const gear=['foice_abismo','manto_abismo_eterno']
     const stock={elixir_supremo:60,pocao_pet_comum:30,pocao_pet_rara:30,pocao_pet_epica:30,pocao_pet_suprema:30,pocao_pet_full:10,energetico_pet:5}

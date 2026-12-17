@@ -36,7 +36,7 @@ export function compileClassDuel(dbSource){
  return (a,b,random)=>{const math=Object.create(Math);math.random=random;return duel(...Object.values(deps),a,b,math)};
 }
 export function buildClassFighter(id,level,stage,scenario,gearScale=1){
- if(!IDS.includes(id)||!(REBOOT_CLASS_IDS.length===10?Number.isInteger(level)&&level>=1&&level<=500:[...LEVELS,...ELIGIBLE_LEVELS].includes(level))||!SCENARIOS.includes(scenario))throw Error('Cenário inválido.');
+ if(!IDS.includes(id)||!(REBOOT_CLASS_IDS.length===10?Number.isInteger(level)&&level>=1&&level<=999:[...LEVELS,...ELIGIBLE_LEVELS].includes(level))||!SCENARIOS.includes(scenario))throw Error('Cenário inválido.');
  const c=PLAYER_CLASSES[id],g=classCombatGrowth(id,level);
  // Base inicial e crescimento geral lidos do esquema: HP+8/ATK+2/DEF+1/SPD+1.
  // Despertar concluído nos checkpoints é hipótese, não elegibilidade comprovada.

@@ -67,7 +67,7 @@ export const V2_PVP_ROLES=Object.freeze({
  paladin:Object.freeze({attack:.08,defense:.12}),
  berserker:Object.freeze({attack:.16,defense:.07}),
  samurai:Object.freeze({attack:.13,defense:.07}),
- necromancer:Object.freeze({attack:.11,defense:.08})
+ necromancer:Object.freeze({attack:.12,defense:.09})
 })
 export const V2_AWAKENING=Object.freeze({
  2:{level:25,cost:12000,mult:2,raidMin:15},
