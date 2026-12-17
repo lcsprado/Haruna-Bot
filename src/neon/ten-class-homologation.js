@@ -838,6 +838,12 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled
    const levels=[Number(from.generalLevel),Number(to.generalLevel)];
    if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return .02*Math.max(0,Math.min(1,(50-Math.min(...levels))/25));
   }
+  // F7 candidate: D0 Necromancer/Mage progression beyond Lv25.
+  // Fixed bounded curve, no gear or PvE dependence, no effect on unequal awakening.
+  if(stage===0&&key==='necromancer:mage'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return .10*Math.max(0,Math.min(1,(Math.min(...levels)-25)/25));
+  }
   if((stage===0&&key==='necromancer:mage')||(stage===2&&key==='druid:warrior')||(stage===5&&key==='monk:berserker'))return 0;
   if(stage===5&&key==='paladin:druid'){
    const levels=[Number(from.generalLevel),Number(to.generalLevel)];

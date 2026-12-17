@@ -1,9 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classPvpAttack,classPvpDefense,classPvpCritBonus,pvpAwakeningRole} from '../src/neon/pvp-class-powers.js';
-import {buildClassSkillGuide} from '../src/neon/class-skill-guide.js';
-import {classAttack,classDefense} from '../src/neon/game-catalog.js';
-import {TEN_CLASS_IDS,tenClassRuntimeEnabled} from '../src/neon/ten-class-homologation.js';
+// This file runs in its own node --test worker. Explicit, local-only QA policy
+// before importing modules that capture V2 flags at module initialization.
+Object.assign(process.env,{
+ DATABASE_URL:'postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci',
+ ALPHA_REBOOT_MODE:'classes_only',
+ ALPHA_REBOOT_DB_CONFIRMED:'isolated-v2',
+ ALPHA_V2_TEN_CLASS_QA:'candidate-d',
+ ALPHA_V2_TEN_CLASS_PROFILE:'targeted-p'
+});
+delete process.env.ALPHA_V2_CLASS_ROSTER;
+delete process.env.ALPHA_REBOOT_ALLOW_WHATSAPP;
+const {classPvpAttack,classPvpDefense,classPvpCritBonus,pvpAwakeningRole}=await import('../src/neon/pvp-class-powers.js');
+const {buildClassSkillGuide}=await import('../src/neon/class-skill-guide.js');
+const {classAttack,classDefense}=await import('../src/neon/game-catalog.js');
+const {TEN_CLASS_IDS,tenClassRuntimeEnabled}=await import('../src/neon/ten-class-homologation.js');
 const a=(classId,awakeningStage,attackIndex=1,opts={})=>classPvpAttack({classId,awakeningStage,attackIndex,damage:1000,hp:1000,maxHp:4000,roll:.99,...opts});
 const d=(classId,awakeningStage,opts={})=>classPvpDefense({classId,awakeningStage,damage:1000,hp:1000,maxHp:4000,roll:.99,...opts});
 test('Guerreiro: momentum, aparo, riposte e estandarte',()=>{
