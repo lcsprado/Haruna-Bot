@@ -29,8 +29,8 @@ assert.equal(source.split(needle).length,2)
 const duel=compileClassDuel(source.replace(needle,':globalThis.qaDodgeDefense(defenseArgs,to);'))
 function rng(seed){let x=seed>>>0;return()=>{x=(x+0x6d2b79f5)>>>0;let y=Math.imul(x^(x>>>15),1|x);y^=y+Math.imul(y^(y>>>7),61|y);return((y^(y>>>14))>>>0)/4294967296}}
 const rows=[],count=240
-for(const [lv,stage] of [[25,2],[100,5],[310,5],[999,5]])for(const phoenix of [false,true])for(const mode of ['baseline','gear-only','counter','all']){
- policy=mode;let wins=0,duels=0,byOpponent={}
+for(const [lv,stage] of [[25,2],[100,5],[310,5],[999,5]])for(const phoenix of [false,true])for(const mode of ['baseline','gear-only','counter','all','cap8-counter','cap6-counter']){
+ policy=mode.startsWith('cap')?'counter':mode;let wins=0,duels=0,byOpponent={}
  for(const [i,id] of TEN_CLASS_IDS.filter(x=>x!=='monk').entries()){
   let w=0
   for(let k=0;k<count;k++)for(const flip of [false,true]){
@@ -41,7 +41,7 @@ for(const [lv,stage] of [[25,2],[100,5],[310,5],[999,5]])for(const phoenix of [f
    // Full build at Lv25 is deliberately hypothetical (not acquisition).
    if(mode!=='baseline'){
     m.spd-=3;m.def-=17;m.maxHp-=30;m.hp-=30;m.crit=Math.max(0,m.crit-.03)
-    m.qaGearDodge=equipmentDodgeRate({boots:true,armor:true,stone:{rarity:'legendary',level:10},profile:'B'})
+    m.qaGearDodge=Math.min(mode==='cap8-counter'?.08:mode==='cap6-counter'?.06:1,equipmentDodgeRate({boots:true,armor:true,stone:{rarity:'legendary',level:10},profile:'B'}))
    }
    const r=duel(flip?o:m,flip?m:o,rng(81673117+lv*10000+i*1000+k*2+Number(flip)))
    w+=Number(r.winner==='monk');duels++

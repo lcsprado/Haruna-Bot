@@ -933,9 +933,55 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
       assert.deepEqual(await potionSnapshot(),beforePotions,'PvP não pode consumir poções')
       console.log('ALPHA_V2_REAL_PVP_MATRIX',JSON.stringify(auditMatrix))
 
+      // Real common Boss combat for each class; repeated calls use the same
+      // option as the runtime automatic runner, but no WhatsApp socket/timers.
+      const {startBoss,attackBoss}=await import('../src/neon/games.js')
+      const RealDate=globalThis.Date,savedClock=clock,bossReports=[]
+      try{
+        clock=RealDate.parse('2026-12-16T15:00:00-03:00')
+        globalThis.Date=class extends RealDate{
+          constructor(...args){super(...(args.length?args:[clock]))}
+          static now(){return clock}
+        }
+        for(const [index,id] of SELECTABLE_PLAYER_CLASS_IDS.entries()){
+          const jid=await resetFighter(index,true),room='v2-qa-boss-'+id+'@g.us'
+          const opened=await startBoss(room)
+          assert.equal(opened.mode,'common')
+          assert.equal(opened.hp,opened.maxHp)
+          let result=await attackBoss(room,jid,'QA '+id,true,{target:'common'})
+          assert.ok(Number(result.damage)>0,id)
+          const firstDamage=result.damage
+          if(!result.dead){
+            const before=(await db.query("SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type='boss'",[room])).rows[0].state
+            const duplicate=await attackBoss(room,jid,'QA '+id,true,{target:'common',skipEnsureUser:true})
+            assert.equal(duplicate.cooldown,true)
+            const after=(await db.query("SELECT state FROM trevo_games WHERE chat_jid=$1 AND game_type='boss'",[room])).rows[0].state
+            assert.deepEqual(after,before)
+          }
+          let attacks=1
+          while(!result.dead&&attacks<80){
+            assert.ok(!result.playerDead,id+' morreu no Boss comum de QA')
+            clock+=10000
+            result=await attackBoss(room,jid,'QA '+id,true,{target:'common',skipEnsureUser:true})
+            assert.ok(Number(result.damage)>0&&!result.cooldown,id)
+            attacks++
+          }
+          assert.equal(result.dead,true,id+' Boss não concluído')
+          assert.equal(result.hp,0)
+          assert.equal(result.rewards.length,1)
+          assert.equal(result.rewards[0].jid,jid)
+          const count=(await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND note='boss_common'",[jid])).rows[0].n
+          assert.equal(count,1)
+          await assert.rejects(attackBoss(room,jid,'QA '+id,true,{target:'common',skipEnsureUser:true}),/Boss.*(ativo|disponível)/)
+          assert.equal((await startBoss(room)).cooldown,true)
+          assert.equal((await db.query("SELECT count(*)::int AS n FROM transactions WHERE to_jid=$1 AND note='boss_common'",[jid])).rows[0].n,1)
+          bossReports.push({class:id,attacks,firstDamage,cash:result.rewards[0].cash,xp:result.rewards[0].exp})
+        }
+      }finally{globalThis.Date=RealDate;clock=savedClock}
+      console.log('ALPHA_V2_REAL_BOSS_AUTO_ENGINE',JSON.stringify(bossReports))
       // Observational economic audit: net and efficiency require separate approval.
     }
-    console.log('ALPHA_V2_REAL_CI',JSON.stringify({rounds,participants:4,damage:active.maxHp,cashPool:9440,xpTracked:quota.used,cooldownClaims:1,soloRaid70Blocked:true,legacyMultipliersBlocked:true,pvpBilateral:true,dungeon:true,potionConsumed:true,realPetEnergyAndVitalSynergy:true}))
+    console.log('ALPHA_V2_REAL_CI',JSON.stringify({rounds,participants:4,damage:active.maxHp,cashPool:9440,xpTracked:quota.used,cooldownClaims:1,soloRaid70Manual:true,loteRaid70Blocked:true,legacyMultipliersBlocked:true,pvpBilateral:true,dungeon:true,potionConsumed:true,realPetEnergyAndVitalSynergy:true}))
   }finally{
     Date.now=realNow;Math.random=realRandom
     await db.end()
