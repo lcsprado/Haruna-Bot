@@ -48,9 +48,14 @@ test('desempate usa sorteio somente com velocidades iguais',()=>{
 test('orçamento, foco e Chi correspondem ao candidato',()=>{
  assert.deepEqual(V2_PVP_ROLES.necromancer,{attack:.12,defense:.09})
  if(classesOnlyRebootEnabled()){
-  assert.ok(Math.abs(pvpAwakeningRole('paladin',5).defense-.11)<1e-9)
+  assert.ok(Math.abs(pvpAwakeningRole('paladin',5).defense-(tenClassRuntimeEnabled()?.105:.11))<1e-9)
   assert.ok(Math.abs(pvpAwakeningRole('necromancer',4).defense-.072)<1e-9)
-  assert.deepEqual(pvpAwakeningRole('necromancer',5),tenClassRuntimeEnabled()?{attack:.115,defense:.085}:{attack:.12,defense:.09})
+  assert.deepEqual(pvpAwakeningRole('necromancer',5),{attack:.12,defense:.09})
+  for(const id of ['paladin','necromancer','samurai','berserker','mage','archer','assassin','druid','monk','warrior']){
+   if(!tenClassRuntimeEnabled()&&!['paladin','necromancer','samurai','berserker'].includes(id))continue
+   const prev=pvpAwakeningRole(id,4),next=pvpAwakeningRole(id,5)
+   assert.ok(next.attack>=prev.attack&&next.defense>=prev.defense,id+' D5 regression')
+  }
  }
  const args={damage:1000,roll:.99,hp:2500,maxHp:4000,awakeningStage:5,applied:true}
  const lunar=classPvpAttack({...args,classId:'samurai',critical:true,attackIndex:3,awakeningState:{focus:2}})
@@ -66,4 +71,10 @@ test('Intervenção com pet preserva a mesma reserva de HP, sem proteção dupli
  assert.equal(hp-Math.round(result.damage*(1-pet)),200)
  const low=classPvpDefense({...defense,classId:'paladin',damage:2000,hp:20,maxHp,postDefenseReduction:pet})
  assert.equal(low.damage,0)
+})
+
+test('guarda D5 e orçamento do elenco de dez não atingem legado',()=>{
+ const args={...defense,classId:'archer',damage:1000,awakeningStage:5}
+ const base=classPvpDefense(args),guard=classPvpDefense({...args,awakeningState:{guard:true}})
+ assert.equal(base.damage-guard.damage,tenClassRuntimeEnabled()&&classesOnlyRebootEnabled()?120:80)
 })

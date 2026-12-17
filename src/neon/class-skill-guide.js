@@ -1,7 +1,7 @@
 // Read-only: PvE catalog and the separate V2 PvP adaptation.
 // Descriptions follow pvp-class-powers.js; no combat formulas are changed.
 import {PLAYER_CLASSES,getClassPassive,getAwakeningSkillDescriptions} from './game-catalog.js'
-import {pvpAwakeningRole} from './pvp-class-powers.js'
+import {pvpAwakeningRole,archerGuardReduction} from './pvp-class-powers.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {tenClassRuntimeEnabled,tenClassRuntimeProfile} from './ten-class-homologation.js'
 const ROMAN=['I','II','III','IV','V']
@@ -85,6 +85,7 @@ export function buildClassSkillGuide(profile,{heroActive=false,v2=classesOnlyReb
  const passive=getClassPassive(id,true)
  const role=pvpAwakeningRole(id,stage)
  const skills=getAwakeningSkillDescriptions(id).map((pve,i)=>({stage:i+1,roman:ROMAN[i],unlocked:i<stage,name:pve.split(':')[0],pve,pvp:v2?PVP[id]?.[i]||null:null}))
+ if(v2&&id==='archer'&&archerGuardReduction(5)>.08)skills[4].pvp+=' A guarda passa a reduzir o próximo golpe em 12 p.p.'
  if(v2&&id==='assassin'&&tenClassRuntimeEnabled()&&['targeted-o','targeted-p'].includes(tenClassRuntimeProfile())){
   skills[4].pvp+=' Contra Paladino D5 com escudo anticrítico ativo, pode ativar Execução a cada 5 ataques sem exigir cargas.'
  }

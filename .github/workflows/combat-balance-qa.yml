@@ -63,6 +63,7 @@ jobs:
       ALPHA_V2_TEN_CLASS_QA: candidate-d
       ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
       RAID_LOTE_V1_ENABLED: 'false'
+      ALPHA_V2_BROWSER_CI: '1'
       ALPHA_RUNTIME: whatsapp-only
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +73,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: npm install --no-save --no-package-lock --ignore-scripts --legacy-peer-deps playwright@1.51.1
+      - run: node node_modules/playwright/cli.js install --with-deps chromium
       - run: node --test test/reboot-postgres-real-combat.integration.test.mjs
   ten-class-holdout:
     runs-on: ubuntu-24.04
@@ -119,14 +122,9 @@ jobs:
           node-version: 22
       - run: node --test test/boss-crit-resistance-20261109.test.mjs
       - run: node qa/pve-critical-holdout.mjs
-  ten-class-calibration:
+  dodge-cross:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        variant: [skill-f, skill-g, skill-h, skill-i, skill-j, skill-k]
     env:
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
       ALPHA_REBOOT_MODE: classes_only
@@ -141,4 +139,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node qa/calibrar-dez-classes.mjs "${{ matrix.variant }}"
+      - run: |
+          git show 21a359f62226ae8f9c017705e4f116168f6d3a9a:src/neon/dodge-build-qa.js > qa/dodge-build-reference.mjs
+          node qa/dodge-cross.mjs

@@ -21,15 +21,27 @@ export const PVP_AWAKENING_ROLES=Object.freeze(classesOnlyRebootEnabled()?V2_PVP
  druid:{attack:.08,defense:.17},samurai:{attack:.17,defense:.07}
 })
 // Keep stages I–IV and the four-class compatibility roster intact.
-// D5 ten-class candidate: retain half of the tested Necromancer adjustment.
-// Paladin D5 budget compensates the corrected, later Intervention trigger.
+// D5 ten-class candidate F2: select a conservative combination after F–K screening.
+// Role budgets are visible in !habilidades; no change to PvE or persistent stats.
 const tenClassPvp=classesOnlyRebootEnabled()&&tenClassRuntimeEnabled()
+const TEN_D5_ROLE=Object.freeze({
+  paladin:Object.freeze({attack:.075,defense:.105}),
+  druid:Object.freeze({attack:.085,defense:.12}),
+  archer:Object.freeze({attack:.155,defense:.08}),
+  assassin:Object.freeze({attack:.13,defense:.06}),
+  monk:Object.freeze({attack:.10,defense:.09}),
+  mage:Object.freeze({attack:.15,defense:.075}),
+  berserker:Object.freeze({attack:.17,defense:.075})
+})
+export function archerGuardReduction(stage){
+ return tenClassPvp&&Number(stage)>=5?.12:.08
+}
 export function pvpAwakeningRole(classId,awakeningStage){
   const id=String(classId||'').toLowerCase(),stage=stageOf(true,awakeningStage)
   const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
   if(classesOnlyRebootEnabled()&&stage===5){
+    if(tenClassPvp&&TEN_D5_ROLE[id])return {...TEN_D5_ROLE[id]}
     if(id==='paladin')return {attack:role.attack,defense:Math.max(0,role.defense-.01)}
-    if(tenClassPvp&&id==='necromancer')return {attack:.115,defense:.085}
   }
   return {attack:Number(role.attack||0)*stage/5,defense:Number(role.defense||0)*stage/5}
 }
@@ -220,7 +232,7 @@ export function classPvpDefense({
   }else if(id==='berserker'&&stage>=4&&ratio<(classesOnlyRebootEnabled()?.45:.4)&&incoming>0){
     state.retaliation=true;technique='Retaliação Sangrenta'
   }else if(id==='archer'&&stage>=4&&state.guard){
-    reduction+=.08;state.guard=false;technique='Guarda do Arqueiro'
+    reduction+=archerGuardReduction(stage);state.guard=false;technique='Guarda do Arqueiro'
   }else if(id==='monk'&&stage>=4&&state.guard){
     reduction+=.12;state.guard=false;technique='Defesa Fluida'
   }else if(id==='druid'){

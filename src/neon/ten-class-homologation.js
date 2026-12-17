@@ -823,6 +823,20 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
  const profile=tenClassRuntimeProfile();
+ // Retire historical corrections which now amplify D0/D2/D5 outliers.
+ // Keep the early existing Paladin/Druid counter, taper it as natural stats
+ // and the corrected D5 intervention become dominant. No new matchup keys.
+ if(profile==='targeted-p'){
+  if((stage===0&&key==='necromancer:mage')||(stage===2&&key==='druid:warrior')||(stage===5&&key==='monk:berserker'))return 0;
+  if(stage===5&&key==='paladin:druid'){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=100))return .04*Math.max(0,Math.min(1,(310-Math.min(...levels))/210));
+  }
+  if(stage===5&&key==='druid:warrior'){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=310))return .04+.015*Math.max(0,Math.min(1,(Math.min(...levels)-310)/190));
+  }
+ }
  if(['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile)&&tenClassRuntimeEnabled()){
   const index=Math.max(0,Math.min(5,Math.floor(stage)));
   const l=(profile!=='targeted-k'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
