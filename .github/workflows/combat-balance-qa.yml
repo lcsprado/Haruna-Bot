@@ -1,0 +1,40 @@
+name: Combat balance isolated QA
+on:
+  push:
+    branches: [qa/balanceamento-habilidades-20261216]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  duel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa_only
+          POSTGRES_DB: alpha_reboot_ci
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U qa -d alpha_reboot_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_REBOOT_MODE: classes_only
+      ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      ALPHA_V2_TEN_CLASS_QA: candidate-d
+      ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+      ALPHA_RUNTIME: whatsapp-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --test qa/regressoes.test.mjs qa/duelo-postgres.test.mjs
