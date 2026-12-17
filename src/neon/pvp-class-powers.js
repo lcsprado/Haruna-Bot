@@ -21,17 +21,17 @@ export const PVP_AWAKENING_ROLES=Object.freeze(classesOnlyRebootEnabled()?V2_PVP
  druid:{attack:.08,defense:.17},samurai:{attack:.17,defense:.07}
 })
 // Keep stages I–IV and the four-class compatibility roster intact.
-// D5 ten-class candidate F2: select a conservative combination after F–K screening.
+// D5 ten-class candidate F3: small follow-up to the independent F2 holdout.
 // Role budgets are visible in !habilidades; no change to PvE or persistent stats.
 const tenClassPvp=classesOnlyRebootEnabled()&&tenClassRuntimeEnabled()
 const TEN_D5_ROLE=Object.freeze({
   paladin:Object.freeze({attack:.075,defense:.105}),
-  druid:Object.freeze({attack:.085,defense:.12}),
-  archer:Object.freeze({attack:.155,defense:.08}),
-  assassin:Object.freeze({attack:.13,defense:.06}),
+  druid:Object.freeze({attack:.09,defense:.125}),
+  archer:Object.freeze({attack:.16,defense:.085}),
+  assassin:Object.freeze({attack:.1275,defense:.06}),
   monk:Object.freeze({attack:.10,defense:.09}),
   mage:Object.freeze({attack:.15,defense:.075}),
-  berserker:Object.freeze({attack:.17,defense:.075})
+  berserker:Object.freeze({attack:.175,defense:.08})
 })
 export function archerGuardReduction(stage){
  return tenClassPvp&&Number(stage)>=5?.12:.08

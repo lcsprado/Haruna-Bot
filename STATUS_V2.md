@@ -1,5 +1,8 @@
 # Alpha Bot — STATUS_V2
 
+## 16/12 — #559: F2 holdout independente 28/30, ajuste fino F3
+- Run 49946289783: 1.680.000 duelos com seed 98173117; somente 2/30 cenários fora dos limites (Necro>Bers Lv500 pet/escudo 76,875%; Paladino>Druida Lv999 pet/escudo 77,5%; Arqueiro<Assassino Lv999 pet/escudo 23,25%). Médias por classe, espelhos e vantagem de gear aprovados em todos os 30 cenários. F3 altera somente papéis gerais D5 em até 0,5 p.p. por parcela: Druida 9/12,5%, Arqueiro 16/8,5%, Assassino 12,75/6%, Berserker 17,5/8%. Demais valores F2 preservados; sem novo counter. Dois holdouts completos (seed anterior para regressão e seed nova) mantêm gates. Run 49946796152 cruzamento #557 207.360 duelos: teto PvP 8% e somente contra-ataque, Lv999 60,88% sem pet/59,95% Fênix; teto 6% 56,85%/56,37%. Teto 8% é candidato para QA futura #557, não liberação; combo integral Lv25 tem custo de atributos desvantajoso. #557 continua separado. Produção não alterada.
+
 ## 16/12 — #559: integração Chromium e diagnóstico de esquiva
 - Run 49946289783, SHA 59db7cc: duelo real, gate legado, PvE crítico e integração real com Chromium concluídos com sucesso. Cruzamento #557: 138.240 duelos; Lv999 sem pet, build B sozinha 66,13%, contra-ataque 67,11%, todos os gatilhos 68,68% contra base 50,28%; Lv25 custo do gear prejudica. Não aprovar integração B; #557 continua separado. Adicionadas comparações de teto 8%/6% com somente contra-ataque (sem liberar itens) e teste real de Boss comum com dez classes, chamadas repetidas do motor do Boss Auto, cooldown, estoque/estado e liquidação única em PostgreSQL descartável; sem socket WA ou timers de produção. Holdout F2 ainda pendente na consulta. Sem merge/deploy.
 

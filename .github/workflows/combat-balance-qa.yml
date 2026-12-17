@@ -79,7 +79,12 @@ jobs:
   ten-class-holdout:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [98173117, 17531671]
     env:
+      ALPHA_BALANCE_HOLDOUT_SEED: ${{ matrix.seed }}
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
       ALPHA_REBOOT_MODE: classes_only
       ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
