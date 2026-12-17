@@ -7,8 +7,9 @@ if(!tenClassHomologationEnabled())throw Error('Requires isolated ten-class QA')
 const duel=compileClassDuel(readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8')),ids=TEN_CLASS_IDS
 function rng(seed){let x=seed>>>0;return()=>{x=(x+0x6d2b79f5)>>>0;let y=Math.imul(x^(x>>>15),1|x);y^=y+Math.imul(y^(y>>>7),61|y);return((y^(y>>>14))>>>0)/4294967296}}
 function seedFor(...p){let h=2166136261;for(const n of p){h=Math.imul(h^(n>>>0),16777619);h^=h>>>13}return h>>>0}
-const points=[[25,0],[25,1],[25,2],[50,3],[75,4],[100,5],[200,5],[310,5],[500,5],[999,5]]
-const configs=['none','gear','petShield'],n=200,rows=[]
+const screen=process.argv.includes('--screen')
+const points=screen?[[25,0],[25,2],[100,5],[200,5],[310,5],[500,5],[999,5]]:[[25,0],[25,1],[25,2],[50,3],[75,4],[100,5],[200,5],[310,5],[500,5],[999,5]]
+const configs=['none','gear','petShield'],n=screen?100:200,rows=[]
 for(const [lv,stage] of points)for(const [si,scenario] of configs.entries()){
  const wins=Object.fromEntries(ids.map(id=>[id,0])),pairs=[],outliers=[],mirrors=[];let gearWins=0,gearTrials=0
  for(let i=0;i<ids.length;i++)for(let j=i;j<ids.length;j++){
