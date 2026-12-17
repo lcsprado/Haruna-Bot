@@ -827,6 +827,12 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled
  // Keep the early existing Paladin/Druid counter, taper it as natural stats
  // and the corrected D5 intervention become dominant. No new matchup keys.
  if(profile==='targeted-p'){
+  // F6: preserve the historical +3 p.p. Warrior counter and add up to 2 p.p.
+  // only at equal D0 early levels. No pet-specific or adaptive rule.
+  if(stage===0&&key==='warrior:berserker'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return .03+.02*Math.max(0,Math.min(1,(50-Math.min(...levels))/25));
+  }
   // F5: early D0 Mage counter, taper by Lv50; no awakening mismatch or PvE effect.
   if(stage===0&&key==='mage:necromancer'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
    const levels=[Number(from.generalLevel),Number(to.generalLevel)];

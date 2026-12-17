@@ -107,3 +107,16 @@ test('F5 D0 Mago/Necromante: ajuste limitado ao começo da progressão',()=>{
  assert.equal(tenClassMatchupCorrection(m,n,false),0);
  assert.equal(tenClassMatchupCorrection(f('mage',25,1),n),0);
 })
+
+test('F6 D0 Guerreiro/Berserker preserva os counters anteriores fora da faixa',()=>{
+ const f=(classId,generalLevel=25,awakeningStage=0)=>({classId,generalLevel,awakeningStage,classApplied:true});
+ const w=f('warrior'),b=f('berserker');
+ if(!tenClassRuntimeEnabled())return assert.equal(tenClassMatchupCorrection(w,b,false),0);
+ assert.equal(tenClassMatchupCorrection(w,b),.05);
+ assert.equal(tenClassMatchupCorrection(b,w),0);
+ assert.equal(tenClassMatchupCorrection(f('warrior',50),f('berserker',50)),.03);
+ assert.equal(tenClassMatchupCorrection(f('warrior',25,1),b),.03);
+ assert.equal(tenClassMatchupCorrection({...w,heroId:'hero'},b),0);
+ assert.equal(tenClassMatchupCorrection({...w,classApplied:false},b),0);
+ assert.equal(tenClassMatchupCorrection(w,b,false),0);
+})
