@@ -870,3 +870,27 @@ export function tenClassAssassinExecutionFallback({classId,applied,stage,index,o
  if(!['targeted-o','targeted-p'].includes(tenClassRuntimeProfile())||!tenClassRuntimeEnabled())return false;
  return classId==='assassin'&&applied===true&&stage===5&&opponentClassId==='paladin'&&opponentApplied===true&&opponentStage===5&&opponentShield===true&&Number.isSafeInteger(index)&&index>0&&index%5===0;
 }
+
+// D5 residual matchup curves, selected using isolated screening (seed 72614911).
+// Signed values benefit the first class if positive, the second if negative.
+// Fixed, public coefficients; no live win-rate adaptation or equipment check.
+// Preserve unequal awakenings, earlier stages, heroes and the legacy roster.
+const D5_RESIDUAL_CURVES=Object.freeze({
+ 'archer:assassin':[[100,0],[999,.06]],
+ 'paladin:archer':[[100,.04],[310,0]],
+ 'necromancer:archer':[[100,.05],[310,0]],
+ 'mage:archer':[[100,.02]],
+ 'paladin:necromancer':[[100,-.01],[999,-.03]],
+ 'necromancer:berserker':[[100,.01],[500,-.07]],
+ 'paladin:druid':[[100,.03],[200,.005],[310,0]]
+});
+export function tenClassD5ResidualCorrection(from,to){
+ if(!tenClassRuntimeEnabled()||tenClassRuntimeProfile()!=='targeted-p'||!from?.classApplied||!to?.classApplied||from.heroId||to.heroId||
+   Number(from.awakeningStage)!==5||Number(to.awakeningStage)!==5)return 0;
+ const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+ if(!levels.every(n=>Number.isSafeInteger(n)&&n>=100))return 0;
+ const level=Math.min(...levels),key=from.classId+':'+to.classId,reverse=to.classId+':'+from.classId;
+ const value=Object.hasOwn(D5_RESIDUAL_CURVES,key)?nCurveValue(D5_RESIDUAL_CURVES[key],level):
+   Object.hasOwn(D5_RESIDUAL_CURVES,reverse)?-nCurveValue(D5_RESIDUAL_CURVES[reverse],level):0;
+ return Math.max(0,Math.min(.08,value));
+}

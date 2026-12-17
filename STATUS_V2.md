@@ -684,3 +684,7 @@ Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não au
 ## QA #559 — calibração localizada D5 (16/12)
 - F3: 3.360.000 duelos em duas sementes; 53/60 cenários passaram todos os gates, 7 falharam apenas por confrontos específicos. Integração real, PvE, quatro classes e esquiva cruzada passaram. Não aprovado para deploy.
 - Em vez de alterar todo o orçamento de classe novamente, adicionada triagem diagnóstica dos sete pares extremos, com correções pequenas no mecanismo de counter existente, somente D5. Busca margem interna, não altera critérios de aceitação. Nenhum ajuste selecionado foi aplicado ao runtime nesta etapa. Nova validação independente obrigatória.
+
+## QA #559 — F4, curvas residuais D5 (16/12)
+- Triagem independente run 49948161158: 856.800 duelos nos sete confrontos, 5 níveis, 3 cenários, 17 deslocamentos, 480 lutas por célula. Curvas fixas selecionadas com margem interna, sem consultar resultados em produção; Paladino/Druida ajustado com transição mais curta entre Lv100/200/310 porque a margem do melhor ajuste de duas pontas ficou estreita. Detalhes em `docs/qa-combat-d5-curves-20261216.md`.
+- Correções adicionais somente no elenco de dez, ambos D5, PvP, menor nível dos dois >=100, sem herói; máximo adicional de 8 p.p. de ataque, sem alteração de gear, PvE ou atributos persistidos. Gate legado intacto. Sem redução dos limites de aceite. Rodar novamente duas sementes anteriores e uma inédita (41687091), PG, navegador e demais gates antes de autorizar publicação.

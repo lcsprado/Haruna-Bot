@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [98173117, 17531671]
+        seed: [98173117, 17531671, 41687091]
     env:
       ALPHA_BALANCE_HOLDOUT_SEED: ${{ matrix.seed }}
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
@@ -148,6 +148,7 @@ jobs:
           git show 21a359f62226ae8f9c017705e4f116168f6d3a9a:src/neon/dodge-build-qa.js > qa/dodge-build-reference.mjs
           node qa/dodge-cross.mjs
   pair-calibration:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:

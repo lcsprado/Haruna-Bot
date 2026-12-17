@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {classPvpAttack,classPvpDefense,pvpAwakeningRole} from '../src/neon/pvp-class-powers.js'
 import {classesOnlyRebootEnabled} from '../src/neon/reboot-classes-policy.js'
-import {tenClassRuntimeEnabled} from '../src/neon/ten-class-homologation.js'
+import {tenClassRuntimeEnabled,tenClassD5ResidualCorrection} from '../src/neon/ten-class-homologation.js'
 import {classDefense} from '../src/neon/game-catalog.js'
 import {V2_PVP_ROLES} from '../src/neon/reboot-combat-progression.js'
 const defense={maxHp:4000,hp:500,roll:.99,awakeningStage:5,applied:true}
@@ -77,4 +77,19 @@ test('guarda D5 e orçamento do elenco de dez não atingem legado',()=>{
  const args={...defense,classId:'archer',damage:1000,awakeningStage:5}
  const base=classPvpDefense(args),guard=classPvpDefense({...args,awakeningState:{guard:true}})
  assert.equal(base.damage-guard.damage,tenClassRuntimeEnabled()&&classesOnlyRebootEnabled()?120:80)
+})
+
+test('curvas D5 são limitadas, simétricas, sem efeito em heróis ou estágios diferentes',()=>{
+ const f=(classId,generalLevel=100,awakeningStage=5)=>({classId,generalLevel,awakeningStage,classApplied:true});
+ const correction=(a,b)=>tenClassD5ResidualCorrection(a,b);
+ if(!tenClassRuntimeEnabled())return assert.equal(correction(f('paladin'),f('archer')),0);
+ assert.equal(correction(f('paladin'),f('archer')),.04);
+ assert.equal(correction(f('archer'),f('paladin')),0);
+ assert.equal(correction(f('paladin',310),f('archer',310)),0);
+ assert.equal(correction(f('berserker',999),f('necromancer',999)),.07);
+ assert.equal(correction(f('paladin',100,4),f('archer')),0);
+ assert.equal(correction({...f('paladin'),heroId:'hero'},f('archer')),0);
+ assert.equal(correction({...f('paladin'),classApplied:false},f('archer')),0);
+ assert.equal(correction(f('paladin',99),f('archer')),0);
+ assert.equal(correction(f('paladin'),f('monk')),0);
 })
