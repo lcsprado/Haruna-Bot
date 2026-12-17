@@ -63,7 +63,7 @@ export function raidAttackSkillEvents({heroId=null,classId='',classApplied=false
   }else if(id==='samurai'){
     if(critical)events.push('Lâmina Perfeita')
     if(stage>=3&&critical&&Number(prev.samuraiFocus||0)>0)events.push('Postura Iai')
-    if(stage>=5&&critical&&Number(prev.samuraiFocus||0)>=4)events.push('Corte da Lua')
+    if(stage>=5&&critical&&Number(prev.samuraiFocus||0)>=3)events.push('Corte da Lua')
   }
   return events
 }

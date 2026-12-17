@@ -13,10 +13,16 @@ export function raidBossCritResistance(level) {
   return 0
 }
 
-export function effectivePveCritChance(rawChance, resistance=0) {
+export function effectivePveCritChance(rawChance, resistance=0, classCritFloor=0) {
   const raw=Number(rawChance)
   const resist=Number(resistance)
-  return Math.min(1,Math.max(0,(Number.isFinite(raw)?raw:0)-(Number.isFinite(resist)?Math.max(0,resist):0)))
+  const chance=Math.max(0,Number.isFinite(raw)?raw:0)
+  const innate=Number(classCritFloor)
+  // The floor is already included in rawChance, not an extra bonus.
+  // V2 callers supply only the class's innate critical chance; equipment,
+  // relics and pets remain subject to the full boss resistance.
+  const floor=Math.min(chance,Math.max(0,Number.isFinite(innate)?innate:0))
+  return Math.min(1,Math.max(floor,chance-(Number.isFinite(resist)?Math.max(0,resist):0)))
 }
 
 export function critResistancePercent(value) {

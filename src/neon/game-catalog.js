@@ -235,7 +235,7 @@ export function petPvpSpecialty(species, level=1) {
 
 export const CLASS_PASSIVES=Object.freeze({
   warrior:{name:'Postura de Guerra',description:'+2% dano; -1% dano recebido.',damage:.02,mitigation:.01},
-  assassin:{name:'Instinto Mortal',description:'+2 pontos percentuais de crítico.',crit:.02},
+  assassin:{name:'Instinto Mortal',description:'+2 pontos percentuais de crítico. No PvE V2, a chance crítica natural da classe é o mínimo diante de resistência de chefes.',crit:.02},
   mage:{name:'Explosão Arcana',description:'6% chance de +15% dano a cada 4 ataques.',procChance:.06,procBonus:.15,procInterval:4},
   archer:{name:'Caçador de Titãs',description:'+3% dano contra Bosses e Raids.',bossDamage:.03},
   paladin:{name:'Proteção Divina',description:'Reduz 3% do dano recebido.',mitigation:.03},
@@ -258,7 +258,7 @@ export const AWAKENING_CLASS_SKILLS=Object.freeze({
     "Último Estandarte: contra-ataque sobe a +15%; escudo 10% HP máximo uma vez ao cair abaixo de 30% HP."
   ],
   "assassin": [
-    "Instinto Aperfeiçoado: +1 ponto percentual de crítico.",
+    "Instinto Aperfeiçoado: +1 ponto percentual de crítico. No Boss/Raid V2, a chance crítica natural da classe é o mínimo diante de resistência.",
     "Execução: após 3 críticos, próximo golpe +20% dano.",
     "Ferida Sombria: após Execução, próximos 3 golpes +6% dano.",
     "Passo Fantasma: após Execução, próximo golpe recebido -15%.",
@@ -315,7 +315,7 @@ export const AWAKENING_CLASS_SKILLS=Object.freeze({
   ],
   "samurai": [
     "Lâmina Perfeita II: bônus nos críticos sobe de 8% para 12%.",
-    "Precisão Honrada: +2 pontos percentuais de crítico.",
+    "Precisão Honrada: +2 pontos percentuais de crítico. No Boss/Raid V2, essa chance natural é o mínimo diante de resistência.",
     "Postura Iai: não-críticos geram até 4 focos; próximo crítico +4% dano por foco.",
     "Parada Perfeita: crítico focado reduz 12% do próximo golpe recebido.",
     "Corte da Lua: crítico com pelo menos 3 focos +30% dano; preserva 1 foco."
