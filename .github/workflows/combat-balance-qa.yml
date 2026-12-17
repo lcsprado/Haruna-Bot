@@ -205,3 +205,21 @@ jobs:
         with:
           node-version: 22
       - run: node qa/d0-necro-mage-calibration.mjs
+
+  d0-necro-mage-transition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_REBOOT_MODE: classes_only
+      ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      ALPHA_V2_TEN_CLASS_QA: candidate-d
+      ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node qa/d0-necro-mage-transition.mjs

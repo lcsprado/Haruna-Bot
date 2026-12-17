@@ -122,11 +122,13 @@ test('F6 D0 Guerreiro/Berserker preserva os counters anteriores fora da faixa',(
 })
 
 
-test('F7 curva D0 Necromante/Mago, sem efeitos nos outros estágios',()=>{
+test('F8 curva D0 Necromante/Mago, sem efeitos nos outros estágios',()=>{
  const f=(classId,generalLevel=25,awakeningStage=0)=>({classId,generalLevel,awakeningStage,classApplied:true});
  if(!tenClassRuntimeEnabled())return assert.equal(tenClassMatchupCorrection(f('necromancer',50),f('mage',50),false),0);
  assert.equal(tenClassMatchupCorrection(f('necromancer'),f('mage')),0);
+ assert.equal(tenClassMatchupCorrection(f('necromancer',40),f('mage',40)),.10);
  assert.equal(tenClassMatchupCorrection(f('necromancer',50),f('mage',50)),.10);
+ assert.ok(Math.abs(tenClassMatchupCorrection(f('necromancer',38),f('mage',38))-.076)<1e-9);
  assert.ok(Math.abs(tenClassMatchupCorrection(f('necromancer',35),f('mage',35))-.04)<1e-9);
  assert.equal(tenClassMatchupCorrection(f('necromancer',50,1),f('mage',50)),0);
  assert.equal(tenClassMatchupCorrection({...f('necromancer',50),heroId:'hero'},f('mage',50)),0);

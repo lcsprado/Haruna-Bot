@@ -374,6 +374,19 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     const freshOpponent=await getCombatProfile(jids[1])
     const linked=await request('GET',root+'/me/bootstrap',undefined,token)
     assert.equal(linked.status,200)
+    // Exercise the actual WhatsApp command handler (no live socket), with the
+    // same synthetic account and authenticated Web bootstrap.
+    const {handlePlayableHeroCommand}=await import('../src/neon/playable-heroes.js')
+    const {formatClassSkillGuide}=await import('../src/neon/class-skill-guide.js')
+    const webGuide=linked.body.data.classSkillGuide
+    assert.ok(webGuide&&webGuide.classId===linked.body.data.profile.class_id)
+    const expectedGuide=formatClassSkillGuide(webGuide)
+    for(const cmd of ['habilidades','habilidade','skills']){
+      const replies=[]
+      assert.equal(await handlePlayableHeroCommand({cmd,sender:jids[0],reply:async value=>{replies.push(value)}}),true)
+      assert.deepEqual(replies,[expectedGuide])
+    }
+    console.log('ALPHA_V2_WA_WEB_SKILLS_HANDLER_OK',JSON.stringify({aliases:3,authenticatedWeb:true,realDatabase:true,liveSocket:false}))
     const opponent=linked.body.data.group.roster.find(r=>r.push_name===freshOpponent.push_name)
     assert.ok(opponent,'Synthetic opponent must appear in the linked roster')
     assert.equal(opponent.effective_hp,freshOpponent.effective_hp)
