@@ -1,4 +1,7 @@
 # CHANGELOG — Alpha Bot
+
+## 16/12 — Candidato de habilidades em QA
+- Base oficial 4ba547e9 (Render #558, 77ad2d22). Intervenção, guarda, esquiva de pet e desempate corrigidos no candidato. Necromante, Samurai e Monge ajustados. Seis regressões locais aprovadas e matriz PvP offline em oito níveis. Cruzamento com #557 apenas em QA; integração de PostgreSQL e fluxos WhatsApp/Web pendente. Rascunho sem autorização de deploy.
 Histórico incremental. Entradas abaixo reconstituídas a partir dos PRs integrados na branch oficial e do estado observado em 30/11. Datas em BRT aproximadas pelo momento do merge; agrupamento por ciclo de trabalho, não horário de publicação. Merge não prova deploy individual. Consulte o PR para detalhes. Novas entradas devem conter data, decisão, escopo, PR/SHA, testes, deploy e pendências. Não registrar dados privados ou credenciais.
 
 ## 16/12 — PR #558 live no Render oficial

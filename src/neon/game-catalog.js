@@ -295,9 +295,9 @@ export const AWAKENING_CLASS_SKILLS=Object.freeze({
   "monk": [
     "Reflexos Aperfeiçoados: esquiva sobe de 3% para 5%.",
     "Contra-ataque: após esquivar, próximo ataque +12% dano.",
-    "Chi Vital: esquivar ou completar 8 ataques gera Chi; cura 2% HP máximo por carga (máximo 2).",
-    "Defesa Fluida: após esquivar, reduz 20% do próximo golpe recebido.",
-    "Punho Celestial: contra-ataque sobe para +35% e Chi passa a curar 3% HP máximo por carga."
+    "Chi Vital: esquivar ou completar 6 ataques gera Chi; cura 2,25% HP máximo por carga (máximo 2).",
+    "Defesa Fluida: após esquivar, reduz 24% do próximo golpe recebido.",
+    "Punho Celestial: contra-ataque sobe para +35% e Chi passa a curar 3,5% HP máximo por carga."
   ],
   "necromancer": [
     "Drenagem Superior: rouba 3% dano a cada 4 ataques, limitado a 3% HP máximo.",
@@ -318,7 +318,7 @@ export const AWAKENING_CLASS_SKILLS=Object.freeze({
     "Precisão Honrada: +2 pontos percentuais de crítico.",
     "Postura Iai: não-críticos geram até 4 focos; próximo crítico +4% dano por foco.",
     "Parada Perfeita: crítico focado reduz 12% do próximo golpe recebido.",
-    "Corte da Lua: crítico com 4 focos +30% dano, em vez de +16%; preserva 1 foco."
+    "Corte da Lua: crítico com pelo menos 3 focos +30% dano; preserva 1 foco."
   ]
 })
 
@@ -368,7 +368,7 @@ export function classDefense({
     if(id==='assassin'&&state.assassinSmokeReady){n=Math.max(1,Math.round(n*.85));state.assassinSmokeReady=false}
     if(id==='archer'&&state.archerBraceReady){n=Math.max(1,Math.round(n*.88));state.archerBraceReady=false}
     if(id==='berserker'&&ratio<.40)state.berserkerRevengeReady=true
-    if(id==='monk'&&state.monkGuardReady){n=Math.max(1,Math.round(n*.80));state.monkGuardReady=false}
+    if(id==='monk'&&state.monkGuardReady){n=Math.max(1,Math.round(n*.76));state.monkGuardReady=false}
     if(id==='druid'&&state.druidRootsReady){n=Math.max(1,Math.round(n*.88));state.druidRootsReady=false}
     if(id==='samurai'&&state.samuraiGuardReady){n=Math.max(1,Math.round(n*.88));state.samuraiGuardReady=false}
   }
@@ -508,7 +508,7 @@ export function classAttack({
         n=Math.round(n*(1+.01*Number(state.berserkerFrenzy||0)))
       }
     }
-    if(id==='monk'&&stage>=3&&index%8===0)
+    if(id==='monk'&&stage>=3&&index%6===0)
       state.monkChi=Math.min(2,Number(state.monkChi||0)+1)
     if(id==='monk'&&stage>=2&&state.counterReady){
       n=Math.round(n*(stage>=5?1.35:1.12));state.counterReady=false
@@ -524,10 +524,10 @@ export function classAttack({
       if(critical){
         const focus=Math.max(0,Math.min(4,Number(state.samuraiFocus||0)))
         if(focus){
-          n=Math.round(n*(1+(stage>=5&&focus===4?.30:.04*focus)))
+          n=Math.round(n*(1+(stage>=5&&focus>=3?.30:.04*focus)))
           if(stage>=4)state.samuraiGuardReady=true
         }
-        state.samuraiFocus=stage>=5&&focus===4?1:0
+        state.samuraiFocus=stage>=5&&focus>=3?1:0
       }else state.samuraiFocus=Math.min(4,Number(state.samuraiFocus||0)+1)
     }
   }
@@ -551,7 +551,7 @@ export function classAttack({
     heal=Math.min(Math.floor(maxHp*.03),Math.max(0,maxHp-hp))
   }
   if(id==='monk'&&stage>=3&&Number(state.monkChi||0)>0&&hp>0&&maxHp>0&&hp<maxHp){
-    heal=Math.min(Math.floor(maxHp*(stage>=5?.03:.02)*Number(state.monkChi)),Math.max(0,maxHp-hp))
+    heal=Math.min(Math.floor(maxHp*(stage>=5?.035:.0225)*Number(state.monkChi)),Math.max(0,maxHp-hp))
     state.monkChi=0
   }
   return {damage:Math.max(1,n),heal:Math.max(0,heal),proc,lastProcAttack,awakeningState:state}

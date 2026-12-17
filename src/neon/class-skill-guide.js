@@ -31,7 +31,7 @@ const PVP={
   '+1% de bônus de técnica no ataque.',
   'Flecha Perfurante: +8% dano a cada 6 ataques.',
   'Cada ataque ganha uma marca, até 3; crítico consome marcas para +2% por marca.',
-  'Ao consumir 3 marcas prepara guarda; não há redução adicional por essa guarda no motor PvP atual.',
+  'Ao consumir 3 marcas prepara guarda; reduz o próximo golpe em 8 p.p.',
   'No sexto ataque, com 3 marcas ainda disponíveis, Flecha Celestial consome as marcas para +13% dano.'
  ],
  paladin:[
@@ -39,7 +39,7 @@ const PVP={
   'Julgamento Divino: +5% dano a cada 4 ataques.',
   'Égide Celestial: a cada 4 ataques abaixo de 50% HP, cria escudo de 1,5% HP máximo.',
   'Aura Consagrada: +1 p.p. de redução de dano recebido.',
-  'Intervenção Divina: uma vez no duelo, ao receber golpe fatal, limita o golpe para preservar pelo menos 5% HP máximo se já tiver essa vida.'
+  'Intervenção Divina: uma vez no duelo, quando o golpe continua fatal após escudo e reduções, limita o golpe para preservar pelo menos 5% HP máximo se já tiver essa vida.'
  ],
  berserker:[
   'Fúria Controlada: +1% dano de técnica abaixo de 45% HP.',
@@ -51,9 +51,9 @@ const PVP={
  monk:[
   'Reflexos Aperfeiçoados: esquiva da classe sobe de 3% para 4%.',
   'Após esquivar, próximo ataque +10% dano (exibido como Punho Celestial).',
-  'Esquiva ou cada 8 ataques gera Chi, até 2 cargas; abaixo de 90% HP consome cargas e cura 1,5% HP máximo por carga.',
-  'Após esquivar, Defesa Fluida reduz próximo golpe em 8 p.p.',
-  'Punho Celestial: contra-ataque sobe a +18%; Chi cura 2% HP máximo por carga.'
+  'Esquiva ou cada 7 ataques gera Chi, até 2 cargas; abaixo de 90% HP consome cargas e cura 1,8% HP máximo por carga.',
+  'Após esquivar, Defesa Fluida reduz próximo golpe em 12 p.p.',
+  'Punho Celestial: contra-ataque sobe a +18%; Chi cura 2,5% HP máximo por carga.'
  ],
  necromancer:[
   'Drenagem de Almas: a cada 4 ataques, cura 5% do dano-base da classe, limitada a 3% HP máximo.',
@@ -74,7 +74,7 @@ const PVP={
   '+1 p.p. de chance crítica adicional.',
   'Postura Iai: não-críticos acumulam até 3 focos; crítico consome focos para +2,8% dano por foco. Golpe normal com 3 focos usa parte deles para +3%.',
   'Crítico focado prepara Parada Perfeita: próximo golpe recebido tem 8 p.p. de redução adicional.',
-  'Corte da Lua: crítico com 3 focos concede +15% dano, em vez de +8,4%, e consome os focos.'
+  'Corte da Lua: crítico com pelo menos 2 focos concede +15% dano, e consome os focos.'
  ]
 }
 const stageOf=n=>Math.max(0,Math.min(5,Math.trunc(Number(n)||0)))

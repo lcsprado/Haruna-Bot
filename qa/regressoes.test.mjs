@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {classPvpAttack,classPvpDefense} from '../src/neon/pvp-class-powers.js'
+import {classDefense} from '../src/neon/game-catalog.js'
+import {V2_PVP_ROLES} from '../src/neon/reboot-combat-progression.js'
+const defense={maxHp:4000,hp:500,roll:.99,awakeningStage:5,applied:true}
+test('Intervenção preserva a carga após mitigação, escudo e defesa do pet',()=>{
+ const args={...defense,classId:'paladin',damage:650,awakeningState:{shield:100},postDefenseReduction:.18}
+ const result=classPvpDefense(args)
+ assert.ok(!result.awakeningState.miracle)
+ assert.equal(result.shieldAbsorbed,100)
+})
+test('Intervenção protege golpe letal e roda uma vez',()=>{
+ const args={...defense,classId:'paladin',damage:2000}
+ const result=classPvpDefense(args)
+ assert.equal(result.technique,'Intervenção Divina')
+ assert.ok(result.damage<args.hp)
+ assert.equal(classPvpDefense({...args,awakeningState:result.awakeningState}).technique,null)
+})
+test('guarda do Arqueiro consome somente no impacto válido',()=>{
+ const args={...defense,classId:'archer',awakeningStage:4,damage:1000}
+ const unguarded=classPvpDefense(args)
+ const guarded=classPvpDefense({...args,awakeningState:{guard:true}})
+ assert.equal(guarded.damage,unguarded.damage-80)
+ assert.equal(guarded.awakeningState.guard,false)
+ assert.equal(classPvpDefense({...args,damage:0,awakeningState:{guard:true}}).awakeningState.guard,true)
+})
+test('esquiva do pet não altera estado de classe em PvP, Raid ou Boss',()=>{
+ const args={...defense,classId:'monk',roll:.035,damage:0,awakeningState:{guard:true,chi:1}}
+ for(const result of [classPvpDefense(args),...['raid','boss'].map(context=>classDefense({...args,context}))]){
+  assert.equal(result.dodged,false)
+  assert.deepEqual(result.awakeningState,args.awakeningState)
+ }
+ assert.equal(classPvpDefense({...args,damage:900}).awakeningState.counter,true)
+})
+test('desempate usa sorteio somente com velocidades iguais',()=>{
+ const code=fs.readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8')
+ const expr=code.match(/^let first=(.*)$/m)[1]
+ const choose=new Function('A','B','Math','return '+expr)
+ const a={spd:80},b={spd:80}
+ assert.equal(choose(a,b,{random:()=>.1}),a)
+ assert.equal(choose(a,b,{random:()=>.9}),b)
+ assert.equal(choose(a,{spd:79},{random:()=>assert.fail('sorteio indevido')}),a)
+})
+test('orçamento, foco e Chi correspondem ao candidato',()=>{
+ assert.deepEqual(V2_PVP_ROLES.necromancer,{attack:.11,defense:.08})
+ const args={damage:1000,roll:.99,hp:2500,maxHp:4000,awakeningStage:5,applied:true}
+ assert.ok(classPvpAttack({...args,classId:'samurai',critical:true,attackIndex:3,awakeningState:{focus:2}}).techniques.includes('Corte da Lua'))
+ assert.equal(classPvpAttack({...args,classId:'monk',attackIndex:7}).heal,100)
+})

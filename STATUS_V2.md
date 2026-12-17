@@ -1,4 +1,7 @@
 # Alpha Bot — STATUS_V2
+
+## 16/12 — Candidato de habilidades em QA
+- Base oficial 4ba547e9 (Render #558, 77ad2d22). Intervenção, guarda, esquiva de pet e desempate corrigidos no candidato. Necromante, Samurai e Monge ajustados. Seis regressões locais aprovadas e matriz PvP offline em oito níveis. Cruzamento com #557 apenas em QA; integração de PostgreSQL e fluxos WhatsApp/Web pendente. Rascunho sem autorização de deploy.
 Atualização: 30/11/2026 (horário de Brasília). Retrato verificável, não autorização de mudança. A V2 está em produção; o status de preparação de 18/11 foi arquivado em [docs/STATUS_V2-pre-lancamento-20261118.md](docs/STATUS_V2-pre-lancamento-20261118.md).
 
 ## 16/12 — PR #558 live no Render oficial

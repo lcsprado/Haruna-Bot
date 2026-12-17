@@ -122,9 +122,9 @@ export function classPvpAttack({
   }else if(id==='monk'){
     if(stage>=2&&state.counter){bonus+=stage>=5?.18:.10;state.counter=false;trigger('Punho Celestial')}
     if(stage>=3){
-      if(index%8===0)state.chi=Math.min(2,Number(state.chi||0)+1)
+      if(index%7===0)state.chi=Math.min(2,Number(state.chi||0)+1)
       if(state.chi>0&&ratio<.9){
-        heal=Math.max(heal,Math.floor(maxHp*(stage>=5?.02:.015)*state.chi))
+        heal=Math.max(heal,Math.floor(maxHp*(stage>=5?.025:.018)*state.chi))
         state.chi=0;trigger(technique||'Chi Vital')
       }
     }
@@ -152,9 +152,9 @@ export function classPvpAttack({
     if(critical){if(stage>=1){bonus+=.02;if(v2)trigger('Lâmina Aperfeiçoada')}
       if(stage>=3&&state.focus>0){
         const count=Number(state.focus)
-        bonus+=stage>=5&&count>=3?.15:.028*count
+        bonus+=stage>=5&&count>=2?.15:.028*count
         if(stage>=4)state.parry=true
-        trigger(stage>=5&&count>=3?'Corte da Lua':'Postura Iai')
+        trigger(stage>=5&&count>=2?'Corte da Lua':'Postura Iai')
       }
       state.focus=0
     }else if(stage>=3){
@@ -175,7 +175,7 @@ export function classPvpAttack({
 
 export function classPvpDefense({
   classId,applied=true,damage=0,roll=Math.random(),hp=1,maxHp=1,
-  awakeningStage=0,awakeningState={}
+  awakeningStage=0,awakeningState={},postDefenseReduction=0
 }={}){
   const id=String(classId||'').toLowerCase(),stage=stageOf(applied,awakeningStage)
   const state={...(awakeningState||{})},incoming=rounded(damage)
@@ -183,6 +183,7 @@ export function classPvpDefense({
   const base=classDefense({classId:id,applied,damage:incoming,roll,
     hp,maxHp,awakeningStage:0,context:'pvp'})
   let n=base.damage,healAfter=0,technique=null,shieldAbsorbed=0
+  if(!incoming)return {damage:0,dodged:false,awakeningState:state,blocked:0,shieldAbsorbed:0,healAfter:0,technique:null}
   const monkAwakenedDodge=id==='monk'&&stage>=1&&!base.dodged&&roll>=.03&&roll<.04
   if(base.dodged||monkAwakenedDodge){
     if(id==='monk'&&stage>=2){state.counter=true
@@ -205,15 +206,12 @@ export function classPvpDefense({
     reduction+=.06;state.smoke=false;technique='Passo Fantasma'
   }else if(id==='paladin'){
     if(stage>=4)reduction+=.01
-    if(stage>=5&&!state.miracle&&n>=hp&&hp>0){
-      state.miracle=true
-      n=Math.max(0,Math.floor(Number(hp)-Math.ceil(maxHp*.05)))
-      technique='Intervenção Divina'
-    }
   }else if(id==='berserker'&&stage>=4&&ratio<(classesOnlyRebootEnabled()?.45:.4)&&incoming>0){
     state.retaliation=true;technique='Retaliação Sangrenta'
+  }else if(id==='archer'&&stage>=4&&state.guard){
+    reduction+=.08;state.guard=false;technique='Guarda do Arqueiro'
   }else if(id==='monk'&&stage>=4&&state.guard){
-    reduction+=.08;state.guard=false;technique='Defesa Fluida'
+    reduction+=.12;state.guard=false;technique='Defesa Fluida'
   }else if(id==='druid'){
     if(stage>=2&&ratio<.6)reduction+=.02
     if(stage>=4&&state.roots){reduction+=.08;state.roots=false;technique='Raízes Antigas'}
@@ -227,6 +225,11 @@ export function classPvpDefense({
     state.shield=Math.max(0,Number(state.shield)-shieldAbsorbed)
     if(id==='druid'&&stage>=4&&state.shield===0&&shieldAbsorbed>0)state.roots=true
     if(shieldAbsorbed>0)technique=technique||'Escudo de Despertar'
+  }
+  if(id==='paladin'&&stage>=5&&!state.miracle&&hp>0&&Math.round(n*(1-clamp(postDefenseReduction,0,1)))>=hp){
+    state.miracle=true
+    n=Math.max(0,hp-Math.ceil(maxHp*.05))
+    technique='Intervenção Divina'
   }
   return {damage:n,dodged:false,awakeningState:state,blocked:incoming-n,
     shieldAbsorbed,healAfter,technique}

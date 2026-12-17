@@ -1,4 +1,7 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
+
+## 16/12 — Candidato de habilidades em QA
+- Base oficial 4ba547e9 (Render #558, 77ad2d22). Intervenção, guarda, esquiva de pet e desempate corrigidos no candidato. Necromante, Samurai e Monge ajustados. Seis regressões locais aprovadas e matriz PvP offline em oito níveis. Cruzamento com #557 apenas em QA; integração de PostgreSQL e fluxos WhatsApp/Web pendente. Rascunho sem autorização de deploy.
 Atualizado 30/11/2026. Leia com AGENTS.md, STATUS_V2.md e CHANGELOG.md. Este arquivo é operacional, não autorização implícita.
 
 ## 16/12 — PR #558 live no Render oficial
