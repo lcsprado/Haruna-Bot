@@ -24,6 +24,7 @@ jobs:
           --health-retries 15
     env:
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_COMBAT_BALANCE_TEST_DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
       ALPHA_REBOOT_MODE: classes_only
       ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
       ALPHA_V2_TEN_CLASS_QA: candidate-d

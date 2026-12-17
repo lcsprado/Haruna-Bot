@@ -46,6 +46,8 @@ test('desempate usa sorteio somente com velocidades iguais',()=>{
 test('orçamento, foco e Chi correspondem ao candidato',()=>{
  assert.deepEqual(V2_PVP_ROLES.necromancer,{attack:.11,defense:.08})
  const args={damage:1000,roll:.99,hp:2500,maxHp:4000,awakeningStage:5,applied:true}
- assert.ok(classPvpAttack({...args,classId:'samurai',critical:true,attackIndex:3,awakeningState:{focus:2}}).techniques.includes('Corte da Lua'))
+ const lunar=classPvpAttack({...args,classId:'samurai',critical:true,attackIndex:3,awakeningState:{focus:2}})
+ assert.equal(lunar.technique,'Corte da Lua')
+ assert.equal(lunar.awakeningState.focus,0)
  assert.equal(classPvpAttack({...args,classId:'monk',attackIndex:7}).heal,100)
 })
