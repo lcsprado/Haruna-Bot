@@ -126,7 +126,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        variant: [production, current, retire, budget-a, budget-b, budget-c, budget-d, budget-e]
+        variant: [skill-f, skill-g, skill-h, skill-i, skill-j, skill-k]
     env:
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
       ALPHA_REBOOT_MODE: classes_only
