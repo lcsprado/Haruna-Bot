@@ -51,3 +51,12 @@ test('orçamento, foco e Chi correspondem ao candidato',()=>{
  assert.equal(lunar.awakeningState.focus,0)
  assert.equal(classPvpAttack({...args,classId:'monk',attackIndex:7}).heal,100)
 })
+
+test('Intervenção com pet preserva a mesma reserva de HP, sem proteção duplicada',()=>{
+ const hp=800,maxHp=4000,pet=.2
+ const result=classPvpDefense({...defense,classId:'paladin',damage:2000,hp,maxHp,postDefenseReduction:pet})
+ assert.equal(result.technique,'Intervenção Divina')
+ assert.equal(hp-Math.round(result.damage*(1-pet)),200)
+ const low=classPvpDefense({...defense,classId:'paladin',damage:2000,hp:20,maxHp,postDefenseReduction:pet})
+ assert.equal(low.damage,0)
+})

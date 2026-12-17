@@ -1,5 +1,8 @@
 # CHANGELOG — Alpha Bot
 
+## 16/12 — #559: calibração e integração ampliada
+- Autorizada continuidade até candidato pronto, sem publicação. Base oficial 4ba547e9, produção Render #558 77ad2d22 reconfirmada. CI anterior 9360b9cc: 1.953 testes, 1.920 aprovados, 2 falhas de equilíbrio novas, 31 skips. Corrigida a duplicação de mitigação do pet na reserva de HP da Intervenção; novo teste exige 5% de reserva quando aplicável. Mantidos critérios das regressões. Adicionado ensaio offline de 14 variantes de orçamento Necromante/Paladino, preservando arquivos e testando gates existentes, e job de integração real com as dez classes em PostgreSQL descartável, sem credenciais produtivas. Sem merge, deploy, escrita produtiva ou integração #557. Resultados do novo CI pendentes; valores de orçamento ainda não escolhidos.
+
 ## 16/12 — PR #559: regressões focadas e duelo PostgreSQL aprovados
 - SHA de código/testes 9360b9cc0b3d3d4e90e1cd646cd9b28b253d78d6. Run 49942022297, job 153932217251: 7/7 aprovados, 0 falhas, 0 skips, incluindo duelo persistido no PostgreSQL 16 descartável. Admin level preserves awakenings run 49942032642 success. CI PR observado: 46 success, 1 skipped, 1 em andamento (comparação integral 49942032828). Não relaxamos os critérios de equilíbrio. Permanecem bloqueados o parecer final e publicação até investigar regressões de equilíbrio, confirmar a suíte integral, validar WA/Web, PvE real e sobreposição #557. Nenhum novo ajuste de habilidade, merge, deploy ou escrita no banco produtivo. Work não utilizado. Registro documental não implica que o commit documental posterior tenha sido testado.
 

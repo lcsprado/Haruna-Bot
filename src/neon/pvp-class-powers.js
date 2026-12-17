@@ -228,7 +228,9 @@ export function classPvpDefense({
   }
   if(id==='paladin'&&stage>=5&&!state.miracle&&hp>0&&Math.round(n*(1-clamp(postDefenseReduction,0,1)))>=hp){
     state.miracle=true
-    n=Math.max(0,hp-Math.ceil(maxHp*.05))
+    const targetDamage=Math.max(0,hp-Math.ceil(maxHp*.05))
+    // Pet mitigation is applied downstream; do not multiply the protection twice.
+    n=Math.min(n,Math.round(targetDamage/(1-clamp(postDefenseReduction,0,1))))
     technique='Intervenção Divina'
   }
   return {damage:n,dodged:false,awakeningState:state,blocked:incoming-n,

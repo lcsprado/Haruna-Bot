@@ -39,3 +39,48 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
       - run: node --test qa/regressoes.test.mjs qa/duelo-postgres.test.mjs
+  calibration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node qa/calibrar-quatro-classes.mjs
+  real-combat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa_only
+          POSTGRES_DB: alpha_reboot_ci
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U qa -d alpha_reboot_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_V2_TEST_DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_REBOOT_MODE: classes_only
+      ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      ALPHA_V2_TEN_CLASS_QA: candidate-d
+      ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+      RAID_LOTE_V1_ENABLED: 'false'
+      ALPHA_RUNTIME: whatsapp-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: node --test test/reboot-postgres-real-combat.integration.test.mjs
