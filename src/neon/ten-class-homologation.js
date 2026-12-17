@@ -827,6 +827,11 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled
  // Keep the early existing Paladin/Druid counter, taper it as natural stats
  // and the corrected D5 intervention become dominant. No new matchup keys.
  if(profile==='targeted-p'){
+  // F5: early D0 Mage counter, taper by Lv50; no awakening mismatch or PvE effect.
+  if(stage===0&&key==='mage:necromancer'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return .02*Math.max(0,Math.min(1,(50-Math.min(...levels))/25));
+  }
   if((stage===0&&key==='necromancer:mage')||(stage===2&&key==='druid:warrior')||(stage===5&&key==='monk:berserker'))return 0;
   if(stage===5&&key==='paladin:druid'){
    const levels=[Number(from.generalLevel),Number(to.generalLevel)];

@@ -349,8 +349,15 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.equal((await request('POST',root+'/auth/register',{code:codeA.code,password:passwordA})).status,400)
     assert.equal((await request('POST',root+'/auth/register',{code:codeB.code,password:passwordB})).status,200)
     assert.equal((await request('POST',root+'/auth/login',{phone:phoneB,password:passwordA})).status,400)
+    const rateScopes=phone=>[webTokenHash('web-auth-v1:phone:'+phone),webTokenHash('web-auth-v1:phone:'+phone+':127.0.0.1')]
+    const countRateScopes=async phone=>Number((await db.query('SELECT count(*) AS n FROM web_auth_rate_limits WHERE scope_hash=ANY($1::text[])',[rateScopes(phone)])).rows[0].n)
+    assert.equal(await countRateScopes(phoneB),2)
+    assert.equal((await request('POST',root+'/auth/login',{phone:phoneA,password:passwordB})).status,400)
+    assert.equal(await countRateScopes(phoneA),2)
     const login=await request('POST',root+'/auth/login',{phone:phoneA,password:passwordA,jid:jids[1]})
     assert.equal(login.status,200)
+    assert.equal(await countRateScopes(phoneA),0)
+    assert.equal(await countRateScopes(phoneB),2)
     const token=login.body.token
     const session=(await db.query('SELECT jid,auth_method FROM web_sessions WHERE token_hash=$1',[webTokenHash(token)])).rows[0]
     assert.equal(session.jid,jids[0])

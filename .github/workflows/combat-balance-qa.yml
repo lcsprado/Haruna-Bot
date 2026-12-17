@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --legacy-peer-deps
-      - run: node --test qa/regressoes.test.mjs qa/duelo-postgres.test.mjs
+      - run: node --test qa/regressoes.test.mjs qa/duelo-postgres.test.mjs test/web-password-accounts-isolation.test.mjs
   real-combat:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [98173117, 17531671, 41687091]
+        seed: [98173117, 17531671, 41687091, 60281347]
     env:
       ALPHA_BALANCE_HOLDOUT_SEED: ${{ matrix.seed }}
       DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci

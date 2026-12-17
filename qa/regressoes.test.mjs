@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {classPvpAttack,classPvpDefense,pvpAwakeningRole} from '../src/neon/pvp-class-powers.js'
 import {classesOnlyRebootEnabled} from '../src/neon/reboot-classes-policy.js'
-import {tenClassRuntimeEnabled,tenClassD5ResidualCorrection} from '../src/neon/ten-class-homologation.js'
+import {tenClassRuntimeEnabled,tenClassD5ResidualCorrection,tenClassMatchupCorrection} from '../src/neon/ten-class-homologation.js'
 import {classDefense} from '../src/neon/game-catalog.js'
 import {V2_PVP_ROLES} from '../src/neon/reboot-combat-progression.js'
 const defense={maxHp:4000,hp:500,roll:.99,awakeningStage:5,applied:true}
@@ -92,4 +92,18 @@ test('curvas D5 são limitadas, simétricas, sem efeito em heróis ou estágios 
  assert.equal(correction({...f('paladin'),classApplied:false},f('archer')),0);
  assert.equal(correction(f('paladin',99),f('archer')),0);
  assert.equal(correction(f('paladin'),f('monk')),0);
+})
+
+
+test('F5 D0 Mago/Necromante: ajuste limitado ao começo da progressão',()=>{
+ const f=(classId,generalLevel=25,awakeningStage=0)=>({classId,generalLevel,awakeningStage,classApplied:true});
+ const m=f('mage'),n=f('necromancer');
+ if(!tenClassRuntimeEnabled())return assert.equal(tenClassMatchupCorrection(m,n,false),0);
+ assert.equal(tenClassMatchupCorrection(m,n),.02);
+ assert.equal(tenClassMatchupCorrection(n,m),0);
+ assert.equal(tenClassMatchupCorrection(f('mage',50),f('necromancer',50)),0);
+ assert.equal(tenClassMatchupCorrection({...m,heroId:'hero'},n),0);
+ assert.equal(tenClassMatchupCorrection({...m,classApplied:false},n),0);
+ assert.equal(tenClassMatchupCorrection(m,n,false),0);
+ assert.equal(tenClassMatchupCorrection(f('mage',25,1),n),0);
 })
