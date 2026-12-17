@@ -147,3 +147,24 @@ jobs:
       - run: |
           git show 21a359f62226ae8f9c017705e4f116168f6d3a9a:src/neon/dodge-build-qa.js > qa/dodge-build-reference.mjs
           node qa/dodge-cross.mjs
+  pair-calibration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['paladin:archer','paladin:druid','necromancer:archer','archer:assassin','paladin:necromancer','mage:archer','necromancer:berserker']
+    env:
+      DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
+      ALPHA_REBOOT_MODE: classes_only
+      ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      ALPHA_V2_TEN_CLASS_QA: candidate-d
+      ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node qa/calibrar-confrontos-d5.mjs "${{ matrix.pair }}"
