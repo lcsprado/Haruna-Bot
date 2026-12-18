@@ -1,3 +1,4 @@
+import {dodgeRuntimeDefense} from './dodge-build-runtime.js'
 // PvP Awakening: bounded adaptations of the existing Boss/Raid class skills.
 // Isolated from classAttack/classDefense so PvE tuning cannot accidentally change.
 // All state lives inside ONE duel; no progression, consumables or DB changes.
@@ -199,23 +200,25 @@ export function classPvpAttack({
 
 export function classPvpDefense({
   classId,applied=true,damage=0,roll=Math.random(),hp=1,maxHp=1,
-  awakeningStage=0,awakeningState={},postDefenseReduction=0
+  awakeningStage=0,awakeningState={},postDefenseReduction=0,equipmentDodge=0,petDodge=0
 }={}){
   const id=String(classId||'').toLowerCase(),stage=stageOf(applied,awakeningStage)
   const state={...(awakeningState||{})},incoming=rounded(damage)
+  const extra=dodgeRuntimeDefense({classId:id,applied,stage,context:'pvp',petDodge,equipmentDodge})
   // Existing class passives remain active even without awakening.
   const base=classDefense({classId:id,applied,damage:incoming,roll,
     hp,maxHp,awakeningStage:0,context:'pvp'})
   let n=base.damage,healAfter=0,technique=null,shieldAbsorbed=0
   if(!incoming)return {damage:0,dodged:false,awakeningState:state,blocked:0,shieldAbsorbed:0,healAfter:0,technique:null}
   const monkAwakenedDodge=id==='monk'&&stage>=1&&!base.dodged&&roll>=.03&&roll<.04
-  if(base.dodged||monkAwakenedDodge){
+  const equipmentDodged=Boolean(extra&&incoming>0&&roll>=extra.own&&roll<extra.threshold)
+  if(base.dodged||monkAwakenedDodge||equipmentDodged){
     if(id==='monk'&&stage>=2){state.counter=true
-      if(stage>=3)state.chi=Math.min(2,Number(state.chi||0)+1)
-      if(stage>=4)state.guard=true
+      if(!equipmentDodged&&stage>=3)state.chi=Math.min(2,Number(state.chi||0)+1)
+      if(!equipmentDodged&&stage>=4)state.guard=true
     }
     return {...base,damage:0,dodged:true,awakeningState:state,blocked:incoming,shieldAbsorbed:0,
-      healAfter:0,technique:stage>=2?'Reflexos Supremos':null}
+      healAfter:0,dodgeSource:equipmentDodged?'equipment':'class',technique:equipmentDodged?'Esquiva de equipamento':id==='monk'&&stage>=2?'Reflexos Supremos':null}
   }
   const ratio=clamp(Number(hp)/Math.max(1,Number(maxHp)||1),0,1)
   let reduction=pvpAwakeningRole(id,stage).defense

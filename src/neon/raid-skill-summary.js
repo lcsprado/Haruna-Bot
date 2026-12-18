@@ -72,7 +72,8 @@ export function raidDefenseSkillEvents({heroId=null,classId='',classApplied=fals
   previousState={},result={}}={}){
   if(heroId||!classApplied)return []
   const stage=safeNumber(awakeningStage),id=String(classId||''),prev=previousState||{},after=result.awakeningState||{},events=[]
-  if(id==='monk'&&result.dodged)events.push('Reflexos Supremos')
+  if(result.dodged&&result.dodgeSource==='equipment')events.push('Esquiva de equipamento')
+  else if(id==='monk'&&result.dodged)events.push('Reflexos Supremos')
   if(id==='paladin'&&stage>=5&&!prev.paladinMiracleUsed&&after.paladinMiracleUsed)events.push('Intervenção Divina')
   if(id==='warrior'&&stage>=4&&Number(after.warriorBlocks||0)>0&&Number(after.warriorBlocks)%5===0)
     events.push('Aparar de Ferro')

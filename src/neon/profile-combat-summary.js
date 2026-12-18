@@ -11,7 +11,7 @@ export function formatProfileCombatBonuses({
   enchantParts=[],hasEnchantedDamage=false,reserveActive=false,
   petStatus=null,recoveredRaidDamagePct=0,recoveredBossDamagePct=0,
   classEffect='',petHpPvePct=0,petHpPvpPct=0,
-  combatMaxHpPve=0,combatMaxHpPvp=0,vitalSynergy=false
+  combatMaxHpPve=0,combatMaxHpPvp=0,vitalSynergy=false,equipmentDodgePct=0
 }={}){
   const rows=['⚔️ *BÔNUS DE COMBATE*']
   if(same(raidDamagePct,bossDamagePct)){
@@ -42,6 +42,7 @@ export function formatProfileCombatBonuses({
   }
   if(vitalSynergy)rows.push('🧬 Vínculo Vital ativo: -2% dano recebido no PvE, -1% no PvP e Coração Eterno (cura 1 vez por combate).')
 
+  if(positive(equipmentDodgePct))rows.push('🌀 Esquiva dos itens: *+'+fmt(equipmentDodgePct)+'%* (bruta; teto de itens 8% PvP/15% PvE)')
   if(enchantParts.length){
     rows.push('✨ Encantamentos: '+enchantParts.join(' • ')+(hasEnchantedDamage?' (dano já incluído no total PvE)':''))
   }
