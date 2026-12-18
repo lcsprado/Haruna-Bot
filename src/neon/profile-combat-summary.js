@@ -1,6 +1,12 @@
 // Apenas apresentação. Os percentuais vêm dos cálculos de cada modo de combate.
 const n=value=>Number.isFinite(Number(value))?Number(value):0
-const fmt=value=>n(value).toLocaleString('pt-BR',{maximumFractionDigits:1})
+// Truncamento exclusivamente visual; tolerância para ruído de ponto flutuante.
+export const profileInteger=value=>{
+  const x=n(value), nearest=Math.round(x)
+  return String(Math.abs(x-nearest)<1e-9?nearest:Math.trunc(x))
+}
+export const profilePercent=value=>n(value)>0&&n(value)<1-1e-9?'<1':profileInteger(value)
+const fmt=profilePercent
 const positive=value=>n(value)>0.000000001
 const same=(a,b)=>Math.abs(n(a)-n(b))<1e-9
 
@@ -47,8 +53,8 @@ export function formatProfileCombatBonuses({
     rows.push('✨ Encantamentos: '+enchantParts.join(' • ')+(hasEnchantedDamage?' (dano já incluído no total PvE)':''))
   }
   const speed=[]
-  if(positive(petSpeed))speed.push('pet +'+fmt(petSpeed))
-  if(positive(teamSpeed))speed.push('sinergia +'+fmt(teamSpeed))
+  if(positive(petSpeed))speed.push('pet +'+profileInteger(petSpeed))
+  if(positive(teamSpeed))speed.push('sinergia +'+profileInteger(teamSpeed))
   if(speed.length)rows.push('👢 VEL: '+speed.join(' • '))
 
   if(reserveActive)rows.push('🐾 Reserva apta contribuindo')

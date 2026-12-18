@@ -633,9 +633,9 @@ test('resumo de combate compacto mantém dano PvE separado do PvP e não repete 
     teamSpeed:8,petSpeed:0,
     enchantParts:['💥 +2 p.p. dano','🛡️ +5 DEF','👢 +2 VEL'],hasEnchantedDamage:true
   });
-  assert.match(text,/Dano Boss\/Raid: \*\+32,8%\*/);
-  assert.match(text,/CRIT: PvP \*36,9%\* • Boss \*45%\* • Raid \*49%\*/);
-  assert.match(text,/Pets no Boss\/Raid: \*\+23,7% dano\* \(já incluído acima\)/);
+  assert.match(text,/Dano Boss\/Raid: \*\+32%\*/);
+  assert.match(text,/CRIT: PvP \*36%\* • Boss \*45%\* • Raid \*49%\*/);
+  assert.match(text,/Pets no Boss\/Raid: \*\+23% dano\* \(já incluído acima\)/);
   assert.match(text,/Encantamentos: 💥 \+2 p\.p\. dano • 🛡️ \+5 DEF • 👢 \+2 VEL/);
   assert.match(text,/sinergia \+8/);
   assert.doesNotMatch(text,/Pet no PvP|Dano extra Raid|Dano extra Boss|0% esquiva|\+0% dano/);
@@ -643,8 +643,8 @@ test('resumo de combate compacto mantém dano PvE separado do PvP e não repete 
 });
 test('resumo separa Boss e Raid quando taxas reais diferem, mesmo que arredondamento seja igual',()=>{
   const text=formatProfileCombatBonuses({raidDamagePct:32.800001,bossDamagePct:32.8,pvpCritPct:30,raidCritPct:45,bossCritPct:40});
-  assert.match(text,/Dano Boss: \*\+32,8%\*/);
-  assert.match(text,/Dano Raid: \*\+32,8%\*/);
+  assert.match(text,/Dano Boss: \*\+32%\*/);
+  assert.match(text,/Dano Raid: \*\+32%\*/);
   assert.doesNotMatch(text,/Dano Boss\/Raid/);
 });
 test('resumo de combate preserva efeitos exclusivos de pet PvP sem injetar dano PvE',()=>{
@@ -656,7 +656,7 @@ test('resumo de combate preserva efeitos exclusivos de pet PvP sem injetar dano 
   assert.match(text,/Dano Boss: \*\+31%\*/);
   assert.match(text,/Dano Raid: \*\+28%\*/);
   assert.match(text,/Pets no Boss\/Raid: \*\+22% dano\*/);
-  assert.match(text,/Pet no PvP: 💥 \+1,2% dano • 🛡️ -0,9% recebido • 🌀 3% esquiva • 💚 4% HP a cada 5 ataques/);
+  assert.match(text,/Pet no PvP: 💥 \+1% dano • 🛡️ -<1% recebido • 🌀 3% esquiva • 💚 4% HP a cada 5 ataques/);
   assert.match(text,/VEL: pet \+3 • sinergia \+8/);
 });
 test('resumo preserva aviso de pet indisponível e o efeito condicional da classe',()=>{
@@ -669,9 +669,9 @@ test('resumo preserva aviso de pet indisponível e o efeito condicional da class
   assert.match(text,/Reserva apta contribuindo/);
   assert.match(text,/Julgamento Divino/);
 });
-test('!perfil utiliza somente o formatador visual; !status e combate não são afetados',()=>{
+test('!perfil e !status utilizam somente o formatador visual; combate não é afetado',()=>{
   const ui=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8');
-  assert.match(ui,/import \{formatProfileCombatBonuses\} from '\.\/profile-combat-summary\.js'/);
+  assert.match(ui,/import \{formatProfileCombatBonuses,profileInteger,profilePercent\} from '\.\/profile-combat-summary\.js'/);
   assert.match(ui,/const bonusSummary=formatProfileCombatBonuses\(\{/);
   assert.doesNotMatch(ui,/CONTRIBUIÇÃO DO PET NO PVP|DANO EXTRA RAID|DANO EXTRA BOSS/);
 });

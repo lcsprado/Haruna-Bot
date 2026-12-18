@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261217-dodge-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261218-profile-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261217-dodge-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261218-profile-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -807,6 +807,11 @@ const esc = value => String(value == null ? '' : value)
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money = value => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(Number(value||0));
 const num = value => Number(value||0).toLocaleString('pt-BR');
+const profileNum = value => {
+  const x=Number(value||0), nearest=Math.round(x);
+  return (Number.isFinite(x)?(Math.abs(x-nearest)<1e-9?nearest:Math.trunc(x)):0).toLocaleString('pt-BR');
+};
+const profilePct = value => Number(value)>0&&Number(value)<1-1e-9?'menos de 1%':profileNum(value)+'%';
 const statInt = value => num(Math.round(Number(value||0)));
 const pct = value => Math.max(0,Math.min(100,Number(value||0)));
 const rarityClass = r => 'rarity-' + String(r||'common').toLowerCase();
@@ -1463,7 +1468,7 @@ function renderHome(){
     '<div class="hero card">'+
     '<div><p class="eyebrow">CONTA REAL DO WHATSAPP</p><h2>'+esc(raw.push_name||'Jogador')+'</h2>'+
     '<p class="muted">Dados carregados diretamente do mesmo Neon usado pelo Alpha Bot.</p>'+
-    '<div class="home-hp"><div><span>❤️ HP</span><strong>'+num(hp)+'/'+num(hpMax)+'</strong></div><div class="progress"><span style="width:'+pct(hp/hpMax*100)+'%"></span></div></div>'+
+    '<div class="home-hp"><div><span>❤️ HP</span><strong>'+profileNum(hp)+'/'+profileNum(hpMax)+'</strong></div><div class="progress"><span style="width:'+pct(hp/hpMax*100)+'%"></span></div></div>'+
     '<div class="home-exp"><div><span>⭐ EXP</span><strong>'+num(raw.exp||0)+'/'+num(Math.max(1,Number(raw.exp_required??(Number(raw.level||1)*100))))+'</strong></div><div class="progress exp-progress"><span style="width:'+pct(Number(raw.exp||0)/Math.max(1,Number(raw.exp_required??(Number(raw.level||1)*100)))*100)+'%"></span></div></div>'+
     (raw.daily_xp?'<div class="home-exp"><div><span>📊 XP hoje • sem teto</span><strong>'+num(raw.daily_xp.used)+' XP</strong></div><small>Ganho atual: '+Math.round(Number(raw.daily_xp.rate)*100)+'% • 00h–05h59: 70% • 06h–23h59: 100% • RaidLote: 60% sem redução adicional. O contador informativo reinicia à meia-noite (Brasília).</small></div>':'')+
     '<div class="hero-actions"><button class="btn heal" data-player-heal '+(hp>=hpMax?'disabled':'')+'>'+(hp>=hpMax?'❤️ HP cheio':'❤️ Curar')+'</button><button class="btn primary" data-action="daily" '+(dailyDone?'disabled':'')+'>'+dailyText+'</button><button class="btn good" data-action="all">⚡ Rotina completa</button><button class="btn" data-action="work" '+(workRemain>0?'disabled':'')+' '+(workExpires?'data-work-cooldown="'+workExpires+'"':'')+'>'+workText+'</button><button class="btn" data-resync>↻ Sincronizar</button></div>'+
@@ -1473,9 +1478,9 @@ function renderHome(){
   resultPanel()+
   '<div class="grid stats">'+
     statCard('NÍVEL',num(raw.level),'EXP '+num(raw.exp))+
-    statCard('ATK',num(p.effective_atk||p.atk),'Base '+num(p.base_atk||p.atk))+
-    statCard('DEF',num(p.effective_def||p.def),'Base '+num(p.base_def||p.def))+
-    statCard(p.pvp_crit!=null?'CRÍTICO PvP':'CRÍTICO',new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(p.pvp_crit??p.effective_crit??0)*100)+'%','Sem bônus de pet • VEL '+num(p.effective_spd||p.spd))+
+    statCard('ATK',profileNum(p.effective_atk||p.atk),'Base '+profileNum(p.base_atk||p.atk))+
+    statCard('DEF',profileNum(p.effective_def||p.def),'Base '+profileNum(p.base_def||p.def))+
+    statCard(p.pvp_crit!=null?'CRÍTICO PvP':'CRÍTICO',profilePct(Number(p.pvp_crit??p.effective_crit??0)*100),'Sem bônus de pet • VEL '+profileNum(p.effective_spd||p.spd))+
   '</div>'+
   '<div class="section grid two">'+
     '<div class="card"><div class="section-title"><h3>Missões diárias</h3><small>'+ (Array.isArray(missions)?missions.length:(missions.missions||[]).length)+' missões</small></div>'+renderMissionList(missions)+'</div>'+
@@ -3453,11 +3458,11 @@ function renderProgression(){
     '</div>'+
     '<div class="section grid two">'+
       '<div class="card"><div class="section-title"><h3>Perfil RPG</h3><small>Mesmo stats do WhatsApp</small></div><div class="list">'+
-        '<div class="list-row"><span>❤️ HP</span><strong>'+num(p.effective_hp||p.hp)+' / '+num(p.effective_max_hp||p.max_hp)+'</strong></div>'+
-        '<div class="list-row"><span>⚔️ ATK</span><strong>'+num(p.effective_atk||p.atk)+'</strong></div>'+
-        '<div class="list-row"><span>🛡️ DEF</span><strong>'+num(p.effective_def||p.def)+'</strong></div>'+
-        '<div class="list-row"><span>💨 SPD</span><strong>'+num(p.effective_spd||p.spd)+'</strong></div>'+
-        '<div class="list-row"><span>⚡ CRIT PvP (sem pet)</span><strong>'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(p.pvp_crit??p.effective_crit??0)*100)+'%</strong></div>'+
+        '<div class="list-row"><span>❤️ HP</span><strong>'+profileNum(p.effective_hp||p.hp)+' / '+profileNum(p.effective_max_hp||p.max_hp)+'</strong></div>'+
+        '<div class="list-row"><span>⚔️ ATK</span><strong>'+profileNum(p.effective_atk||p.atk)+'</strong></div>'+
+        '<div class="list-row"><span>🛡️ DEF</span><strong>'+profileNum(p.effective_def||p.def)+'</strong></div>'+
+        '<div class="list-row"><span>💨 SPD</span><strong>'+profileNum(p.effective_spd||p.spd)+'</strong></div>'+
+        '<div class="list-row"><span>⚡ CRIT PvP (sem pet)</span><strong>'+profilePct(Number(p.pvp_crit??p.effective_crit??0)*100)+'</strong></div>'+
         '<div class="list-row"><span>🏆 Vitórias</span><strong>'+num(p.win||p.wins||0)+'</strong></div>'+
         '<div class="list-row"><span>💀 Derrotas</span><strong>'+num(p.loss||p.losses||0)+'</strong></div>'+
       '</div></div>'+
