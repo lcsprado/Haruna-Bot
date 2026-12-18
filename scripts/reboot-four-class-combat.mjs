@@ -22,7 +22,7 @@ function rng(seed){
  return ()=>{x=(x+0x6d2b79f5)>>>0;let y=Math.imul(x^(x>>>15),1|x);
  y^=y+Math.imul(y^(y>>>7),61|y);return ((y^(y>>>14))>>>0)/4294967296};
 }
-export function compileClassDuel(dbSource){
+export function compileClassDuel(dbSource,{matchupAdjustment=v2PvpMatchupAdjustment}={}){
  if(!classesOnlyRebootEnabled())throw Error('Execute a auditoria em classes_only.');
  const start=dbSource.indexOf('const log=[]\nconst unlimited=classesOnlyRebootEnabled()\nlet first=A.spd');
  const end=dbSource.indexOf('const roundCount=Math.max(A.attackIndex,B.attackIndex)',start);
@@ -30,13 +30,13 @@ export function compileClassDuel(dbSource){
  const body=dbSource.slice(start,end);
  if(!body.includes('classPvpAttack(')||!body.includes('classPvpDefense(')||!body.includes('(unlimited||round<=20)')||!body.includes('pvpFatigueDamage(')||
     /await\s|\.query\(|process\.|require\(|import\s|fetch\(/.test(body))throw Error('Trecho de combate não é puro ou mudou.');
- const deps={classPvpAttack,classPvpDefense,vitalPulseHeal,effectiveShieldedCritChance,shieldedCriticalMultiplier,pvpWinnerByHealth,pvpDefenseCoefficient,v2PvpMatchupAdjustment,pvpFatigueDamage,classesOnlyRebootEnabled};
+ const deps={classPvpAttack,classPvpDefense,vitalPulseHeal,effectiveShieldedCritChance,shieldedCriticalMultiplier,pvpWinnerByHealth,pvpDefenseCoefficient,v2PvpMatchupAdjustment:matchupAdjustment,pvpFatigueDamage,classesOnlyRebootEnabled};
  // Fonte local versionada, trecho sem I/O. A ramificação de herói nunca é executada.
  const duel=new Function(...Object.keys(deps),'A','B','Math',body+'\nif(A.hp>0&&B.hp>0)throw Error("Duelo V2 sem nocaute");return {winner:pvpWinnerByHealth(A,B,Math.random()).classId,ending:[A.hp,B.hp],rounds:Math.max(A.attackIndex,B.attackIndex)}');
  return (a,b,random)=>{const math=Object.create(Math);math.random=random;return duel(...Object.values(deps),a,b,math)};
 }
 export function buildClassFighter(id,level,stage,scenario,gearScale=1){
- if(!IDS.includes(id)||!(REBOOT_CLASS_IDS.length===10?Number.isInteger(level)&&level>=1&&level<=500:[...LEVELS,...ELIGIBLE_LEVELS].includes(level))||!SCENARIOS.includes(scenario))throw Error('Cenário inválido.');
+ if(!IDS.includes(id)||!(REBOOT_CLASS_IDS.length===10?Number.isInteger(level)&&level>=1&&level<=999:[...LEVELS,...ELIGIBLE_LEVELS].includes(level))||!SCENARIOS.includes(scenario))throw Error('Cenário inválido.');
  const c=PLAYER_CLASSES[id],g=classCombatGrowth(id,level);
  // Base inicial e crescimento geral lidos do esquema: HP+8/ATK+2/DEF+1/SPD+1.
  // Despertar concluído nos checkpoints é hipótese, não elegibilidade comprovada.

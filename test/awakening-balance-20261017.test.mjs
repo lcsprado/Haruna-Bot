@@ -27,12 +27,14 @@ test('Mago carrega mana a cada seis ataques sem depender de proc e descarrega na
 })
 
 test('Monge recebe Chi regular no III, com cura maior no V',()=>{
-  const stage2=attack('monk',2,8)
-  const stage3=attack('monk',3,8)
-  const stage5=attack('monk',5,8)
+  const stage2=attack('monk',2,6)
+  const stage3=attack('monk',3,6)
+  const stage5=attack('monk',5,6)
   assert.equal(stage2.heal,0)
-  assert.equal(stage3.heal,40)
-  assert.equal(stage5.heal,60)
+  assert.equal(attack('monk',3,5).heal,0)
+  assert.equal(attack('monk',5,8).heal,0)
+  assert.equal(stage3.heal,45)
+  assert.equal(stage5.heal,70)
   assert.equal(stage5.awakeningState.monkChi,0)
 })
 

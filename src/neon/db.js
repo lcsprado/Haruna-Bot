@@ -3681,7 +3681,7 @@ vitalPulseRate:Number(fighter.vitalPulseRate||0)
 const opening={attacker:snapshot(A),defender:snapshot(B)}
 const log=[]
 const unlimited=classesOnlyRebootEnabled()
-let first=A.spd>=B.spd?A:B
+let first=A.spd===B.spd?(Math.random()<.5?A:B):A.spd>B.spd?A:B
 let second=first===A?B:A
 const hit=(from,to)=>{
 from.attackIndex++
@@ -3720,7 +3720,7 @@ from.lastProcAttack=attack.lastProcAttack;
 const defenseRoll=Math.random();
 const defenseStateBefore=to.awakeningState;
 const heroDefenseStateBefore=to.heroState;
-const defenseArgs={classId:to.classId,applied:to.classApplied,damage:dodged?0:attack.damage,roll:defenseRoll,hp:to.hp,maxHp:to.maxHp,awakeningStage:to.awakeningStage,awakeningState:defenseStateBefore};
+const defenseArgs={classId:to.classId,applied:to.classApplied,damage:dodged?0:attack.damage,roll:defenseRoll,hp:to.hp,maxHp:to.maxHp,awakeningStage:to.awakeningStage,awakeningState:defenseStateBefore,postDefenseReduction:Number(to.petBonus?.defense||0)};
 const defense=to.heroId
   ?heroPvpDefense({heroId:to.heroId,damage:dodged?0:attack.damage,state:heroDefenseStateBefore,gear:to.heroGear})
   :classPvpDefense(defenseArgs);

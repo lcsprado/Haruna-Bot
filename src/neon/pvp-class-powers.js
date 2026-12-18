@@ -4,7 +4,7 @@
 import {classAttack,classDefense,classCritBonus} from './game-catalog.js'
 import {classesOnlyRebootEnabled} from './reboot-classes-policy.js'
 import {V2_PVP_ROLES,v2PvpDamageAdjustment} from './reboot-combat-progression.js'
-import {tenClassAssassinExecutionFallback} from './ten-class-homologation.js'
+import {tenClassAssassinExecutionFallback,tenClassRuntimeEnabled} from './ten-class-homologation.js'
 
 const stageOf=(applied,stage)=>applied?Math.max(0,Math.min(5,Math.floor(Number(stage)||0))):0
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,Number(v)||0))
@@ -20,6 +20,31 @@ export const PVP_AWAKENING_ROLES=Object.freeze(classesOnlyRebootEnabled()?V2_PVP
  monk:{attack:.10,defense:.12},necromancer:{attack:.18,defense:.10},
  druid:{attack:.08,defense:.17},samurai:{attack:.17,defense:.07}
 })
+// Keep stages I–IV and the four-class compatibility roster intact.
+// D5 ten-class candidate F3: small follow-up to the independent F2 holdout.
+// Role budgets are visible in !habilidades; no change to PvE or persistent stats.
+const tenClassPvp=classesOnlyRebootEnabled()&&tenClassRuntimeEnabled()
+const TEN_D5_ROLE=Object.freeze({
+  paladin:Object.freeze({attack:.075,defense:.105}),
+  druid:Object.freeze({attack:.09,defense:.125}),
+  archer:Object.freeze({attack:.16,defense:.085}),
+  assassin:Object.freeze({attack:.1275,defense:.06}),
+  monk:Object.freeze({attack:.10,defense:.09}),
+  mage:Object.freeze({attack:.15,defense:.075}),
+  berserker:Object.freeze({attack:.175,defense:.08})
+})
+export function archerGuardReduction(stage){
+ return tenClassPvp&&Number(stage)>=5?.12:.08
+}
+export function pvpAwakeningRole(classId,awakeningStage){
+  const id=String(classId||'').toLowerCase(),stage=stageOf(true,awakeningStage)
+  const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
+  if(classesOnlyRebootEnabled()&&stage===5){
+    if(tenClassPvp&&TEN_D5_ROLE[id])return {...TEN_D5_ROLE[id]}
+    if(id==='paladin')return {attack:role.attack,defense:Math.max(0,role.defense-.01)}
+  }
+  return {attack:Number(role.attack||0)*stage/5,defense:Number(role.defense||0)*stage/5}
+}
 const addShield=(s,maxHp,ratio)=>{
   if(Number(s.shieldsCreated||0)>=2)return
   const amount=Math.ceil(Math.max(1,Number(maxHp)||1)*ratio)
@@ -122,9 +147,9 @@ export function classPvpAttack({
   }else if(id==='monk'){
     if(stage>=2&&state.counter){bonus+=stage>=5?.18:.10;state.counter=false;trigger('Punho Celestial')}
     if(stage>=3){
-      if(index%8===0)state.chi=Math.min(2,Number(state.chi||0)+1)
+      if(index%7===0)state.chi=Math.min(2,Number(state.chi||0)+1)
       if(state.chi>0&&ratio<.9){
-        heal=Math.max(heal,Math.floor(maxHp*(stage>=5?.02:.015)*state.chi))
+        heal=Math.max(heal,Math.floor(maxHp*(stage>=5?.025:.018)*state.chi))
         state.chi=0;trigger(technique||'Chi Vital')
       }
     }
@@ -152,9 +177,9 @@ export function classPvpAttack({
     if(critical){if(stage>=1){bonus+=.02;if(v2)trigger('Lâmina Aperfeiçoada')}
       if(stage>=3&&state.focus>0){
         const count=Number(state.focus)
-        bonus+=stage>=5&&count>=3?.15:.028*count
+        bonus+=stage>=5&&count>=2?.15:.028*count
         if(stage>=4)state.parry=true
-        trigger(stage>=5&&count>=3?'Corte da Lua':'Postura Iai')
+        trigger(stage>=5&&count>=2?'Corte da Lua':'Postura Iai')
       }
       state.focus=0
     }else if(stage>=3){
@@ -165,8 +190,7 @@ export function classPvpAttack({
     }
   }
   // Additional PvP-only damage is bounded even when effects coincide.
-  const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
-  const roleBonus=Number(role.attack||0)*stage/5
+  const roleBonus=pvpAwakeningRole(id,stage).attack
   const result=v2PvpDamageAdjustment(Math.max(1,Math.round(base.damage*(1+clamp(bonus,0,.22))*(1+roleBonus))),id,stage,applied)
   return {damage:result,heal:Math.max(0,heal),proc:base.proc,
     lastProcAttack:base.lastProcAttack,awakeningState:state,technique,
@@ -175,7 +199,7 @@ export function classPvpAttack({
 
 export function classPvpDefense({
   classId,applied=true,damage=0,roll=Math.random(),hp=1,maxHp=1,
-  awakeningStage=0,awakeningState={}
+  awakeningStage=0,awakeningState={},postDefenseReduction=0
 }={}){
   const id=String(classId||'').toLowerCase(),stage=stageOf(applied,awakeningStage)
   const state={...(awakeningState||{})},incoming=rounded(damage)
@@ -183,6 +207,7 @@ export function classPvpDefense({
   const base=classDefense({classId:id,applied,damage:incoming,roll,
     hp,maxHp,awakeningStage:0,context:'pvp'})
   let n=base.damage,healAfter=0,technique=null,shieldAbsorbed=0
+  if(!incoming)return {damage:0,dodged:false,awakeningState:state,blocked:0,shieldAbsorbed:0,healAfter:0,technique:null}
   const monkAwakenedDodge=id==='monk'&&stage>=1&&!base.dodged&&roll>=.03&&roll<.04
   if(base.dodged||monkAwakenedDodge){
     if(id==='monk'&&stage>=2){state.counter=true
@@ -193,8 +218,7 @@ export function classPvpDefense({
       healAfter:0,technique:stage>=2?'Reflexos Supremos':null}
   }
   const ratio=clamp(Number(hp)/Math.max(1,Number(maxHp)||1),0,1)
-  const role=PVP_AWAKENING_ROLES[id]||{attack:0,defense:0}
-  let reduction=Number(role.defense||0)*stage/5
+  let reduction=pvpAwakeningRole(id,stage).defense
   if(id==='warrior'){
     if(stage>=2&&ratio<.5)reduction+=.01
     if(stage>=4){
@@ -205,15 +229,12 @@ export function classPvpDefense({
     reduction+=.06;state.smoke=false;technique='Passo Fantasma'
   }else if(id==='paladin'){
     if(stage>=4)reduction+=.01
-    if(stage>=5&&!state.miracle&&n>=hp&&hp>0){
-      state.miracle=true
-      n=Math.max(0,Math.floor(Number(hp)-Math.ceil(maxHp*.05)))
-      technique='Intervenção Divina'
-    }
   }else if(id==='berserker'&&stage>=4&&ratio<(classesOnlyRebootEnabled()?.45:.4)&&incoming>0){
     state.retaliation=true;technique='Retaliação Sangrenta'
+  }else if(id==='archer'&&stage>=4&&state.guard){
+    reduction+=archerGuardReduction(stage);state.guard=false;technique='Guarda do Arqueiro'
   }else if(id==='monk'&&stage>=4&&state.guard){
-    reduction+=.08;state.guard=false;technique='Defesa Fluida'
+    reduction+=.12;state.guard=false;technique='Defesa Fluida'
   }else if(id==='druid'){
     if(stage>=2&&ratio<.6)reduction+=.02
     if(stage>=4&&state.roots){reduction+=.08;state.roots=false;technique='Raízes Antigas'}
@@ -227,6 +248,13 @@ export function classPvpDefense({
     state.shield=Math.max(0,Number(state.shield)-shieldAbsorbed)
     if(id==='druid'&&stage>=4&&state.shield===0&&shieldAbsorbed>0)state.roots=true
     if(shieldAbsorbed>0)technique=technique||'Escudo de Despertar'
+  }
+  if(id==='paladin'&&stage>=5&&!state.miracle&&hp>0&&Math.round(n*(1-clamp(postDefenseReduction,0,1)))>=hp){
+    state.miracle=true
+    const targetDamage=Math.max(0,hp-Math.ceil(maxHp*.05))
+    // Pet mitigation is applied downstream; do not multiply the protection twice.
+    n=Math.min(n,Math.round(targetDamage/(1-clamp(postDefenseReduction,0,1))))
+    technique='Intervenção Divina'
   }
   return {damage:n,dodged:false,awakeningState:state,blocked:incoming-n,
     shieldAbsorbed,healAfter,technique}

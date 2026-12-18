@@ -25,12 +25,25 @@ test('subtrai pontos percentuais sem restaurar teto bruto e limita apenas a prob
 
 test('o motor usa resistencia nos golpes reais, e !boss/!raid informam a resistencia',()=>{
   const games=source('games.js'),index=source('index.js')
-  assert.match(games,/effectivePveCritChance\(petCritChance\+gearCritChance,raidBossCritResistance\(s\.level\)\)/)
+  assert.match(games,/effectivePveCritChance\(petCritChance\+gearCritChance,raidBossCritResistance\(s\.level\),innateCrit\)/)
   assert.match(games,/const crit=roll<effectiveCritChance/)
-  assert.match(games,/effectivePveCritChance\(totalCritChance,BOSS_CRIT_RESISTANCE\)/)
+  assert.match(games,/effectivePveCritChance\(totalCritChance,BOSS_CRIT_RESISTANCE,innateCrit\)/)
   assert.match(games,/critResistance:raidBossCritResistance\(r\.level\)/)
   assert.match(index,/const bossCritLine=/)
   assert.match(index,/raidBossCritResistance\(requestedRoom\.level\)/)
   assert.match(index,/raidBossCritResistance\(r\.level\)/)
   assert.match(index,/Resistência CRIT:/)
+})
+
+test('PvE V2 preserves innate class critical chance without adding it twice or reducing boss resistance',()=>{
+ assert.equal(effectivePveCritChance(.208,.30,.02),.02)
+ assert.equal(effectivePveCritChance(.218,.30,.03),.03)
+ assert.equal(effectivePveCritChance(.218,.30,0),0)
+ assert.ok(Math.abs(effectivePveCritChance(.50,.30,.03)-.20)<1e-9)
+ assert.equal(effectivePveCritChance(.01,.30,.03),.01)
+ assert.equal(effectivePveCritChance(.208,0,.02),.208)
+ assert.equal(effectivePveCritChance(0,.30,.03),0)
+ const games=source('games.js')
+ assert.match(games,/classesOnlyRebootEnabled\(\)\?classCritBonus\(p\.classId,p\.classApplied&&!p\.heroId/)
+ assert.match(games,/classesOnlyRebootEnabled\(\)\?classCritBonus\(st\.class_id,st\.class_applied&&!heroId/)
 })

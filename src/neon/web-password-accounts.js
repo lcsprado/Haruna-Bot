@@ -210,7 +210,7 @@ export async function loginWebPassword(db,{phone,username,password,ip='unknown'}
     ?await verifyWebPassword(password,account.password_salt,account.password_hash)
     :(await fakeWebPasswordVerification(password),false)
   if(!correct)throw new Error('Número ou senha incorretos.')
-  await db.query('DELETE FROM web_auth_rate_limits WHERE scope_hash=ANY($1::text[])',[userRate,comboRate]).catch(()=>{})
+  await db.query('DELETE FROM web_auth_rate_limits WHERE scope_hash=ANY($1::text[])',[[userRate,comboRate]]).catch(()=>{})
   const token=webSessionToken(),stamp=Date.now(),expiresAt=stamp+SESSION_TTL_MS
   await db.query(`
     INSERT INTO web_sessions(token_hash,jid,chat_jid,expires_at,created_at,last_seen_at,auth_method)

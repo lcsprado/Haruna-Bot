@@ -1,5 +1,8 @@
 # AGENTS.md — Alpha Bot (protocolo obrigatório de continuidade)
 
+## QA de balanceamento
+Use branch isolada. Registre a referência ao PR de equipamentos e se a esquiva foi do jogador, equipamento ou pet. A promoção exige validação de combate e dos fluxos com PostgreSQL descartável.
+
 ## Antes de responder, editar ou retomar
 1. Leia este arquivo, [STATUS_V2.md](STATUS_V2.md), [CONTINUIDADE.md](CONTINUIDADE.md) e as entradas recentes de [CHANGELOG.md](CHANGELOG.md) na branch oficial. Não dependa da memória de um chat.
 2. Confira a branch, HEAD e o estado de deploy real; compare com a documentação. Para perguntas sobre jogadores, consulte o banco correto em modo leitura. Para regras e probabilidades, confirme o código efetivo no SHA publicado. Separe fatos, relatos e hipóteses.

@@ -71,12 +71,14 @@ function dbFixture(){
       return {rows:matches.slice(0,2)}
     }
     if(q.startsWith('DELETE FROM WEB_AUTH_RATE_LIMITS')){
+      assert.equal(params.length,1)
+      assert.ok(Array.isArray(params[0]))
       for(const key of params[0])limits.delete(key)
       return {rows:[]}
     }
     throw new Error('Unexpected SQL: '+q.slice(0,130))
   }
-  return {query,connect:async()=>({query,release(){}}),codes,accounts,sessions,addCode,lidPairs}
+  return {query,connect:async()=>({query,release(){}}),codes,accounts,sessions,addCode,lidPairs,limits}
 }
 
 test('registration phone is derived from one-time WhatsApp proof, never user input',async()=>{
@@ -157,4 +159,18 @@ test('old registration form keeps its requested username during staged migration
   const modern=await loginWebPassword(db,{phone:'11999991234',password:'Old browser pass 123'})
   assert.equal(db.sessions.get(webTokenHash(legacy.token)).jid,jid)
   assert.equal(db.sessions.get(webTokenHash(modern.token)).jid,jid)
+})
+
+
+test('successful login clears only its own rate-limit scopes',async()=>{
+ const db=dbFixture(),alice='5511999991234',bob='5511988884567';
+ for(const [code,phone] of [['ABCD2345',alice],['BCDE2345',bob]]){
+  db.addCode(code,phone+'@s.whatsapp.net');
+  await registerWebPassword(db,{code,password:'Correct password 123'});
+  await assert.rejects(loginWebPassword(db,{phone,password:'Wrong password 123',ip:'127.0.0.1'}),/incorretos/);
+ }
+ assert.equal(db.limits.size,4);
+ await loginWebPassword(db,{phone:alice,password:'Correct password 123',ip:'127.0.0.1'});
+ assert.equal(db.limits.size,2);
+ for(const scope of ['phone:'+bob,'phone:'+bob+':127.0.0.1'])assert.ok(db.limits.has(webTokenHash('web-auth-v1:'+scope)));
 })

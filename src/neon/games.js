@@ -1998,7 +1998,8 @@ async function raidRoundCore(chat,level){
       const equippedRaidRelic=await activeRelic(c,p.jid)
       const petCritChance=Math.max(0,Number(pb.crit||0)+Number(teamSynergy.crit||0))
       const gearCritChance=Math.max(0,Number(p.crit||0)+Number(equippedRaidRelic?.raidCrit||0))
-      const effectiveCritChance=effectivePveCritChance(petCritChance+gearCritChance,raidBossCritResistance(s.level))
+      const innateCrit=classesOnlyRebootEnabled()?classCritBonus(p.classId,p.classApplied&&!p.heroId,p.heroId?0:p.awakeningStage,'raid'):0
+      const effectiveCritChance=effectivePveCritChance(petCritChance+gearCritChance,raidBossCritResistance(s.level),innateCrit)
       const roll=Math.random()
       const petCrit=petCritChance>0&&roll<Math.min(petCritChance,effectiveCritChance)
       const gearCrit=!petCrit&&gearCritChance>0&&roll<effectiveCritChance
@@ -3974,7 +3975,8 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const baseCritChance=.10
     const roll=Math.random()
     const totalCritChance=Math.max(0,baseCritChance+gearCritChance+petCritChance+enchanted.crit+classCritBonus(st.class_id,st.class_applied&&!heroId,heroId?0:awakeningStage,'boss')+Number(equippedRelic?.bossCrit||0))
-    const effectiveCritChance=effectivePveCritChance(totalCritChance,BOSS_CRIT_RESISTANCE)
+    const innateCrit=classesOnlyRebootEnabled()?classCritBonus(st.class_id,st.class_applied&&!heroId,heroId?0:awakeningStage,'boss'):0
+    const effectiveCritChance=effectivePveCritChance(totalCritChance,BOSS_CRIT_RESISTANCE,innateCrit)
     const crit=roll<effectiveCritChance
     const petCrit=crit&&roll>=Math.min(effectiveCritChance,baseCritChance+gearCritChance)
     const gearCrit=crit&&!petCrit

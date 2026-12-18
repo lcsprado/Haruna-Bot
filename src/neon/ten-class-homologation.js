@@ -823,6 +823,37 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled
  const key=from.classId+':'+to.classId;
  const base=PHASE_CORRECTIONS[key]?.[phase]||0;
  const profile=tenClassRuntimeProfile();
+ // Retire historical corrections which now amplify D0/D2/D5 outliers.
+ // Keep the early existing Paladin/Druid counter, taper it as natural stats
+ // and the corrected D5 intervention become dominant. No new matchup keys.
+ if(profile==='targeted-p'){
+  // F6: preserve the historical +3 p.p. Warrior counter and add up to 2 p.p.
+  // only at equal D0 early levels. No pet-specific or adaptive rule.
+  if(stage===0&&key==='warrior:berserker'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return .03+.02*Math.max(0,Math.min(1,(50-Math.min(...levels))/25));
+  }
+  // F5: early D0 Mage counter, taper by Lv50; no awakening mismatch or PvE effect.
+  if(stage===0&&key==='mage:necromancer'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return .02*Math.max(0,Math.min(1,(50-Math.min(...levels))/25));
+  }
+  // F8 candidate: D0 Necromancer/Mage; reach F7's ceiling at Lv40, not Lv50.
+  // Fixed bounded curve, no gear or PvE dependence, no effect on unequal awakening.
+  if(stage===0&&key==='necromancer:mage'&&Number(from.awakeningStage)===0&&Number(to.awakeningStage)===0){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=25))return nCurveValue([[25,0],[35,.04],[40,.10],[50,.10]],Math.min(...levels));
+  }
+  if((stage===0&&key==='necromancer:mage')||(stage===2&&key==='druid:warrior')||(stage===5&&key==='monk:berserker'))return 0;
+  if(stage===5&&key==='paladin:druid'){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=100))return .04*Math.max(0,Math.min(1,(310-Math.min(...levels))/210));
+  }
+  if(stage===5&&key==='druid:warrior'){
+   const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+   if(levels.every(n=>Number.isSafeInteger(n)&&n>=310))return .04+.015*Math.max(0,Math.min(1,(Math.min(...levels)-310)/190));
+  }
+ }
  if(['targeted-k','targeted-l','targeted-m','targeted-n','targeted-o','targeted-p'].includes(profile)&&tenClassRuntimeEnabled()){
   const index=Math.max(0,Math.min(5,Math.floor(stage)));
   const l=(profile!=='targeted-k'?TARGETED_L[key]?.[index]:undefined)??TARGETED_K[key]?.[index]??base;
@@ -855,4 +886,28 @@ export function tenClassMatchupCorrection(from,to,enabled=tenClassRuntimeEnabled
 export function tenClassAssassinExecutionFallback({classId,applied,stage,index,opponentClassId,opponentStage,opponentApplied,opponentShield}={}){
  if(!['targeted-o','targeted-p'].includes(tenClassRuntimeProfile())||!tenClassRuntimeEnabled())return false;
  return classId==='assassin'&&applied===true&&stage===5&&opponentClassId==='paladin'&&opponentApplied===true&&opponentStage===5&&opponentShield===true&&Number.isSafeInteger(index)&&index>0&&index%5===0;
+}
+
+// D5 residual matchup curves, selected using isolated screening (seed 72614911).
+// Signed values benefit the first class if positive, the second if negative.
+// Fixed, public coefficients; no live win-rate adaptation or equipment check.
+// Preserve unequal awakenings, earlier stages, heroes and the legacy roster.
+const D5_RESIDUAL_CURVES=Object.freeze({
+ 'archer:assassin':[[100,0],[999,.06]],
+ 'paladin:archer':[[100,.04],[310,0]],
+ 'necromancer:archer':[[100,.05],[310,0]],
+ 'mage:archer':[[100,.02]],
+ 'paladin:necromancer':[[100,-.01],[999,-.03]],
+ 'necromancer:berserker':[[100,.01],[500,-.07]],
+ 'paladin:druid':[[100,.03],[200,.005],[310,0]]
+});
+export function tenClassD5ResidualCorrection(from,to){
+ if(!tenClassRuntimeEnabled()||tenClassRuntimeProfile()!=='targeted-p'||!from?.classApplied||!to?.classApplied||from.heroId||to.heroId||
+   Number(from.awakeningStage)!==5||Number(to.awakeningStage)!==5)return 0;
+ const levels=[Number(from.generalLevel),Number(to.generalLevel)];
+ if(!levels.every(n=>Number.isSafeInteger(n)&&n>=100))return 0;
+ const level=Math.min(...levels),key=from.classId+':'+to.classId,reverse=to.classId+':'+from.classId;
+ const value=Object.hasOwn(D5_RESIDUAL_CURVES,key)?nCurveValue(D5_RESIDUAL_CURVES[key],level):
+   Object.hasOwn(D5_RESIDUAL_CURVES,reverse)?-nCurveValue(D5_RESIDUAL_CURVES[reverse],level):0;
+ return Math.max(0,Math.min(.08,value));
 }
