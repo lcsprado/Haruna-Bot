@@ -1,3 +1,4 @@
+import {dodgeRuntimeDefense} from './dodge-build-runtime.js'
 import {NATAL_NOEL_REINDEER} from './natal-noel-reindeer-v2.js'
 import {v2PetSacrifice} from './reboot-pet-economy.js'
 import {PECADOS_HEROES} from './sete-pecados-catalog.js'
@@ -295,8 +296,8 @@ export const AWAKENING_CLASS_SKILLS=Object.freeze({
   "monk": [
     "Reflexos Aperfeiçoados: esquiva sobe de 3% para 5%.",
     "Contra-ataque: após esquivar, próximo ataque +12% dano.",
-    "Chi Vital: esquivar ou completar 6 ataques gera Chi; cura 2,25% HP máximo por carga (máximo 2).",
-    "Defesa Fluida: após esquivar, reduz 24% do próximo golpe recebido.",
+    "Chi Vital: esquiva natural do Monge ou completar 6 ataques gera Chi; cura 2,25% HP máximo por carga (máximo 2).",
+    "Defesa Fluida: após esquiva natural do Monge, reduz 24% do próximo golpe recebido.",
     "Punho Celestial: contra-ataque sobe para +35% e Chi passa a curar 3,5% HP máximo por carga."
   ],
   "necromancer": [
@@ -340,7 +341,7 @@ export function classCritBonus(classId,applied=true,awakeningStage=0,context='pv
 }
 export function classDefense({
   classId,applied=true,damage=0,roll=Math.random(),hp=1,maxHp=1,
-  context='pvp',awakeningStage=0,awakeningState=null
+  context='pvp',awakeningStage=0,awakeningState=null,equipmentDodge=0,petDodge=0
 }={}){
   const p=getClassPassive(classId,applied)
   let n=Math.max(0,Math.round(Number(damage)||0))
@@ -348,12 +349,14 @@ export function classDefense({
   if(!p||!n)return {damage:n,dodged:false,awakeningState:state}
   const id=String(classId||'').toLowerCase(),stage=awakenedStage(applied,awakeningStage,context)
   const ratio=Number(maxHp)>0?Number(hp)/Number(maxHp):1
-  const dodge=Math.min(.25,Number(p.dodge||0)+(id==='monk'&&stage>=1?.02:0))
+  const extra=context!=='pvp'?dodgeRuntimeDefense({classId:id,applied,stage,context:'pve',petDodge,equipmentDodge}):null
+  const dodge=extra?.threshold??Math.min(.25,Number(p.dodge||0)+(id==='monk'&&stage>=1?.02:0))
   if(dodge&&roll<dodge){
+    const equipmentDodged=Boolean(extra&&roll>=extra.own)
     if(id==='monk'&&stage>=2)state.counterReady=true
-    if(id==='monk'&&stage>=3)state.monkChi=Math.min(2,Number(state.monkChi||0)+1)
-    if(id==='monk'&&stage>=4)state.monkGuardReady=true
-    return {damage:0,dodged:true,awakeningState:state}
+    if(id==='monk'&&!equipmentDodged&&stage>=3)state.monkChi=Math.min(2,Number(state.monkChi||0)+1)
+    if(id==='monk'&&!equipmentDodged&&stage>=4)state.monkGuardReady=true
+    return {damage:0,dodged:true,dodgeSource:equipmentDodged?'equipment':'class',awakeningState:state}
   }
   if(p.mitigation)n=Math.max(1,Math.round(n*(1-p.mitigation)))
   const mitigation=(id==='warrior'&&stage>=2&&ratio<.50?.02:0)+

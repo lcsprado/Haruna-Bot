@@ -50,9 +50,9 @@ const PVP={
  ],
  monk:[
   'Reflexos Aperfeiçoados: esquiva da classe sobe de 3% para 4%.',
-  'Após esquivar, próximo ataque +10% dano (exibido como Punho Celestial).',
-  'Esquiva ou cada 7 ataques gera Chi, até 2 cargas; abaixo de 90% HP consome cargas e cura 1,8% HP máximo por carga.',
-  'Após esquivar, Defesa Fluida reduz próximo golpe em 12 p.p.',
+  'Após esquiva própria ou de equipamento, próximo ataque +10% dano (exibido como Punho Celestial). Esquiva do pet não ativa.',
+  'Esquiva própria (não a do equipamento/pet) ou cada 7 ataques gera Chi, até 2 cargas; abaixo de 90% HP consome cargas e cura 1,8% HP máximo por carga.',
+  'Após esquiva própria, Defesa Fluida reduz próximo golpe em 12 p.p.',
   'Punho Celestial: contra-ataque sobe a +18%; Chi cura 2,5% HP máximo por carga.'
  ],
  necromancer:[

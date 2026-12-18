@@ -1,8 +1,8 @@
 import {renderRacing,bindRacing,updateRacingClocks} from './racing-ui.js';
-import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261216-paid-stones-v1';
+import {renderClanSiegePreview,bindClanSiegePreview} from './clan-siege-ui.js?v=20261217-dodge-v1';
 const API_BASE = window.location.origin;
 const WEB_BUILD_ID='alpha-siege-v5-20261108';
-const WEB_ASSET_ID='alpha-web-reboot-20261216-paid-stones-v1';
+const WEB_ASSET_ID='alpha-web-reboot-20261217-dodge-v1';
 // O servidor aceita lances apenas quando este build V5 está presente.
 const TOKEN_KEY = 'alphaWebTokenV1';
 const SWITCH_PENDING_KEY = 'alphaWebIdentitySwitchPendingV1';
@@ -2178,6 +2178,7 @@ function equipmentBonusMarkup(){
   const specs=[['equipment_hp','❤️ HP'],['equipment_atk','⚔️ ATK'],['equipment_def','🛡️ DEF'],['equipment_spd','💨 SPD'],['equipment_crit','⚡ CRIT']];
   const values=specs.filter(([field])=>p[field]!=null).map(([field,label])=>'<span>'+label+' '+(field==='equipment_crit'?num(Number(p[field])*100)+'%':(Number(p[field])>=0?'+':'')+statInt(p[field]))+'</span>');
   const percent=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v||0)*100);
+  if(Number(p.equipment_dodge)>0)values.push('<span>🌀 +'+percent(p.equipment_dodge)+'% esquiva (bruta; teto 8% PvP/15% PvE)</span>');
   if(Number(p.enchant_damage)>0)values.push('<span>💥 +'+percent(p.enchant_damage)+'% dano</span>');
   if(Number(p.attack_pct_bonus)>0)values.push('<span>⚔️ +'+percent(p.attack_pct_bonus)+'% ATK (multiplicador)</span>');
   if(p.shield_id){values.push('<span>🛡️ −'+percent(p.shield_crit_resist)+' p.p. CRIT inimigo</span>','<span>🛡️ −'+percent(p.shield_crit_guard)+'% bônus dano crítico</span>');}
@@ -2203,6 +2204,7 @@ function inventoryLeveledStatsMarkup(item,equippedCopy=false){
   if(Number(stats.hp)>0) parts.push('❤️ +'+statInt(stats.hp)+' HP');
   if(Number(stats.spd)>0) parts.push('💨 +'+statInt(stats.spd)+' VEL');
   if(Number(stats.crit)>0) parts.push('🎯 +'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.crit)*100)+'% CRIT');
+  if(Number(stats.dodge)>0) parts.push('🌀 +'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.dodge)*100)+'% esquiva');
   if(Number(stats.critResist)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critResist)*100)+' p.p. CRIT inimigo');
   if(Number(stats.critGuard)>0) parts.push('🛡️ −'+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(stats.critGuard)*100)+'% bônus dano crítico');
   const pct=v=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(v)*100);
@@ -2752,7 +2754,7 @@ function renderCombatResult(value){
         label='⚜️ Cura de '+person;
         detail='+'+num(x.heal||0)+' HP • ❤️ '+num(x.hp);
       }else if(x.dodged){
-        label='🌀 '+target+' esquivou de '+person;
+        label='🌀 '+target+' esquivou de '+person+(x.dodgeSource==='equipment'?' (equipamento)':x.dodgeSource==='pet'?' (pet)':'');
         detail='❤️ '+num(x.hp);
       }else{
         label=(x.crit?'💥 CRÍTICO • ':'⚔️ ')+person+' → '+target;

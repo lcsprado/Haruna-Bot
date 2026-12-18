@@ -18,7 +18,7 @@ export function stoneUpgradeOutcome(quote,roll){
  return roll<quote.success?'success':roll<quote.success+quote.failure?'failure':'breakage'
 }
 export function stoneLevelLabel(stone,level){
- const pct=['crit','damage','atkPct','defPct','hpPct'].includes(stone.stat),unit=({atk:'ATK',def:'DEF',spd:'VEL',crit:'p.p. CRIT',damage:'p.p. dano',atkPct:'% ATK',defPct:'% DEF',hpPct:'% HP'})[stone.stat]
+ const pct=['crit','damage','atkPct','defPct','hpPct','dodge'].includes(stone.stat),unit=({atk:'ATK',def:'DEF',spd:'VEL',crit:'p.p. CRIT',damage:'p.p. dano',atkPct:'% ATK',defPct:'% DEF',hpPct:'% HP',dodge:'p.p. esquiva'})[stone.stat]
  return '+'+Number((stoneLevelValue(stone.value,level)*(pct?100:1)).toFixed(pct?2:0)).toLocaleString('pt-BR')+' '+unit
 }
 

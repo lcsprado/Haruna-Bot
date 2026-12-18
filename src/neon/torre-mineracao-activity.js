@@ -4,7 +4,9 @@
 export function miningHomologationEnabled(env=process.env){
   if(env.ALPHA_MINING_MODE!=='homologation'||env.ALPHA_MINING_DB_CONFIRMED!=='test-only')return false
   try {
-    const dbName=decodeURIComponent(new URL(env.DATABASE_URL||'').pathname.slice(1))
+    const url=new URL(env.DATABASE_URL||'')
+    const dbName=decodeURIComponent(url.pathname.slice(1))
+    if(dbName==='alpha_reboot_ci')return url.hostname==='127.0.0.1'&&url.port==='5432'&&env.ALPHA_REBOOT_MODE==='classes_only'&&env.ALPHA_REBOOT_DB_CONFIRMED==='isolated-v2'&&env.ALPHA_V2_DODGE_QA==='candidate-b'
     return /^(alpha_test|alpha_homolog)(?:_[a-z0-9_]+)?$/.test(dbName)
   }catch{return false}
 }

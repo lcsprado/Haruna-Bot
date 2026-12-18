@@ -1,3 +1,4 @@
+import {DODGE_RUNTIME_STONE_VALUES} from './dodge-build-runtime.js'
 // Shared, dependency-free stone catalog for mining, enchantment, profile and combat.
 export const STONE_RARITIES=Object.freeze(['common','rare','epic','legendary'])
 const rarities=['Comum','Rara','Épica','Lendária']
@@ -10,9 +11,10 @@ const families=[
  ['furia','Fúria','damage',[.02,.04,.06,.10],['weapon'],'p.p. dano'],
  ['potencia','Potência','atkPct',[.01,.02,.04,.05],['weapon'],'% ATK'],
  ['protecao','Proteção','defPct',[.01,.02,.04,.05],['armor','helmet'],'% DEF'],
- ['vitalidade','Vitalidade','hpPct',[.01,.02,.04,.05],['armor','helmet'],'% HP']
+ ['vitalidade','Vitalidade','hpPct',[.01,.02,.04,.05],['armor','helmet'],'% HP'],
+ ...(DODGE_RUNTIME_STONE_VALUES.length?[['esquiva','Esquiva','dodge',DODGE_RUNTIME_STONE_VALUES,['boots'],'p.p. esquiva']]:[])
 ]
-export function isPercentageStoneStat(stat){return ['crit','damage','atkPct','defPct','hpPct'].includes(stat)}
+export function isPercentageStoneStat(stat){return ['crit','damage','atkPct','defPct','hpPct','dodge'].includes(stat)}
 export const STONE_ATTRIBUTE_PERCENT_CAP=.14
 export function limitStoneAttributePercent(value){return Math.round(Math.max(0,Math.min(STONE_ATTRIBUTE_PERCENT_CAP,Number(value)||0))*1e8)/1e8}
 // Fixed attributes and separate passive seal are preserved; stone percentages add before multiplying.
@@ -22,7 +24,7 @@ export function enchantedDefense(base,stonePct=0){const pct=limitStoneAttributeP
 export function enchantedMaxHp(base,stonePct=0){const hp=Math.max(1,Number(base)||1),pct=limitStoneAttributePercent(stonePct);return pct?Math.round(hp*(1+pct)):hp}
 export const STONES=Object.freeze(Object.fromEntries(families.flatMap(([family,name,stat,values,categories,unit])=>values.map((value,rank)=>{
  const id='pedra_'+family+suffix[rank]+'_alpha'
- const amount=isPercentageStoneStat(stat)?Math.round(value*100):value
+ const amount=stat==='dodge'?Number((value*100).toFixed(2)).toLocaleString('pt-BR'):isPercentageStoneStat(stat)?Math.round(value*100):value
  return [id,Object.freeze({name:'Pedra da '+name+(rank?' '+rarities[rank]:''),stat,value,categories,label:'+'+amount+(unit.startsWith('%')?'':' ')+unit,rarity:STONE_RARITIES[rank],rank,family})]
 }))))
 export const STONE_EFFECTS=Object.freeze(Object.fromEntries(Object.entries(STONES).map(([id,s])=>[id,[s.stat,s.value]])))
@@ -47,6 +49,10 @@ export function planStoneApplication(rows,stoneId){
  const total=rows.reduce((n,r)=>n+Number(r.quantity||0),0)
  const isPercent=s=>s&&isPercentageStoneStat(s.stat)
  const percent=rows.filter(r=>isPercent(STONES[r.stone_id])).reduce((n,r)=>n+Number(r.quantity||0),0)
+ if(stone.family==='esquiva'){
+  const existing=rows.filter(r=>Number(r.quantity)>0&&STONES[r.stone_id]?.family==='esquiva')
+  if(existing.length){const row=existing[0];return existing.length===1&&Number(row.quantity)===1&&STONES[row.stone_id].rank<stone.rank?{replaceId:row.stone_id,totalAfter:total}:null}
+ }
  if(total<3&&(!isPercent(stone)||percent<2))return {replaceId:null,totalAfter:total+1}
  const weaker=rows.filter(r=>Number(r.quantity)>0&&STONES[r.stone_id]?.family===stone.family&&STONES[r.stone_id].rank<stone.rank).sort((a,b)=>STONES[a.stone_id].rank-STONES[b.stone_id].rank)[0]
  return weaker?{replaceId:weaker.stone_id,totalAfter:total}:null

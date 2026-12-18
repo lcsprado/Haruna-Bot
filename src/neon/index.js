@@ -1815,7 +1815,7 @@ const raidClassCrit=classCritBonus(p.class_id,p.class_applied&&!heroSheet,heroSh
 const bossClassCrit=classCritBonus(p.class_id,p.class_applied&&!heroSheet,heroSheet?0:awakeningStage,'boss')
 const raidCritPct=Math.max(0,baseCrit+raidClassCrit+Number(relics.active?.raidCrit||0)+petCrit+Number(synergy.crit||0))*100
 const bossCritPct=Math.max(0,baseCrit+bossClassCrit+Number(relics.active?.bossCrit||0)+petCrit+Number(synergy.crit||0))*100
-const pct=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:1})
+const pct=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2})
 const primaryPetReady=Boolean(pet&&Number(pet.hp)>0&&Number(pet.energy)>0)
 const petStatus=pet&&!primaryPetReady
 ?(Number(pet.hp)<=0?'sem HP':Number(pet.energy)<=0?'sem energia':'indisponível')
@@ -1835,7 +1835,8 @@ Number(en.damage||0)?'💥 +'+pct(en.damage*100)+' p.p. dano':null,
 Number(en.atk||0)?'⚔️ +'+en.atk+' ATK':null,
 Number(en.def||0)?'🛡️ +'+en.def+' DEF':null,
 Number(en.spd||0)?'👢 +'+en.spd+' VEL':null,
-Number(en.crit||0)?'🎯 +'+pct(en.crit*100)+' p.p. CRIT':null
+Number(en.crit||0)?'🎯 +'+pct(en.crit*100)+' p.p. CRIT':null,
+Number(en.dodge||0)?'🌀 +'+pct(en.dodge*100)+' p.p. esquiva':null
 ].filter(Boolean)
 const bonusSummary=formatProfileCombatBonuses({
 raidDamagePct,bossDamagePct,raidCritPct,bossCritPct,pvpCritPct:pvpCritWithPet*100,
@@ -1844,7 +1845,7 @@ petHpPvePct:vitalPve.rate*100,petHpPvpPct:vitalPvp.rate*100,
 combatMaxHpPve:vitalPve.maxHp,combatMaxHpPvp:vitalPvp.maxHp,vitalSynergy:Number(synergy.vitalPulse||0)>0,
 petSpeed:primaryPetReady?Number(petSpeedBonus(pet.species,pet.level)||0):0,
 teamSpeed:Number(synergy.speed||0),
-enchantParts,hasEnchantedDamage:Number(en.damage||0)>0,
+enchantParts,hasEnchantedDamage:Number(en.damage||0)>0,equipmentDodgePct:Number(p.equipment_dodge||0)*100,
 reserveActive:combatPets.usingReserve,petStatus,
 recoveredRaidDamagePct,recoveredBossDamagePct,
 classEffect:!heroSheet&&classId==='paladin'&&awakeningStage>=2
@@ -4728,7 +4729,7 @@ await reply(
 )
 }
 const EQUIPMENT_BONUS_FIELDS={
-atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO adicional'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual'],critResist:['🛡️','RESIST. CRIT (p.p.)'],critGuard:['🧱','PROTEÇÃO DO BÔNUS CRÍTICO']
+atk:['⚔️','ATK'],def:['🛡️','DEF'],hp:['❤️','HP'],spd:['💨','VEL'],crit:['🎯','CRIT'],damage:['💥','DANO adicional'],atkPct:['⚔️','ATK percentual'],defPct:['🛡️','DEF percentual'],hpPct:['❤️','HP percentual'],critResist:['🛡️','RESIST. CRIT (p.p.)'],critGuard:['🧱','PROTEÇÃO DO BÔNUS CRÍTICO'],dodge:['🌀','ESQUIVA']
 }
 const gearStatKeys=category=>{
 const primary=category==='weapon'?'atk':category==='boots'?'spd':category==='shield'?'critResist':'def'
@@ -4736,7 +4737,7 @@ return [primary,...Object.keys(EQUIPMENT_BONUS_FIELDS).filter(key=>key!==primary
 }
 const gearStatValue=(key,value)=>{
 const n=Number(value||0)
-return ['crit','critResist','critGuard','damage','atkPct','defPct','hpPct'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(Math.round(n))
+return ['crit','critResist','critGuard','damage','atkPct','defPct','hpPct','dodge'].includes(key)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+(key==='critResist'?' p.p.':'%'):fmt(Math.round(n))
 }
 const gearStatsText=(stats,category)=>{
 const keys=gearStatKeys(category)

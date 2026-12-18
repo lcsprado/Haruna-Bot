@@ -1,3 +1,4 @@
+import {DODGE_RUNTIME_GEAR,DODGE_MIN_PURCHASE_LEVEL,equippedDodge} from './dodge-build-runtime.js'
 import {ARENA_GUARDIANS,ARENA_DAILY_LIMIT,ARENA_PET_ENERGY,arenaLoadout,arenaBaseStats,arenaVirtualJid,arenaQuota,arenaReward} from './v2-arena-policy.js'
 import {brazilProgressionDay} from './reboot-combat-progression.js'
 import {initPlayerAdmission} from './v2-player-admission.js'
@@ -636,6 +637,7 @@ starterItems.push(...HALLOWEEN_GEAR.map(g=>[g.id,g.name,'Lendário de Halloween;
 starterItems.push(...HALLOWEEN_ALTAR_NEW_GEAR.map(g=>[g.id,g.name,'Lendário do Altar das Almas, resgate único a partir de 31/10 18h. '+g.short,g.category,0,'legendary']))
 starterItems.push(['insignia_primeiros_conquistadores_20261102','👑 Insígnia dos Primeiros Conquistadores','Relíquia da primeira Guerra de Clãs. +7% dano Boss/Raid, +3 p.p. CRIT Boss/Raid, -2% dano recebido Raid. Sem PvP.','special',0,'event'])
 starterItems.push(...v2RaidWeaponItemRows(classesOnlyRebootEnabled()))
+starterItems.push(...Object.values(DODGE_RUNTIME_GEAR).map(g=>[g.id,g.name,'Equipamento de especialização; esquiva fixa '+(g.dodge*100)+' p.p. antes do teto. Compra a partir do nível '+DODGE_MIN_PURCHASE_LEVEL+'.',g.category,g.legacyPrice,'legendary']))
 // O banco V2 nasce sem itens dos 7 Pecados; nenhuma exclusão em banco legado.
 for(const [index,sourceItem] of starterItems.entries()){
  const name=v2RaidWeaponDisplayName(sourceItem[0],sourceItem[1],classesOnlyRebootEnabled())
@@ -1388,7 +1390,7 @@ VALUES($1,'shop',$2,'service',$3)
 return { serviceId, price, cash:cash-fromCash, bank:bank-fromBank }
 })
 }
-const REGULAR_SHOP_IDS = new Set(["pocao_p","pocao_m","pocao_g","elixir_supremo","pocao_pet_comum","pocao_pet_rara","pocao_pet_epica","pocao_pet_suprema","pocao_pet_full","energetico_pet","espada_madeira","espada_ferro","espada_aco","machado_guerra","katana_sombria","espada_flamas","tridente_tempestade","lamina_abissal","sabre_runico","lamina_cacador","espada_guardiao","foice_carmesim","lanca_solar","garras_vazio","espada_eclipse","armadura_couro","armadura_ferro","armadura_aco","armadura_samurai","armadura_cavaleiro","armadura_dragao","armadura_abissal","armadura_celestial","armadura_bastiao","manto_runico","couraca_guardiao","manto_fenix","couraca_vulcanica","armadura_vazio","armadura_eclipse","bota_leve","bota_vento","bota_cacador","bota_relampago","chave_raid_10","chave_raid_15","chave_raid_20","chave_raid_25","chave_raid_30","chave_raid_40","chave_raid_50","escudo_madeira","escudo_ferro","escudo_runico","caixa_sorte","caixa_rara","caixa_epica"]);
+const REGULAR_SHOP_IDS = new Set([...Object.keys(DODGE_RUNTIME_GEAR),"pocao_p","pocao_m","pocao_g","elixir_supremo","pocao_pet_comum","pocao_pet_rara","pocao_pet_epica","pocao_pet_suprema","pocao_pet_full","energetico_pet","espada_madeira","espada_ferro","espada_aco","machado_guerra","katana_sombria","espada_flamas","tridente_tempestade","lamina_abissal","sabre_runico","lamina_cacador","espada_guardiao","foice_carmesim","lanca_solar","garras_vazio","espada_eclipse","armadura_couro","armadura_ferro","armadura_aco","armadura_samurai","armadura_cavaleiro","armadura_dragao","armadura_abissal","armadura_celestial","armadura_bastiao","manto_runico","couraca_guardiao","manto_fenix","couraca_vulcanica","armadura_vazio","armadura_eclipse","bota_leve","bota_vento","bota_cacador","bota_relampago","chave_raid_10","chave_raid_15","chave_raid_20","chave_raid_25","chave_raid_30","chave_raid_40","chave_raid_50","escudo_madeira","escudo_ferro","escudo_runico","caixa_sorte","caixa_rara","caixa_epica"]);
 export const isRegularShopItem = item => Boolean(item && Number(item.price)>0 && REGULAR_SHOP_IDS.has(String(item.id)));
 export async function getShop() {
 const { rows } = await db.query(`
@@ -1409,6 +1411,10 @@ const item=itemR.rows[0]
 if (!item) throw new Error('Item não encontrado.')
 if(item.id==='pergaminho_reclassificacao' || Number(item.price)<=0) throw new Error('Esse item não está à venda.')
 if(!isRegularShopItem(item)) throw new Error('Esse item não está à venda na loja comum.')
+if(DODGE_RUNTIME_GEAR[itemId]){
+ const level=Number((await client.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0]?.level||0)
+ if(level<DODGE_MIN_PURCHASE_LEVEL)throw Error('Equipamento de especialização disponível a partir do nível '+DODGE_MIN_PURCHASE_LEVEL+'.')
+}
 const total = Number(item.price)*qty
 const walletR = await client.query('SELECT cash,bank FROM wallets WHERE jid=$1 FOR UPDATE',[jid])
 const wallet=walletR.rows[0]
@@ -2268,6 +2274,7 @@ LIMIT $1
 return rows
 }
 const EQUIPMENT = {
+...DODGE_RUNTIME_GEAR,
 ...natalNoelBladeEquipment(classesOnlyRebootEnabled()),
 ...v2RaidWeaponStats(classesOnlyRebootEnabled()),
 ...Object.fromEntries(ANTI_CRIT_SHIELDS.map(({id,rarity,price,description,...gear})=>[id,gear])),
@@ -2927,6 +2934,10 @@ async function shopForge5QuoteClient(c,jid,itemId,lock=false){
   || item.category==='shield'&&!ANTI_CRIT_SHIELDS.some(s=>s.id===itemId)){
   throw new Error('!forja5 aceita somente armas, armaduras e escudos da loja comum. Raids, collab e eventos nao entram.')
  }
+ if(DODGE_RUNTIME_GEAR[itemId]){
+  const level=Number((await c.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0]?.level||0)
+  if(level<DODGE_MIN_PURCHASE_LEVEL)throw Error('Equipamento de especialização disponível a partir do nível '+DODGE_MIN_PURCHASE_LEVEL+'.')
+ }
  const lockTail=lock?' FOR UPDATE':''
  const inv=(await c.query('SELECT quantity FROM inventories WHERE jid=$1 AND item_id=$2'+lockTail,[jid,itemId])).rows[0]
  const tiers=(await c.query('SELECT level,quantity FROM equipment_upgrade_copies WHERE jid=$1 AND item_id=$2 ORDER BY level'+lockTail,[jid,itemId])).rows
@@ -3326,7 +3337,7 @@ const boots=p.boot_id?equipmentStatsAtLevel(p.boot_id,levels[p.boot_id]||1,stars
 const helmet=p.helmet_id?equipmentStatsAtLevel(p.helmet_id,levels[p.helmet_id]||1,stars[p.helmet_id]||1):null
 const shield=p.shield_id?equipmentStatsAtLevel(p.shield_id,levels[p.shield_id]||1,stars[p.shield_id]||1):null
 const enchantMap={...STONE_EFFECTS,selo_poder_5pct_alpha_20261019:['attackPct',.05]}
-const ench={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0}
+const ench={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0,dodge:0}
 for(const row of enchantRows){
 const data=enchantMap[row.stone_id]
 if(data)ench[data[0]]+=stoneRowValue(data[1],row)
@@ -3353,6 +3364,7 @@ equipment_def:Number(w.def||0)+Number(a.def||0)+Number(b.def||0)+Number(h.def||0
 equipment_hp:Number(w.hp||0)+Number(a.hp||0)+Number(b.hp||0)+Number(h.hp||0),
 equipment_spd:Number(b.spd||0)+Number(w.spd||0)+Number(a.spd||0)+Number(h.spd||0)+ench.spd,
 effective_spd:cls.spd+Number(b.spd||0)+Number(w.spd||0)+Number(a.spd||0)+Number(h.spd||0)+ench.spd,
+equipment_dodge:equippedDodge(p.boot_id,p.armor_id,ench.dodge),
 equipment_crit:Number(w.crit||0)+Number(a.crit||0)+Number(b.crit||0)+Number(h.crit||0)+ench.crit,
 base_crit:0.10,
 pvp_crit:pvpCritChance({equipmentCrit:Number(w.crit||0)+Number(a.crit||0)+Number(b.crit||0)+Number(h.crit||0)+ench.crit,classId:p.class_id,classApplied:classActive,awakeningStage:p.awakening_stage}),
@@ -3577,7 +3589,7 @@ SELECT jid,NULL::text,'selo_poder_5pct_alpha_20261019'::text,1::integer,'[]'::js
 FROM inventories WHERE jid=ANY($1::text[]) AND item_id='selo_poder_5pct_alpha_20261019' AND quantity>0
 `,[[attackerJid,defenderJid]])).rows
 const eqEnch=(jid,ids)=>{
-const stats={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0}
+const stats={atk:0,def:0,spd:0,crit:0,damage:0,attackPct:0,atkPct:0,defPct:0,hpPct:0,dodge:0}
 const map={...STONE_EFFECTS,selo_poder_5pct_alpha_20261019:['attackPct',.05]}
 for(const e of enchantRows){
 const st=map[e.stone_id]
@@ -3611,6 +3623,7 @@ def:enchantedDefense(Number(aHeroStats?.def??aClassStats?.def??a.def)+Number(aeW
 classId:a.class_id,classApplied:Boolean(a.class_applied)&&!aHero,awakeningStage:aHero?0:pvpAwakeningStage(attackerJid),awakeningState:{},heroId:aHero?.hero_species||null,heroMasteryStage:Number(aHero?.mastery_stage||1),heroState:{},heroGear:aHeroGear,heroCombatMaxHp:aHeroStats?.maxHp||null,heroPersistentMaxHp:Number(a.max_hp)+Number(aeW.hp||0)+Number(aeA.hp||0)+Number(aeB.hp||0)+Number(aeH.hp||0),attackIndex:0,lastProcAttack:0,
 crit:pvpCritChance({equipmentCrit:Number(aeW.crit||0)+Number(aeA.crit||0)+Number(aeB.crit||0)+Number(aeH.crit||0)+aEn.crit+Number(aHeroGear?.crit||0),classId:a.class_id,classApplied:a.class_applied,heroActive:Boolean(aHero),awakeningStage:pvpAwakeningStage(attackerJid)}),
 spd:Number(aHeroStats?.spd??aClassStats?.spd??a.spd)+Number(aeW.spd||0)+Number(aeA.spd||0)+Number(aeB.spd||0)+Number(aeH.spd||0)+apSpd+aSynergySpd+aEn.spd,
+equipmentDodge:equippedDodge(a.boot_id,a.armor_id,aEn.dodge),
 enchantDamage:aEn.damage,collabDamage:Number(aSynergy.collabAttack||0),collabCrit:Number(aSynergy.collabCrit||0),
 petSpeed:apSpd,teamSpeed:aSynergySpd,
 shieldName:aeS.name||null,shieldCritResist:Number(aeS.critResist||0),shieldCritGuard:Number(aeS.critGuard||0),
@@ -3624,6 +3637,7 @@ def:enchantedDefense(Number(bHeroStats?.def??bClassStats?.def??b.def)+Number(beW
 classId:b.class_id,classApplied:Boolean(b.class_applied)&&!bHero,awakeningStage:bHero?0:pvpAwakeningStage(defenderJid),awakeningState:{},heroId:bHero?.hero_species||null,heroMasteryStage:Number(bHero?.mastery_stage||1),heroState:{},heroGear:bHeroGear,heroCombatMaxHp:bHeroStats?.maxHp||null,heroPersistentMaxHp:Number(b.max_hp)+Number(beW.hp||0)+Number(beA.hp||0)+Number(beB.hp||0)+Number(beH.hp||0),attackIndex:0,lastProcAttack:0,
 crit:pvpCritChance({equipmentCrit:Number(beW.crit||0)+Number(beA.crit||0)+Number(beB.crit||0)+Number(beH.crit||0)+bEn.crit+Number(bHeroGear?.crit||0),classId:b.class_id,classApplied:b.class_applied,heroActive:Boolean(bHero),awakeningStage:pvpAwakeningStage(defenderJid)}),
 spd:Number(bHeroStats?.spd??bClassStats?.spd??b.spd)+Number(beW.spd||0)+Number(beA.spd||0)+Number(beB.spd||0)+Number(beH.spd||0)+bpSpd+bSynergySpd+bEn.spd,
+equipmentDodge:equippedDodge(b.boot_id,b.armor_id,bEn.dodge),
 enchantDamage:bEn.damage,collabDamage:Number(bSynergy.collabAttack||0),collabCrit:Number(bSynergy.collabCrit||0),
 petSpeed:bpSpd,teamSpeed:bSynergySpd,
 shieldName:beS.name||null,shieldCritResist:Number(beS.critResist||0),shieldCritGuard:Number(beS.critGuard||0),
@@ -3720,7 +3734,7 @@ from.lastProcAttack=attack.lastProcAttack;
 const defenseRoll=Math.random();
 const defenseStateBefore=to.awakeningState;
 const heroDefenseStateBefore=to.heroState;
-const defenseArgs={classId:to.classId,applied:to.classApplied,damage:dodged?0:attack.damage,roll:defenseRoll,hp:to.hp,maxHp:to.maxHp,awakeningStage:to.awakeningStage,awakeningState:defenseStateBefore,postDefenseReduction:Number(to.petBonus?.defense||0)};
+const defenseArgs={classId:to.classId,applied:to.classApplied,damage:dodged?0:attack.damage,roll:defenseRoll,hp:to.hp,maxHp:to.maxHp,awakeningStage:to.awakeningStage,awakeningState:defenseStateBefore,postDefenseReduction:Number(to.petBonus?.defense||0),equipmentDodge:to.equipmentDodge,petDodge:Number(to.petBonus?.dodge||0)};
 const defense=to.heroId
   ?heroPvpDefense({heroId:to.heroId,damage:dodged?0:attack.damage,state:heroDefenseStateBefore,gear:to.heroGear})
   :classPvpDefense(defenseArgs);
@@ -3754,7 +3768,7 @@ if(from.hp>0&&attack.heal>0) from.hp=Math.min(from.maxHp,from.hp+attack.heal)
 const classHealed=Math.max(0,from.hp-classHealBefore)
 log.push({round:from.attackIndex,from:from.name,fromJid:from.jid,to:to.name,toJid:to.jid,dmg,
 actualDamage:targetHpBefore-hpAfterHit,crit:!fullyDodged&&crit,dodged:fullyDodged,hp:hpAfterHit,fatigueDamage:Math.max(0,Math.min(fatigueDamage,targetHpBefore-normalDamage)),
-petExtraDamage,petDamageBlocked,defenseBlocked,shieldAbsorbed:Number(defense.shieldAbsorbed||0),petCrit:!fullyDodged&&petCrit,petDodge:dodged,
+petExtraDamage,petDamageBlocked,defenseBlocked,shieldAbsorbed:Number(defense.shieldAbsorbed||0),petCrit:!fullyDodged&&petCrit,petDodge:dodged,...(fullyDodged?{dodgeSource:dodged?'pet':defense.dodgeSource||'class'}:{}),
   ...(attack.technique?{heroTechnique:from.heroId?attack.technique:undefined,classTechnique:!from.heroId?attack.technique:undefined,heroId:from.heroId}:{} ),
   ...(!from.heroId&&attack.techniques?.length?{classTechniques:attack.techniques,classSkillBonusPct:attack.skillBonusPct,classShieldCreated:attack.shieldCreated}:{}),
   ...(defense.technique?{defenseTechnique:defense.technique}:{} )})
@@ -4800,9 +4814,10 @@ const classBase=classCombatStats(row,row.class_id,classesOnlyRebootEnabled()?row
 const gearHp=Number(weapon.hp||0)+Number(armor.hp||0)+Number(boots.hp||0)+Number(helmet.hp||0)
 const atk=classBase.atk+Number(weapon.atk||0)+Number(armor.atk||0)+Number(boots.atk||0)+Number(helmet.atk||0)
 const def=classBase.def+Number(weapon.def||0)+Number(armor.def||0)+Number(boots.def||0)+Number(helmet.def||0)
-const hpStoneIds=Object.keys(STONE_EFFECTS).filter(id=>STONE_EFFECTS[id][0]==='hpPct')
+const hpStoneIds=Object.keys(STONE_EFFECTS).filter(id=>['hpPct','dodge'].includes(STONE_EFFECTS[id][0]))
 const hpStones=eqIds.length?(await client.query(`SELECT e.stone_id,e.quantity,COALESCE(to_jsonb(e)->'upgrade_levels','[]'::jsonb) AS upgrade_levels FROM equipment_enchantments e WHERE e.jid=$1 AND e.item_id=ANY($2::text[]) AND e.stone_id=ANY($3::text[]) AND EXISTS(SELECT 1 FROM inventories v WHERE v.jid=e.jid AND v.item_id=e.item_id AND v.quantity>0)`,[jid,eqIds,hpStoneIds])).rows:[]
-const effectiveMaxHp=enchantedMaxHp(classBase.maxHp+gearHp,hpStones.reduce((sum,r)=>sum+stoneRowValue(STONE_EFFECTS[r.stone_id][1],r),0))
+const effectiveMaxHp=enchantedMaxHp(classBase.maxHp+gearHp,hpStones.filter(r=>STONE_EFFECTS[r.stone_id][0]==='hpPct').reduce((sum,r)=>sum+stoneRowValue(STONE_EFFECTS[r.stone_id][1],r),0))
+const dungeonEquipmentDodge=equippedDodge(row.boot_id,row.armor_id,hpStones.filter(r=>STONE_EFFECTS[r.stone_id][0]==='dodge').reduce((sum,r)=>sum+stoneRowValue(STONE_EFFECTS[r.stone_id][1],r),0))
 const level=Number(row.level)
 const monsters=[
 {name:'Slime Sombrio',hp:45,atk:8,def:2,mult:1},
@@ -4828,7 +4843,7 @@ mhp=Math.max(0,mhp-skill.damage)
 php=Math.min(effectiveMaxHp,php+skill.heal)
 if(mhp<=0) break
 const mdmg=Math.max(1,Math.round((m.atk-def*.35)*(0.85+Math.random()*.3)))
-const blocked=classDefense({classId:row.class_id,applied:row.class_applied,damage:mdmg,...(classesOnlyRebootEnabled()?{context:'dungeon',hp:php,maxHp:effectiveMaxHp,awakeningStage,awakeningState}:{})})
+const blocked=classDefense({classId:row.class_id,applied:row.class_applied,damage:mdmg,...(classesOnlyRebootEnabled()?{context:'dungeon',hp:php,maxHp:effectiveMaxHp,awakeningStage,awakeningState,equipmentDodge:dungeonEquipmentDodge}:{})})
 awakeningState=blocked.awakeningState
 php=Math.max(0,php-blocked.damage+Number(blocked.healAfter||0))
 }
