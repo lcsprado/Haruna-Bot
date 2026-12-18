@@ -146,7 +146,7 @@ import {handleBauGolpeCommand,announceBauGolpeEvent} from './bau-golpe-alpha.js'
 import {handleSetePecadosCollabCommand} from './sete-pecados-collab.js'
 import {initPlayableHeroes,handlePlayableHeroCommand,getPlayableHeroCombatSheet,formatPlayableHeroCombatSheet,getActivePlayableHero} from './playable-heroes.js'
 import {DAMAGE_SAMPLE_LIMIT,combineDamageStats,damageReportBreakdown} from './damage-hero-stats.js'
-import {formatProfileCombatBonuses} from './profile-combat-summary.js'
+import {formatProfileCombatBonuses,profileInteger,profilePercent} from './profile-combat-summary.js'
 import {formatProfileShieldStars} from './profile-shield-stars.js'
 import {applyVitalCombatHp} from './vital-pets.js'
 import {gearStatsWithEnchants,equipmentEnchantmentsByItem} from './equipment-enchant-view.js'
@@ -1795,9 +1795,9 @@ const combatPets=profileCombatPetBonuses(pet,context.team||[])
 const petDamage=Number(combatPets.active.damage||0)
 const petCrit=Number(combatPets.active.crit||0)
 const baseAtk=Math.max(0,Number(p.base_atk||0))
-const gearAtk=Math.max(0,Math.round(Number(p.equipment_atk||0)))
+const gearAtk=Math.max(0,Number(p.equipment_atk||0))
 const sealAtk=Number(p.attack_pct_bonus||0)>0?`\n🔥 Selo de Potência Alpha: *+${Math.round(Number(p.attack_pct_bonus)*100)}% ATK*`:''
-const stonePctText=[Number(p.stone_atk_pct||0)>0?'⚔️ +'+(Number(p.stone_atk_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% ATK':null,Number(p.stone_def_pct||0)>0?'🛡️ +'+(Number(p.stone_def_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% DEF':null,Number(p.stone_hp_pct||0)>0?'❤️ +'+(Number(p.stone_hp_pct)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% HP':null].filter(Boolean).join(' • ')
+const stonePctText=[Number(p.stone_atk_pct||0)>0?'⚔️ +'+profilePercent(Number(p.stone_atk_pct)*100)+'% ATK':null,Number(p.stone_def_pct||0)>0?'🛡️ +'+profilePercent(Number(p.stone_def_pct)*100)+'% DEF':null,Number(p.stone_hp_pct||0)>0?'❤️ +'+profilePercent(Number(p.stone_hp_pct)*100)+'% HP':null].filter(Boolean).join(' • ')
 const stonePctLine=stonePctText?'\n💎 Encantos: '+stonePctText:''
 const passive=heroSheet?{}:(getClassPassive(p.class_id,p.class_applied)||{})
 const classId=String(p.class_id||'').toLowerCase()
@@ -1815,7 +1815,7 @@ const raidClassCrit=classCritBonus(p.class_id,p.class_applied&&!heroSheet,heroSh
 const bossClassCrit=classCritBonus(p.class_id,p.class_applied&&!heroSheet,heroSheet?0:awakeningStage,'boss')
 const raidCritPct=Math.max(0,baseCrit+raidClassCrit+Number(relics.active?.raidCrit||0)+petCrit+Number(synergy.crit||0))*100
 const bossCritPct=Math.max(0,baseCrit+bossClassCrit+Number(relics.active?.bossCrit||0)+petCrit+Number(synergy.crit||0))*100
-const pct=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2})
+const pct=profilePercent
 const primaryPetReady=Boolean(pet&&Number(pet.hp)>0&&Number(pet.energy)>0)
 const petStatus=pet&&!primaryPetReady
 ?(Number(pet.hp)<=0?'sem HP':Number(pet.energy)<=0?'sem energia':'indisponível')
@@ -1832,9 +1832,9 @@ const pvpCritWithPet=pvpCritChance({equipmentCrit:p.equipment_crit,
 const en=p.enchant_breakdown||{}
 const enchantParts=[
 Number(en.damage||0)?'💥 +'+pct(en.damage*100)+' p.p. dano':null,
-Number(en.atk||0)?'⚔️ +'+en.atk+' ATK':null,
-Number(en.def||0)?'🛡️ +'+en.def+' DEF':null,
-Number(en.spd||0)?'👢 +'+en.spd+' VEL':null,
+Number(en.atk||0)?'⚔️ +'+profileInteger(en.atk)+' ATK':null,
+Number(en.def||0)?'🛡️ +'+profileInteger(en.def)+' DEF':null,
+Number(en.spd||0)?'👢 +'+profileInteger(en.spd)+' VEL':null,
 Number(en.crit||0)?'🎯 +'+pct(en.crit*100)+' p.p. CRIT':null,
 Number(en.dodge||0)?'🌀 +'+pct(en.dodge*100)+' p.p. esquiva':null
 ].filter(Boolean)
@@ -1859,7 +1859,7 @@ ${heroSheet?formatPlayableHeroCombatSheet(heroSheet,{compact:true,pvpHp:hpForPvp
 ⚜️ Passiva: *${p.class_passive?.name||'Ainda não selecionada'}*${p.class_passive?' — '+p.class_passive.description:''}`}
 ✨ EXP: *${xp.current}/${xp.needed}* • faltam *${xp.remaining} XP* (${xp.percentage}%)
 [${xp.bar}]${p.daily_xp?'\n📊 XP hoje: *'+fmt(p.daily_xp.used)+'* • sem teto diário\n🕓 Ganho atual: *'+Math.round(p.daily_xp.rate*100)+'%* • 00h–05h59: 80% • 06h–23h59: 100%\n_RaidLote: 60%, sem redução adicional • contador reinicia à meia-noite (Brasília)._':''}
-${heroSheet?'':`${profileHpLines({normalHp:Number(p.effective_hp||0),normalMaxHp:Number(p.effective_max_hp||0),pvpHp:hpForPvpProfile.hp,pvpMaxHp:hpForPvpProfile.maxHp})}\n⚔️ ATK: *${Number(p.effective_atk||0)}* (${baseAtk} base + ${gearAtk} equipamento)${sealAtk}\n🛡️ DEF: *${Number(p.effective_def||0)}*${stonePctLine}\n👢 VEL: *${Number(p.effective_spd||p.spd||0)}*${Number(p.equipment_spd||0)?` (${Number(p.spd||0)} base + ${Number(p.equipment_spd||0)} equipamento)`:''}`}
+${heroSheet?'':`${profileHpLines({normalHp:Number(p.effective_hp||0),normalMaxHp:Number(p.effective_max_hp||0),pvpHp:hpForPvpProfile.hp,pvpMaxHp:hpForPvpProfile.maxHp})}\n⚔️ ATK: *${profileInteger(Number(p.effective_atk||0))}* (${profileInteger(baseAtk)} base + ${profileInteger(gearAtk)} equipamento)${sealAtk}\n🛡️ DEF: *${profileInteger(Number(p.effective_def||0))}*${stonePctLine}\n👢 VEL: *${profileInteger(Number(p.effective_spd||p.spd||0))}*${Number(p.equipment_spd||0)?` (${profileInteger(Number(p.spd||0))} base + ${profileInteger(Number(p.equipment_spd||0))} equipamento)`:''}`}
 ${bonusSummary}
 🏆 Vitórias: *${wins}*
 💀 Derrotas: *${loss}*
@@ -13475,14 +13475,14 @@ await reply(
 ✨ EXP: ${p.exp}/${p.exp_required??p.level*100}${p.daily_xp?'\n📊 XP hoje: '+fmt(p.daily_xp.used)+' • sem teto diário\n🕓 Ganho atual: '+Math.round(p.daily_xp.rate*100)+'% (00h–05h59: 80%, 06h–23h59: 100%) • RaidLote: 60%':''}
 ${heroSheetStatus?formatPlayableHeroCombatSheet(heroSheetStatus,{compact:true}):`🧙 Classe: ${p.class_info?.name||'Sem classe'}
 ⚜️ Passiva: ${p.class_passive?.name||'Ainda não selecionada'}${p.class_passive?' — '+p.class_passive.description:''}
-❤️ HP: ${p.effective_hp}/${p.effective_max_hp} (${p.base_max_hp} base + ${p.equipment_hp} equipamento)\n⚔️ ATK: ${p.effective_atk} (${p.base_atk} base + ${p.equipment_atk||0} equipamentos)${Number(p.attack_pct_bonus||0)>0?'\n🔥 Selo de Potência Alpha: +5% ATK':''}\n🛡️ DEF: ${p.effective_def} (${p.base_def} base + ${p.equipment_def||0} equipamentos)\n👢 VEL: ${p.effective_spd||p.spd} (${p.spd} base + ${p.equipment_spd||0} equipamento)`}
-🎯 CRIT PvP: ${pvpCritPct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% (base + equipamento + classe/herói ativo + sinergia + pet apto; sem teto artificial)
-👹 CRIT Boss/Raid: ${bossCritPct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% (${gearCritPct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% equipamento + ${Number(statusPetBonus.critPct||0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% pet)
+❤️ HP: ${profileInteger(p.effective_hp)}/${profileInteger(p.effective_max_hp)} (${profileInteger(p.base_max_hp)} base + ${profileInteger(p.equipment_hp)} equipamento)\n⚔️ ATK: ${profileInteger(p.effective_atk)} (${profileInteger(p.base_atk)} base + ${profileInteger(p.equipment_atk||0)} equipamentos)${Number(p.attack_pct_bonus||0)>0?'\n🔥 Selo de Potência Alpha: +5% ATK':''}\n🛡️ DEF: ${profileInteger(p.effective_def)} (${profileInteger(p.base_def)} base + ${profileInteger(p.equipment_def||0)} equipamentos)\n👢 VEL: ${profileInteger(p.effective_spd||p.spd)} (${profileInteger(p.spd)} base + ${profileInteger(p.equipment_spd||0)} equipamento)`}
+🎯 CRIT PvP: ${profilePercent(pvpCritPct)}% (base + equipamento + classe/herói ativo + sinergia + pet apto; sem teto artificial)
+👹 CRIT Boss/Raid: ${profilePercent(bossCritPct)}% (${profilePercent(gearCritPct)}% equipamento + ${profilePercent(Number(statusPetBonus.critPct||0))}% pet)
 🗡️ Arma: ${p.weapon_name} *Lv.${p.weapon_level||1}*
 🥋 Armadura: ${p.armor_name} *Lv.${p.armor_level||1}*
 👢 Botas: ${p.boot_name||'Nenhuma'}${p.boot_id?' *Lv.'+Number(p.boot_level||1)+'*'+(Number(p.boot_stars||1)>1?' • 🌟 '+Number(p.boot_stars)+'/5':''):''}
 🪖 Elmo: *${p.helmet_name||'Nenhum'}*${p.helmet_id?' Lv.'+Number(p.helmet_level||1)+(Number(p.helmet_stars||1)>1?' • 🌟 '+Number(p.helmet_stars)+'/5':''):''}
-🛡️ Escudo: *${p.shield_name||'Nenhum'}*${p.shield_id?' Lv.'+p.shield_level+' • -'+Number(p.shield_crit_resist*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p. CRIT adversário':''}
+🛡️ Escudo: *${p.shield_name||'Nenhum'}*${p.shield_id?' Lv.'+p.shield_level+' • -'+profilePercent(Number(p.shield_crit_resist*100))+' p.p. CRIT adversário':''}
 🏆 Vitórias: ${p.win}
 💀 Derrotas: ${p.loss}`
 )
