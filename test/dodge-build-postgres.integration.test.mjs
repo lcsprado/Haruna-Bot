@@ -1,8 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-test('esquiva V2: loja, upgrade, forja, encantamentos e mineração PostgreSQL descartável',async()=>{
- const dsn=process.env.ALPHA_V2_TEST_DATABASE_URL,url=new URL(dsn)
+test('esquiva V2: loja, upgrade, forja, encantamentos e mineração PostgreSQL descartável',async t=>{
+ const dsn=process.env.ALPHA_V2_TEST_DATABASE_URL
+ if(!dsn){t.skip('requires disposable V2 PostgreSQL');return}
+ // Other PostgreSQL suites use their own flags and must not touch this fixture.
+ if(process.env.ALPHA_V2_DODGE_QA!=='candidate-b'){t.skip('requires explicit dodge QA flag');return}
+ const url=new URL(dsn)
  assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'5432');assert.equal(url.pathname,'/alpha_reboot_ci')
  assert.equal(process.env.DATABASE_URL,dsn);assert.equal(process.env.ALPHA_V2_DODGE_QA,'candidate-b')
  assert.equal(process.env.ALPHA_REBOOT_MODE,'classes_only');assert.equal(process.env.ALPHA_REBOOT_DB_CONFIRMED,'isolated-v2')
