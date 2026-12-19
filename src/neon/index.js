@@ -9798,7 +9798,7 @@ clearQuickFlow(chat,sender)
 await reply(`⏳ Você poderá batalhar novamente em ${duration(r.remaining)}.`)
 return true
 }
-if(r.winner.jid===sender) await creditDailyActivity(sender,'battle',1,null,reply)
+await notifyDailyActivity(r.mission,reply)
 if(String(chat).endsWith('@g.us')) await progressGroupMission(chat,sender,'battle')
 clearQuickFlow(chat,sender)
 await reply((classesOnlyRebootEnabled()?formatCompactPvpBattleReport(r):formatPvpBattleReport(r)),{mentions:[targetMention]})
@@ -13504,7 +13504,7 @@ await consolidateUserIdentity(target,targetIdentity.aliases)
 const r=await battle(sender,target)
 if(!r.ok) return await reply(`⏳ Você poderá batalhar novamente em ${duration(r.remaining)}.`)
 const text=(classesOnlyRebootEnabled()?formatCompactPvpBattleReport(r):formatPvpBattleReport(r))
-if(r.winner.jid===sender) await creditDailyActivity(sender,'battle',1,null,reply)
+await notifyDailyActivity(r.mission,reply)
 if(isGroup) await progressGroupMission(chat,sender,'battle')
 await reply(text,{mentions:[target]})
 } else if(['rankingrpg','rankrpg','toprpg'].includes(cmd)){

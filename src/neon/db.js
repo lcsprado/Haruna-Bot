@@ -3876,9 +3876,9 @@ await client.query(
 'UPDATE wallets SET cash=cash+$1,updated_at='+nowSql+' WHERE jid=$2',
 [reward,winner.jid]
 )
-await client.query(`
+const victoryReceipt=await client.query(`
 INSERT INTO transactions(from_jid,to_jid,amount,type,note)
-VALUES('system',$1,$2,'battle_reward','pvp victory')
+VALUES('system',$1,$2,'battle_reward','pvp victory') RETURNING id
 `,[winner.jid,reward])
 const winXpGain=Math.round(40*xpMultiplier)
 const loseXpGain=Math.round(15*xpMultiplier)
@@ -3887,8 +3887,13 @@ const loseExp=await applyExp(client,loser.jid,loseXpGain,{preserveHp:unlimited})
 const saved=(await client.query('SELECT jid,hp,max_hp FROM stats WHERE jid=ANY($1::text[])',[ids])).rows
 const finalHp=f=>Math.max(0,Number(saved.find(row=>row.jid===f.jid)?.hp??0))
 const finalMax=f=>Math.max(1,f.heroPersistentMaxHp+8*Number((f===winner?winExp:loseExp)?.levels||0))
+// O recibo e o progresso pertencem ao vencedor real e à mesma transação.
+// A Arena já faz seu crédito próprio no ramo anterior.
+const {progressDailyMissionV2InTransaction}=await import('./daily-v2.js')
+const mission=await progressDailyMissionV2InTransaction(client,winner.jid,'battle',1,'pvp:'+victoryReceipt.rows[0].id)
 return {
 ok:true,winner,loser,reward,log,opening,ending,pvpMetrics,roundCount,decidedByLimit,
+mission:winner.jid===attackerJid?mission:null,
 winExp,loseExp,winXpGain,loseXpGain,eventMultiplier:Math.max(moneyMultiplier,xpMultiplier),
 final:{
 attackerHp:finalHp(A),defenderHp:finalHp(B),attackerMaxHp:finalMax(A),defenderMaxHp:finalMax(B),noPotions:true,noRoundLimit:unlimited

@@ -205,7 +205,7 @@ export async function getDailyMissionsV2(jid){
      progress,claimed,level_snapshot FROM daily_missions
      WHERE jid=$1 AND day_key=$2 AND mission_type=ANY($3::text[])
      ORDER BY CASE mission_type WHEN 'battle' THEN 1 WHEN 'dungeon' THEN 2 WHEN 'work' THEN 3 WHEN 'pet_train' THEN 4 WHEN 'boss_damage' THEN 5 WHEN 'raid_damage' THEN 6 WHEN 'game' THEN 7 WHEN 'shop' THEN 8 ELSE 9 END`,
-     [jid,ctx.today,ctx.expected?[...ctx.expected.keys()]:TYPES])).rows
+     [jid,ctx.today,ctx.expected?[...ctx.expected.keys()]:TYPES])).rows.map(m=>m.mission_type==='battle'&&m.title==='⚔️ Três Vitórias'?{...m,title:'⚔️ Vitórias em Duelo'}:m)
    const streak=(await c.query('SELECT streak FROM daily_streaks WHERE jid=$1',[jid])).rows[0]?.streak||0
    const already=(await c.query("SELECT 1 FROM daily_reward_claims WHERE jid=$1 AND day_key=$2 AND reward_type='all_five'",[jid,ctx.today])).rowCount>0
    if(rebalancedDay(ctx.today)){

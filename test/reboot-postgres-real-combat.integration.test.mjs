@@ -215,6 +215,36 @@ test('V2 manual combat: real schema, equipment, keys, rounds, cash, XP and concu
     assert.ok(duel.reward>=600&&duel.reward<=1200)
     assert.equal((await battle(jids[1],jids[2])).ok,false)
     assert.equal((await battle(pair[0],pair[1],{expectedHp:preview,useLiveHp:true})).ok,false)
+    {
+    // Duas vitórias reais do mesmo jogador, defendendo e atacando, sem crédito ao perdedor.
+    const missionWinner='5511000088121@s.whatsapp.net',missionLoser='5511000088122@s.whatsapp.net'
+    for(const jid of [missionWinner,missionLoser]){
+      await ensureUser(jid,'QA vitória diária')
+      await db.query('UPDATE users SET level=100 WHERE jid=$1',[jid])
+      await db.query('UPDATE stats SET hp=5000,max_hp=5000,atk=$2,def=$3,spd=$4,class_id=$5,class_applied=TRUE WHERE jid=$1',
+        [jid,jid===missionWinner?2000:20,jid===missionWinner?1000:10,jid===missionWinner?200:10,'warrior'])
+    }
+    const battleEvents=async jid=>(await db.query("SELECT source_key,amount FROM daily_activity_events WHERE jid=$1 AND activity_type='battle' ORDER BY source_key",[jid])).rows
+    const defend=await battle(missionLoser,missionWinner)
+    assert.equal(defend.winner.jid,missionWinner)
+    assert.equal(defend.mission,null,'não expor o daily privado do defensor ao atacante')
+    assert.equal((await battleEvents(missionWinner)).length,1)
+    assert.equal((await battleEvents(missionLoser)).length,0)
+    assert.equal((await battle(missionLoser,missionWinner)).ok,false)
+    assert.equal((await battleEvents(missionWinner)).length,1)
+    await db.query('UPDATE stats SET hp=max_hp WHERE jid=ANY($1::text[])',[[missionWinner,missionLoser]])
+    const attack=await battle(missionWinner,missionLoser)
+    assert.equal(attack.winner.jid,missionWinner)
+    const credits=await battleEvents(missionWinner)
+    const receipts=(await db.query("SELECT id FROM transactions WHERE to_jid=$1 AND type='battle_reward' ORDER BY id",[missionWinner])).rows
+    assert.deepEqual(credits.map(x=>x.source_key).sort(),receipts.map(x=>'pvp:'+x.id).sort())
+    assert.equal(credits.length,2)
+    assert.ok(credits.every(x=>Number(x.amount)===1))
+    assert.equal((await battleEvents(missionLoser)).length,0)
+    const dailyBoard=await (await import('../src/neon/daily-v2.js')).getDailyMissionsV2(missionWinner)
+    const battleMission=dailyBoard.missions.find(x=>x.mission_type==='battle')
+    if(battleMission)assert.equal(Number(battleMission.progress),Math.min(2,Number(battleMission.target)))
+    }
     await db.query('UPDATE stats SET hp=100 WHERE jid=$1',[jids[3]])
     await db.query("INSERT INTO inventories(jid,item_id,quantity) VALUES($1,'pocao_m',1) ON CONFLICT(jid,item_id) DO UPDATE SET quantity=1",[jids[3]])
     const heal=await usePotion(jids[3],'pocao_m')

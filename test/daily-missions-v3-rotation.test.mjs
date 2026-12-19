@@ -7,6 +7,8 @@ import {DAILY_V3_START,DAILY_MAIN_TYPES,dailyV3MainMissions,dailyV3SpecialMissio
 const source=readFileSync(new URL('../src/neon/daily-v2.js',import.meta.url),'utf8');
 const progression=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8');
 const bot=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8');
+const combat=readFileSync(new URL('../src/neon/db.js',import.meta.url),'utf8');
+const web=readFileSync(new URL('../src/neon/web-api.js',import.meta.url),'utf8');
 
 const addDays=(day,count)=>{
  const d=new Date(day+'T12:00:00Z');
@@ -65,10 +67,14 @@ test('already generated day remains immutable and all 8 new categories can gain 
  for(const kind of ['game','shop','raid_damage','boss_damage','battle','dungeon','work','pet_train']){
   assert.ok(source.includes("'"+kind+"'"),'Missing valid mission type: '+kind);
  }
- for(const [type,hook] of [['game',"'game'"],['shop',"'shop'"],['battle',"'battle'"],['dungeon',"'dungeon'"],['pet_train',"'pet_train'"]]){
+ for(const [type,hook] of [['game',"'game'"],['shop',"'shop'"],['dungeon',"'dungeon'"],['pet_train',"'pet_train'"]]){
   assert.ok(bot.includes('progressDailyMission(sender,'+hook)||bot.includes('creditDailyActivity(sender,'+hook),
    'No real gameplay progress hook: '+type);
  }
+ // PvP uses the actual winner and the receipt in the shared transaction, never two channel-level credits.
+ assert.ok(combat.includes("progressDailyMissionV2InTransaction(client,winner.jid,'battle',1,'pvp:'+victoryReceipt.rows[0].id)"));
+ assert.doesNotMatch(bot,/creditDailyActivity\(sender,'battle'/);
+ assert.doesNotMatch(web,/progressDailyMission\(jid,'battle'/);
  for(const type of ['raid_damage','boss_damage']){
   assert.ok(bot.includes("'"+type+"'"),'No combat activity hook: '+type);
  }
