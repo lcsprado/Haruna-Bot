@@ -127,9 +127,10 @@ test('unrelated progression and daily data remain frozen while approved hero mec
   // Revisão 27/11: commit 3997dbd40831c2ce64ac56a7b7bce253baebb092 aplica orçamento por nível congelado a partir de 28/11, mantém quadros anteriores e alinha resgate e exibição.
   // Natal 01/12: crédito sazonal opt-in após conclusão resgatada; mantém orçamento e rotação. 
   // Arena 14/12: extrair o crédito diário para permitir liquidação atômica, mantendo os valores e regras.
+  // 19/12: somente apresentação do nome da missão de vitória; tabela/rotação/recompensas preservadas.
   // A proteção continua estrita: qualquer alteração futura exige revisão do teste.
   const expected={
-    'daily-v2.js':'a1b466b8c091b0f04b2fde458adf223027da97cf1be65334a1dbf47449167af7'
+    'daily-v2.js':'814ec320316ef6ceea006be2832379628eecba762030613b3b637143f7825b37'
   }
   // A mudança em progression.js é autorizada SOMENTE no caminho opt-in da V2.
   const progression=readFileSync(new URL('../src/neon/progression.js',import.meta.url),'utf8')
