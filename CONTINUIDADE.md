@@ -1,5 +1,10 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 
+## 19/12 — PR #561 PUBLICADO: vitória PvP do vencedor real
+- Escopo final aprovado: apenas duelos futuros; nenhuma recuperação, compensação ou ajuste retroativo. A tentativa anterior de conector de escrita foi rejeitada read-only sem alteração. A missão individual credita vencedor real na transação do combate com id do recibo, tanto ao atacar quanto ao defender; derrota não dá progresso, Arena NPC/bloqueio/cooldown/grupo preservados. Nome de exibição neutro, sem alterar metas/recompensas/rotação. Não houve escrita manual em produção.
+- Candidato `0654315297b0f6fedd9f3ebcdf5a87070ccf4bfe` e merge `908475ca09cffb4a33e8b1d0bde9cb48fb26932d`, onze arquivos verificados pelos blobs iguais. CI final 85 workflows success, 1 skipped opcional, zero falhas; workflow dedicado `50493207383` executou combate real em PostgreSQL isolado com duas vitórias, atacante/defensor, derrota, cooldown, correspondência exata recibo/evento e não exposição de Daily defensivo. Sem duelo de teste em produção.
+- Render `dep-dcj8f1gn74is73b06aug` live, SHA correto; /health ok, WhatsApp aberto/auth registrado, logs confirmam lock exclusivo e conexão escritora V2. Antes/depois: 3 RaidLotes running, mesma data de encerramento, maior progresso 938→940; mineração v7 manteve início e fim. Web sem alteração de assets, endpoint encaminhado respondeu 401 sem autenticação. Rollback para `1fe432923db5fc5182abc84503c7918d0c50c4bb` mantém #557/#559/#560. Histórico de QA abaixo superado por este fechamento.
+
 ## 19/12 — Escopo final: somente vitórias futuras
 - O proprietário revogou a recuperação retroativa: nenhuma vitória anterior será recuperada. Conector de escrita retornou transação read-only antes de qualquer alteração; não haverá rotina de recuperação, crédito manual nem ajuste histórico. A publicação autorizada vale apenas para novos duelos. Os dois testes históricos de presença do hook e hash do diário foram atualizados para a mudança aprovada, sem remover as proteções de economia/rotação.
 
