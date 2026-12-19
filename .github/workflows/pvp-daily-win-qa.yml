@@ -32,6 +32,7 @@ jobs:
       ALPHA_V2_TEST_DATABASE_URL: postgresql://qa:qa_only@127.0.0.1:5432/alpha_reboot_ci
       ALPHA_REBOOT_MODE: classes_only
       ALPHA_REBOOT_DB_CONFIRMED: isolated-v2
+      ALPHA_V2_TEN_CLASS_QA: candidate-d
       ALPHA_V2_TEN_CLASS_PROFILE: targeted-p
       RAID_LOTE_V1_ENABLED: 'false'
       ALPHA_RUNTIME: whatsapp-only
