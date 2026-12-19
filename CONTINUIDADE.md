@@ -1,5 +1,9 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 
+## 19/12 — Correção de vitórias defensivas (QA, aplicação autorizada)
+- O proprietário aprovou correção WA/Web, nome não numérico e recuperação da vitória comprovada de hoje. Duelo real credita missão `battle` ao vencedor dentro da própria transação, com chave `pvp:<id do recibo>` e rollback conjunto; NPC mantém ramo próprio, limites/cooldown/grupo preservados; informações de Daily defensivo não são enviadas ao atacante. Nome de exibição ‘Vitórias em Duelo’, sem mudar a linha persistida, a meta, a rotação ou o progresso.
+- Branch `qa/pvp-vitoria-defensiva-20261219`, base `bdbd684a12261f55c5d76e1302685addf2d980a7`. Sintaxe JS validada localmente; regressões reais de vitória por defesa/ataque e cooldown/recibo adicionadas ao teste PostgreSQL V2. CI e deploy pendentes. Uma vitória comprovada de hoje com zero eventos/progresso; recuperação deve ser condicionada ao estado ainda válido e idempotente, sem alterar EXP, saldo nem ranking por fora.
+
 ## 19/12 — Diagnóstico: vitória defensiva PvP não progride missão diária
 - Produção Render saudável no SHA `1fe432923db5fc5182abc84503c7918d0c50c4bb` (#560); HEAD oficial anterior `fe5fbc6ba1c816329486e78da58d264176379df5`. A missão de tipo `battle`, com meta 4, está em 0; consulta somente leitura confirmou uma recompensa `battle_reward` por vitória PvP hoje (Brasília) para o perfil que reportou. Sem expor identificadores. Histórico de pagamento não identifica quem iniciou o duelo.
 - Causa no código efetivo: os dois handlers WA (`battle_target` e `!batalhar`) condicionam `creditDailyActivity` a `r.winner.jid===sender`; Web condiciona `progressDailyMission` a `r.winner.jid===jid`. `battle()` grava vitória/recompensa para o vencedor real, mas a missão PvP normal fica fora da transação; Arena NPC já credita na transação, não duplicar. Nome fixo ‘Três Vitórias’ diverge da meta 4: sugerido nome neutro ‘Vitórias em Duelo’.
