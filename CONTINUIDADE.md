@@ -1,5 +1,8 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 
+## 19/12 — Escopo final: somente vitórias futuras
+- O proprietário revogou a recuperação retroativa: nenhuma vitória anterior será recuperada. Conector de escrita retornou transação read-only antes de qualquer alteração; não haverá rotina de recuperação, crédito manual nem ajuste histórico. A publicação autorizada vale apenas para novos duelos. Os dois testes históricos de presença do hook e hash do diário foram atualizados para a mudança aprovada, sem remover as proteções de economia/rotação.
+
 ## 19/12 — Correção de vitórias defensivas (QA, aplicação autorizada)
 - O proprietário aprovou correção WA/Web, nome não numérico e recuperação da vitória comprovada de hoje. Duelo real credita missão `battle` ao vencedor dentro da própria transação, com chave `pvp:<id do recibo>` e rollback conjunto; NPC mantém ramo próprio, limites/cooldown/grupo preservados; informações de Daily defensivo não são enviadas ao atacante. Nome de exibição ‘Vitórias em Duelo’, sem mudar a linha persistida, a meta, a rotação ou o progresso.
 - Branch `qa/pvp-vitoria-defensiva-20261219`, base `bdbd684a12261f55c5d76e1302685addf2d980a7`. Sintaxe JS validada localmente; regressões reais de vitória por defesa/ataque e cooldown/recibo adicionadas ao teste PostgreSQL V2. CI e deploy pendentes. Uma vitória comprovada de hoje com zero eventos/progresso; recuperação deve ser condicionada ao estado ainda válido e idempotente, sem alterar EXP, saldo nem ranking por fora.
