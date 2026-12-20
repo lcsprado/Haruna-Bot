@@ -86,8 +86,8 @@ test('CLT V2.1: faixas exatas, sem bônus antes do nível 30',()=>{
   for(const [level,bonus] of boundaries)assert.equal(cltLevelIncomePercent(level),bonus);
   for(const invalid of [0,-1,NaN,1.5])assert.throws(()=>cltLevelIncomePercent(invalid),RangeError);
 });
-test('CLT V2.1: ajuste restrito aos veículos iniciais e preservação da V1',()=>{
-  const examples=[['uber','popular',115],['uber','sedan_esportivo',110],['uber','hipercarro',100],
+test('CLT V2.1: ajuste inicial e preservação de veículos comuns e V1',()=>{
+  const examples=[['uber','popular',115],['uber','sedan_esportivo',110],['uber','superesportivo',100],
     ['ifood','bicicleta',150],['ifood','moto_125',125],['ifood','moto_160',110],['ifood','moto_1000',100]];
   for(const [kind,vehicle,pct] of examples){
     assert.equal(cltNewShiftTripNet(1000,kind,vehicle,1,{enabled:true}),pct*10);
@@ -127,4 +127,19 @@ test('Payback do catálogo: valores líquidos V2, retorno do veículo e da contr
   assert.equal(quote.cltNetShift,8560);
   assert.equal(quote.cltCarShifts,5);
   assert.equal(quote.cltShifts,28);
+});
+
+test('CLT premium V2: três multiplicadores apenas em novos turnos Uber, V1/iFood e snapshot preservados',()=>{
+  const rates={lamborghini_revuelto:[2220,2886,3200],mclaren_p1:[2634,3424,4400],hipercarro:[3445,4479,5800]};
+  for(const [id,[base,oldNet,newNet]] of Object.entries(rates)){
+    assert.equal(cltNewShiftTripNet(base,'uber',id,200,{enabled:true}),newNet);
+    assert.equal(cltNewShiftTripNet(base,'uber',id,200,{enabled:false}),base);
+    assert.equal(cltNewShiftTripNet(base,'ifood',id,200,{enabled:true}),Math.round(base*1.3));
+    assert.equal(cltFrozenTripNet(oldNet,base),oldNet);
+    assert.equal(cltFrozenTripNet(null,base),base);
+    assert.equal(20*cltFrozenTripNet(String(oldNet),base)+20*cltFrozenTripNet(String(oldNet),base),40*oldNet);
+    assert.equal(40*cltFrozenTripNet(String(newNet),base),40*newNet);
+  }
+  for(const [id,net] of [['popular',1495],['sedan_esportivo',1430],['superesportivo',1300],['porsche_911',1300]])
+    assert.equal(cltNewShiftTripNet(1000,'uber',id,200,{enabled:true}),net)
 });
