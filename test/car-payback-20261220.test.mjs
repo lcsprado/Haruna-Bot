@@ -26,7 +26,7 @@ test('catalogo completo: retorno inteiro e líquido para todos os 13 veículos, 
     assert.ok(!/[0-9],[0-9]/.test(formatCarPayback(q)))
   }
 })
-test('taxa CLT idêntica à fórmula anterior, inclusive legado, para todos os carros e motoristas',()=>{
+test('base CLT idêntica à fórmula anterior e previsão alinhada ao novo turno real',()=>{
   assert.deepEqual(UBER_RIDE_TYPES.map(r=>r.factor),[.85,1,1.25,1.6])
   for(const car of cars) for(const d of drivers) for(const enabled of [false,true]){
     const tier=tiers[car.id]
@@ -42,7 +42,7 @@ test('exemplos do nível 312 e sem arredondamento quebrado na apresentação',()
   assert.match(formatCarPayback(corsa),/5 dias \(28 com contratação\)/)
   assert.match(formatCarPayback(corsa),/8\.560\/turno/)
   const mclaren=carPaybackQuote(cars[11],tiers.mclaren_p1,driver,312)
-  assert.equal(mclaren.cltNetShift,136960); assert.equal(mclaren.cltCarShifts,29)
+  assert.equal(mclaren.cltNetShift,176000); assert.equal(mclaren.cltCarShifts,23)
   assert.match(carPaybackAssumptions(312,driver),/312.*9min.*8h\/dia.*200\.000/)
 })
 test('menu integrado em !carros, !comprarcarro e confirmação; consulta somente de leitura',()=>{
@@ -53,4 +53,19 @@ test('menu integrado em !carros, !comprarcarro e confirmação; consulta somente
   assert.match(func,/SELECT level FROM users WHERE jid=\$1/)
   assert.doesNotMatch(func,/\b(?:INSERT|DELETE|UPDATE)\b/)
   assert.match(func,/if\(enabled\)text\+=formatCarPayback/)
+})
+
+test('rebalanceamento aprovado: somente CLT dos três carros topo; payback e retorno marginal',()=>{
+  const expected=[
+    [9,82800,16,4702],[10,128000,21,6554],[11,176000,23,7774],[12,232000,22,10171],
+  ]
+  for(const [i,net,days,manual] of expected){
+    const car=cars[i],q=carPaybackQuote(car,tiers[car.id],driver,312)
+    assert.equal(q.cltNetShift,net);assert.equal(q.cltCarShifts,days);assert.equal(q.manualNet,manual)
+  }
+  const quotes=cars.slice(9).map(c=>carPaybackQuote(c,tiers[c.id],driver,312))
+  const tradeDays=quotes.slice(1).map((q,i)=>Math.ceil((cars[i+10].price-Math.floor(cars[i+9].price*.7))/(q.cltNetShift-quotes[i].cltNetShift)))
+  assert.deepEqual(tradeDays,[38,44,41])
+  const after30=quotes.map((q,i)=>30*q.cltNetShift-cars[i+9].price)
+  assert.deepEqual(after30,[1184000,1240000,1380000,1960000])
 })
