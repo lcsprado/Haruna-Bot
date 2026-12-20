@@ -61,10 +61,13 @@ test('caminhos da V2 evitam bônus de eventos, rastreiam custos e preservam a V1
   assert.equal((src.match(/v2ManualPaidFleet\(/g)||[]).length,2);
   assert.equal((src.match(/v2TravelSettlement\(gross,/g)||[]).length,2);
   assert.equal((src.match(/'transport_operation'/g)||[]).length,2);
-  assert.match(src,/return v2CltTripNet\(gross,d\.commission,'uber'\)/);
+  const sharedUber=readFileSync(new URL('../src/neon/car-payback.js',import.meta.url),'utf8');
+  assert.match(src,/return uberCltBaseTripNet\(tier,d,\{enabled:rebootEconomyEnabled\(\)\}\)/);
+  assert.match(sharedUber,/return v2CltTripNet\(gross,driver\.commission,'uber',\{enabled\}\)/);
   assert.match(src,/return v2CltTripNet\(gross,d\.commission,'ifood'\)/);
   assert.match(src,/const CLT_IFOOD_SHIFT_SECONDS=8\*3600/);
-  assert.match(src,/const CLT_UBER_SHIFT_SECONDS=8\*60\*60/);
+  assert.match(src,/const CLT_UBER_SHIFT_SECONDS=UBER_CLT_SHIFT_SECONDS/);
+  assert.match(sharedUber,/const UBER_CLT_SHIFT_SECONDS=8\*60\*60/);
 });
 
 
@@ -110,4 +113,18 @@ test('CLT V2.1: os três caminhos de abertura gravam a tarifa e os dois resgates
   assert.match(src,/diff\*cltFrozenTripNet\(r\.shift_trip_net,cltIfoodNet/);
   assert.equal((src.match(/estimated8h:[^\n]+cltFrozenTripNet\(frozenNet,legacyNet\)/g)||[]).length,3);
   assert.match(src,/credited_trips=0,accrued=0,shift_trip_net=NULL/);
+});
+
+import {carPaybackQuote} from '../src/neon/car-payback.js';
+test('Payback do catálogo: valores líquidos V2, retorno do veículo e da contratação',()=>{
+  const car={id:'popular',price:35000};
+  const tier={min:320,max:620};
+  const driver={price:200000,intervalMin:12,efficiency:.75,commission:.18};
+  const quote=carPaybackQuote(car,tier,driver,312);
+  assert.equal(quote.manualNet,425);
+  assert.equal(quote.manualTrips,83);
+  assert.equal(quote.manualHours,13);
+  assert.equal(quote.cltNetShift,8560);
+  assert.equal(quote.cltCarShifts,5);
+  assert.equal(quote.cltShifts,28);
 });

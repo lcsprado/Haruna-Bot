@@ -1,5 +1,8 @@
 # CHANGELOG — Alpha Bot
 
+## 20/12 — PR #562: retorno dos carros, segunda rodada de QA
+- PR #562 aberto na branch `qa/car-payback-20261220`; primeiro candidato `75cfd22137afb85448781a861f47bc9a6a8c0b90`. O CI apontou guarda textual da suíte `reboot-transport-policy` (workflow `50634231996`) por extração da fórmula de CLT/8h para módulo compartilhado; cálculo idêntico, sem alteração de regras. Guarda ajustada para verificar delegação e fórmula compartilhada; novo teste numérico também no suite executado pelo CI. Testes locais de transporte + payback: 16/16, sem falhas. Nova rodada CI necessária. Produção intacta, publicação sem autorização explícita continua bloqueada.
+
 ## 20/12 — QA informativa: retorno dos carros e auditoria de rentabilidade
 - Escopo aprovado: auditar catálogo V2 e exibir payback líquido em `!carros` e menus equivalentes de compra. Nenhuma alteração de preços, rendimentos, taxas, cooldown, turnos, eventos, carteira, banco ou Web. Base oficial `83b1ad9d55b603d7fc1916c3c4c7a5587ced681b`; produção verificada no SHA `908475ca09cffb4a33e8b1d0bde9cb48fb26932d` (#561, WhatsApp conectado). Branch isolada `qa/car-payback-20261220`; publicação ainda não autorizada.
 - Projeção por carro no nível do jogador (sem eventos): média aproximada de tarifas/gorjetas e desconto efetivo de operação/TAXADE, cooldown 9 min, até 2 carros livres mais caros; CLT executivo com turno de 8h/dia, taxas/comissão/eficiência, tarifa real congelada do nível, retorno do carro isolado e da contratação de R$ 200.000 + carro. Inteiros, arredondamento para cima do número de corridas/horas/turnos; não implica renda garantida. Compartilha constantes e cálculo CLT com runtime sem mudança de comportamento; V1 sem linhas de ROI.
