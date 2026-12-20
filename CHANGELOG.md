@@ -1,5 +1,11 @@
 # CHANGELOG — Alpha Bot
 
+## 20/12 — PR #562 PUBLICADO: retorno líquido dos carros
+- Publicação autorizada explicitamente pelo proprietário. Candidato `50aac314590ae2325f2e29d6398a3219a316f05f`, merge `403753e250328d74cd7030ba2dd85f1eca82eca1`, cinco blobs de código/teste confirmados idênticos à QA; diff desde #561 restrito a esses cinco arquivos e três documentos. 68 workflows success, 1 skipped opcional, 16/16 testes locais; enumeração de tarifas/gorjetas no nível 312 com erro relativo máximo 0,075%. Escopo exclusivamente informativo, sem mudar tarifa, preços, comissão, duração de turnos, cooldowns, saldo ou catálogo de equipamentos. Não alterar rentabilidade dos carros de luxo sem nova aprovação.
+- Render principal summoner 7 `dep-dcju1vbncjis73b6q8eg`, status live, SHA `403753e250328d74cd7030ba2dd85f1eca82eca1` confirmado em /health, ok=true, WhatsApp open/conectado, authRegistered=true. Logs confirmam lock exclusivo e conexão escritora V2. Deploy automático permanece desligado; não houve segunda sessão WhatsApp.
+- Aiven V2 antes/depois: 2 RaidLotes running, mesmo encerramento máximo e maior contador started 983→986; 1 turno CLT Uber ativo, início e fim iguais. Nenhum Boss automático, Cerco, mineração ou CLT iFood ativo no snapshot. Sem escrita manual de dados nem envio de comando de teste em conta real. Web sem alterações de assets, /rpg HTTP 200, /api/v1/me sem autenticação HTTP 401.
+- Rollback compatível: deploy anterior `dep-dcj8f1gn74is73b06aug`, SHA `908475ca09cffb4a33e8b1d0bde9cb48fb26932d` (#561), mantém mineração v7, equipamentos #557/#559 e perfil #560; só usar se necessário, verificando atividades. O checkpoint QA abaixo é histórico; publicação concluída.
+
 ## 20/12 — PR #562: retorno dos carros, segunda rodada de QA
 - PR #562 aberto na branch `qa/car-payback-20261220`; primeiro candidato `75cfd22137afb85448781a861f47bc9a6a8c0b90`. O CI apontou guarda textual da suíte `reboot-transport-policy` (workflow `50634231996`) por extração da fórmula de CLT/8h para módulo compartilhado; cálculo idêntico, sem alteração de regras. Guarda ajustada para verificar delegação e fórmula compartilhada; novo teste numérico também no suite executado pelo CI. Testes locais de transporte + payback: 16/16, sem falhas. Nova rodada CI necessária. Produção intacta, publicação sem autorização explícita continua bloqueada.
 
