@@ -98,7 +98,7 @@ initProgression, HOUSES, CARS, MOTORCYCLES, BUSINESSES, CLT_UBER_TYPES, CLT_IFOO
 getDailyMissions, progressDailyMission, claimDailyMissions,
 getClanForUser, createClan, inviteToClan, acceptClanInvite, transferClanLeadership,
 kickClanMember, leaveClan, donateClan, listClans, listClanDonors,
-getHome, buyHouse, getHomeActivities, trainAtHome, restTeamPetsAtHome, getGarage, buyCar, tradeCar, carTradeInCredit, driveUber, getMotorcycleGarage, buyMotorcycle, deliverIfood,
+getHome, buyHouse, getHomeActivities, trainAtHome, restTeamPetsAtHome, getGarage, carCatalogText, buyCar, tradeCar, carTradeInCredit, driveUber, getMotorcycleGarage, buyMotorcycle, deliverIfood,
 hireCltUberDriver, getCltUberStatus, sellCltUberDriver, tradeCltUberDriver, startCltUberShift, startCltUberShiftsAuto, collectCltUber,
 hireCltIfoodDriver, getCltIfoodStatus, startCltIfoodShifts, collectCltIfood,
 getPatrimony, patrimonyLeaderboard, getBusinesses, buyBusiness, collectBusinesses, upgradeBusiness, businessUpgradeQuote, sellCar, sellMotorcycle,
@@ -9876,8 +9876,7 @@ return true
 }
 if(input==='4'){
 setQuickFlow(chat,sender,'car_select',{},90000)
-let text='🚗 *ESCOLHA UM CARRO*\n\n'
-CARS.forEach((c,i)=>text+=`*${i+1}.* ${c.name} — R$ ${fmt(c.price)}\n`)
+let text=await carCatalogText(sender,'🚗 *ESCOLHA UM CARRO*')
 text+='\n0️⃣ Cancelar'
 await reply(text)
 return true
@@ -10008,11 +10007,7 @@ return true
 }
 setQuickFlow(chat,sender,'car_confirm',{id:item.id,name:item.name,price:item.price},90000)
 await reply(
-`🚗 *CONFIRMAR COMPRA*
-Carro: *${item.name}*
-Valor: *R$ ${fmt(item.price)}*
-1️⃣ Confirmar
-2️⃣ Cancelar`
+(await carCatalogText(sender,'🚗 *CONFIRMAR COMPRA*',item))+'\n1️⃣ Confirmar\n2️⃣ Cancelar'
 )
 return true
 }
@@ -13724,16 +13719,14 @@ await reply('🐾 *PETS DESCANSADOS!*\n\n🏡 '+r.house.name+' — +'+r.house.pe
 }
 } else if(['carros','concessionaria','concessionária'].includes(cmd)){
 setQuickFlow(chat,sender,'car_select',{},90000)
-let text='🚗 *CONCESSIONÁRIA DO ALPHA BOT*\n\n'
-CARS.forEach((c,i)=>text+=`*${i+1}.* ${c.name} — R$ ${fmt(c.price)}\n`)
+let text=await carCatalogText(sender,'🚗 *CONCESSIONÁRIA DO ALPHA BOT*')
 text+='\n🚗 Garagem atual comporta até 5 carros.\n♻️ Para trocar usando um carro de entrada, utilize *!vendercarro*.\n👉 *Responda com o número do carro.*\n0️⃣ Cancelar'
 await reply(text)
 } else if(['comprarcarro'].includes(cmd)){
 const input=args[0]
 if(!input){
 setQuickFlow(chat,sender,'car_select',{},90000)
-let text='🚗 *QUAL CARRO QUER COMPRAR?*\n\n'
-CARS.forEach((c,i)=>text+=`*${i+1}.* ${c.name} — R$ ${fmt(c.price)}\n`)
+let text=await carCatalogText(sender,'🚗 *QUAL CARRO QUER COMPRAR?*')
 text+='\n0️⃣ Cancelar'
 return await reply(text)
 }

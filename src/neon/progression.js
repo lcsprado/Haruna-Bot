@@ -11,6 +11,7 @@ import {rebootEconomyEnabled,V2_BUSINESS_ECONOMY,V2_GROUP_FLASH,v2GroupFlashBudg
 import {BUSINESS_V3_LEVEL_GROWTH_PERCENT,BUSINESS_V3_UPGRADE_PRICE_RATES} from './business-rebalance-v3.js'
 import {groupWeeklyChoice,groupWeeklyV2Choice,GROUP_WEEKLY_V2_START} from './group-weekly-mission-policy.js'
 import {v2TransportFare,v2ManualPaidFleet,v2TravelSettlement,v2CltTripNet,cltNewShiftTripNet,cltFrozenTripNet} from './reboot-transport-policy.js'
+import {UBER_MANUAL_COOLDOWN_SECONDS,UBER_RIDE_TYPES,UBER_TIP_CHANCE,UBER_TIP_MIN,UBER_TIP_RANGE,UBER_CLT_SHIFT_SECONDS,uberCltBaseTripNet,carPaybackQuote,formatCarPayback,carPaybackAssumptions} from './car-payback.js'
 
 const nowSql='(EXTRACT(EPOCH FROM NOW())::BIGINT)'
 
@@ -83,7 +84,7 @@ export const CLT_UBER_TYPES=[
   {id:'experiente',name:'Motorista Experiente',price:75000,intervalMin:15,efficiency:.65,commission:.25},
   {id:'executivo',name:'Motorista Executivo',price:200000,intervalMin:12,efficiency:.75,commission:.18},
 ]
-const CLT_UBER_SHIFT_SECONDS=8*60*60
+const CLT_UBER_SHIFT_SECONDS=UBER_CLT_SHIFT_SECONDS
 export const CLT_IFOOD_TYPES=[
   {id:'comum',name:'Motoboy Comum',price:15000,intervalMin:20,efficiency:.55,commission:.35},
   {id:'experiente',name:'Motoboy Experiente',price:45000,intervalMin:15,efficiency:.65,commission:.25},
@@ -970,16 +971,16 @@ export async function driveUber(jid,taxMultiplier=1){
   if(!garage.length) throw new Error('Todos os seus carros estão em turno no CLT Uber. Use !centraluber para acompanhar.')
   const tiers=UBER_TIERS
   return tx(async client=>{
-    const cooldown=9*60
+    const cooldown=UBER_MANUAL_COOLDOWN_SECONDS
     const cd=await claimCooldown(client,`uber:${jid}`,cooldown)
     if(!cd.ok) return cd
-    const types=[{name:'curta',factor:.85},{name:'média',factor:1},{name:'longa',factor:1.25},{name:'premium',factor:1.6}]
+    const types=UBER_RIDE_TYPES
     const details=garage.map(v=>{
       const tier=tiers[v.id]||tiers.popular
       const ride=types[Math.floor(Math.random()*types.length)]
       const base=Math.floor(tier.min+Math.random()*(tier.max-tier.min+1))
       const fare=Math.max(1,Math.round(base*ride.factor))
-      const tip=Math.random()<.22?Math.max(20,Math.round(fare*(.08+Math.random()*.17))):0
+      const tip=Math.random()<UBER_TIP_CHANCE?Math.max(20,Math.round(fare*(UBER_TIP_MIN+Math.random()*UBER_TIP_RANGE))):0
       const paidFare=v2TransportFare(fare,'uber'),paidTip=v2TransportFare(tip,'uber')
       return {car:v,category:tier.category,ride:ride.name,fare:paidFare,tip:paidTip,total:paidFare+paidTip}
     })
@@ -1024,11 +1025,22 @@ export async function buyCar(jid,input){
 function cltUberTripNet(carId,driverType){
   const tier=UBER_TIERS[carId]||UBER_TIERS.popular
   const d=CLT_UBER_TYPES.find(x=>x.id===driverType)||CLT_UBER_TYPES[0]
-  const avgBase=(Number(tier.min)+Number(tier.max))/2
-  const avgRideFactor=(.85+1+1.25+1.6)/4
-  const avgTipFactor=1+(.22*.125)
-  const gross=avgBase*avgRideFactor*avgTipFactor*d.efficiency
-  return v2CltTripNet(gross,d.commission,'uber')
+  return uberCltBaseTripNet(tier,d,{enabled:rebootEconomyEnabled()})
+}
+
+// Somente menu de compra. Não toca em turnos, carteiras ou cooldown.
+export async function carCatalogText(jid,title,onlyCar=null){
+  const rows=onlyCar?[onlyCar]:CARS
+  const enabled=rebootEconomyEnabled()
+  const level=enabled?Math.max(1,Number((await db.query('SELECT level FROM users WHERE jid=$1',[jid])).rows[0]?.level)||1):1
+  const driver=CLT_UBER_TYPES.find(d=>d.id==='executivo')
+  let text=title+'\n\n'
+  rows.forEach((car,i)=>{
+    text+=(onlyCar?'':`*${i+1}.* `)+`${car.name} — R$ ${car.price.toLocaleString('pt-BR')}\n`
+    if(enabled)text+=formatCarPayback(carPaybackQuote(car,UBER_TIERS[car.id],driver,level))
+  })
+  if(enabled)text+='\n'+carPaybackAssumptions(level,driver)
+  return text
 }
 
 // Fix the rate for the entire shift. NULL marks an existing/legacy shift.
