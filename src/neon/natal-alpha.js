@@ -46,6 +46,8 @@ export const NATAL_MISSIONS=Object.freeze([
 ].map(Object.freeze))
 // Rotação histórica de 02 a 06/12; a partir de 07/12, Raid 30–40 é fixa no lote.
 const NATAL_RAID30_AUTO_START='2026-12-07'
+export const NATAL_COOP_RAID_DAY='2026-12-22'
+const NATAL_COOP_RAID_MISSION=Object.freeze({id:'raidCoop',counter:'raidCoop',title:'Raids manuais com amigos Lv. 30+ (2+ participantes)',target:5,stars:3,unit:'vitórias'})
 const raid30Fixed=day=>day>=NATAL_RAID30_AUTO_START&&day<'2026-12-25'
 export const NATAL_ACTIVITY_BONUS_START='2026-12-10'
 const NATAL_ACTIVITY_BONUS_START_SEC=Date.parse('2026-12-10T00:00:00-03:00')/1000
@@ -70,7 +72,8 @@ function missionsForDay(day,progress={}){
  const base=raid30Fixed(day)&&!raid30Grandfathered(day,progress)
   ?NATAL_MISSIONS.map(m=>m.id==='raid30'?{...m,target:25}:m)
   :NATAL_MISSIONS
- return activityBonusOpen(day)?[...base,...ACTIVITY_BONUS_MISSIONS]:base
+ const scheduled=day===NATAL_COOP_RAID_DAY?base.map(m=>m.id==='raid60'?NATAL_COOP_RAID_MISSION:m):base
+ return activityBonusOpen(day)?[...scheduled,...ACTIVITY_BONUS_MISSIONS]:scheduled
 }
 export function natalRaidMode(counter,day='2026-12-01'){
  // Exceção aprovada exclusivamente para 04/12: as duas modalidades compartilham a meta.
@@ -91,11 +94,17 @@ export function natalMissionEvent(kind,{level=0,seconds=0,manual=false,automatic
  if(kind==='raid'&&won&&Number.isSafeInteger(level)&&manual!==automatic){
   const counter=level>=30&&level<=40?'raid30':level>=50&&level<=55?'raid50':level>=60?'raid60':null
   const mode=natalRaidMode(counter,day)
+  if(counter==='raid60'&&day===NATAL_COOP_RAID_DAY)return null
   if(counter&&(mode==='both'||mode===(automatic?'lote':'manual')))return {counter,amount:1}
  }
  if(kind==='mining'&&Number.isSafeInteger(seconds)&&seconds>0)return {counter:'mining',amount:seconds}
  if(kind==='weeklyBoss'&&won)return {counter:'weeklyBoss',amount:1}
  return null
+}
+// Independent goal, same settlement receipt as the normal Raid goal. Count only meaningful, distinct reward-eligible participants.
+export function natalCoopRaidEvent({level=0,manual=false,automatic=false,won=false,completed=false,contributors=0}={},day='2026-12-01'){
+ if(day!==NATAL_COOP_RAID_DAY||completed!==true||won!==true||manual!==true||automatic!==false||!Number.isSafeInteger(level)||level<30||!Number.isSafeInteger(contributors)||contributors<2)return null
+ return {counter:'raidCoop',amount:1}
 }
 export function natalMissionStatus(progress={},day='2026-12-01'){
  return missionsForDay(day,progress).map(m=>{
@@ -351,14 +360,19 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
  if(!enabled||natalPhase(now)!=='first'||!canonicalJid(jid))return 0
  const day=natalDay(now)
  const event=natalMissionEvent(kind,details,day)
- if(!event||!await eligible(c,jid))return 0
+ const coop=kind==='raid'?natalCoopRaidEvent(details,day):null
+ const events=[event,coop].filter(Boolean)
+ if(!events.length||!await eligible(c,jid))return 0
  assertKey(key)
  const a=await account(c,jid)
  const previous=await prior(c,jid,'earn',key)
  if(previous)return 0
  await c.query("INSERT INTO natal_alpha_days(jid,day_key) VALUES($1,$2) ON CONFLICT DO NOTHING",[jid,day])
  const row=(await c.query("SELECT earned,progress FROM natal_alpha_days WHERE jid=$1 AND day_key=$2 FOR UPDATE",[jid,day])).rows[0]
- const plan=natalMissionAdvance(row.progress||{},event,day)
+ const plan=events.reduce((acc,next)=>{
+  const step=natalMissionAdvance(acc.progress,next,day)
+  return {progress:step.progress,base:acc.base+step.base,completed:[...acc.completed,...step.completed]}
+ },{progress:row.progress||{},base:0,completed:[]})
  const extra=kind==='weeklyBoss'||activityBonusKind(kind)
  const bonus=extra?plan.base:0
  const daily=extra?0:Math.max(0,Math.min(plan.base,NATAL_DAILY_LIMIT-Number(row.earned)))
@@ -367,7 +381,7 @@ export async function awardNatalStars(c,jid,key,kind,details,{now=Date.now(),ena
  if(earned){
   await c.query("UPDATE natal_alpha_accounts SET stars=stars+$2 WHERE jid=$1",[jid,earned])
  }
- await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned,missionVersion:activityBonusKind(kind)?6:raid30Fixed(day)?5:day>='2026-12-02'?4:3,daily,bonus,completed:plan.completed,...(kind==='raid'?{raidMode:details.automatic?'lote':'manual',level:details.level}:{})})
+ await receipt(c,jid,'earn',key,{kind,day,earned,balance:Number(a.stars)+earned,missionVersion:activityBonusKind(kind)?6:raid30Fixed(day)?5:day>='2026-12-02'?4:3,daily,bonus,completed:plan.completed,...(kind==='raid'?{raidMode:details.automatic?'lote':'manual',level:details.level,...(coop?{coop:true,contributors:details.contributors}:{})}:{})})
  return earned
 }
 async function buyNatalPhase2(c,jid,id,key,now){
