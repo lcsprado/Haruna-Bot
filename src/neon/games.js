@@ -1464,6 +1464,7 @@ async function finishRaidRewards(c,s,cfg,chat){
   const relative=lote&&s.loteRewardRuleVersion?raidLoteRelativePolicy(s.loteRewardPlayerLevel,cfg.level,s.loteRewardRuleVersion):null
   const ranked=raidV2EligibleRewards(Object.values(s.players||{})).sort((a,b)=>Number(b.damage||0)-Number(a.damage||0))
   const total=ranked.reduce((n,p)=>n+Number(p.damage||0),0)||1
+  const natalContributors=lote?0:new Set(ranked.map(p=>p.jid).filter(Boolean)).size
   // Invasão das Raids — 04/10/2026, 14:00–15:30 America/Sao_Paulo.
   // A compensação por desconexões usa uma janela dinâmica persistida no Neon.
   const now=Date.now()
@@ -1757,7 +1758,7 @@ async function finishRaidRewards(c,s,cfg,chat){
       }
     }
     const natalKey=lote?(s.loteAttemptId?'raidlote:'+s.loteAttemptId+':'+cfg.level:null):Number(s.startedAt)>0?'raid:'+chat+':'+s.startedAt+':'+cfg.level:null
-    const natalStars=natalKey?await awardNatalStars(c,p.jid,natalKey,'raid',{completed:true,manual:!lote,automatic:lote,won:true,level:cfg.level},{enabled:natalRuntimeEnabled(),now}):0
+    const natalStars=natalKey?await awardNatalStars(c,p.jid,natalKey,'raid',{completed:true,manual:!lote,automatic:lote,won:true,level:cfg.level,contributors:natalContributors},{enabled:natalRuntimeEnabled(),now}):0
     rewards.push({...(natalStars?{natalStars}:{}),jid:p.jid,name:p.name,damage:Number(p.damage||0),petBonusDamage:Number(p.petBonusDamage||0),petSkillHealing:Number(p.petSkillHealing||0),classHealing:Number(p.classHealing||0),
       ...(rebootEconomyEnabled()?raidRoleReport(p):{}),
       classHealingActivations:Number(p.classHealingActivations||0),

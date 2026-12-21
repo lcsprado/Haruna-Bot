@@ -6,8 +6,9 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,formatNatalRanking,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalCoopRaidEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
 import {NATAL_PHASE2_END,NATAL_PHASE2_STONE_IDS} from '../src/neon/natal-alpha-phase2-policy.js'
+import {raidV2EligibleRewards} from '../src/neon/reboot-economy-policy.js'
 const now=NATAL_START+3600000
 test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalPhase(NATAL_START-1),'before')
@@ -164,7 +165,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    }
    if(day==='2026-12-04')assert.equal(await earn(who,'r50:'+i+':1','raid',{automatic:true,won:true,level:50},date),0)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,17)
-   for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60},date)
+   for(let k=0;k<5;k++)await earn(who,'r60:'+i+':'+k,'raid',{manual:true,won:true,level:60,contributors:day==='2026-12-22'?2:1},date)
    assert.equal((await readNatalStatus(db,who,{now:date})).earnedToday,20)
   }
   await fill(jid,0,true)
@@ -254,6 +255,64 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   assert.deepEqual(windows,[{from:1800,to:7200,seconds:5400}])
   assert.equal(await readNatalIntervals(db,other,'xp',start,end,{enabled:true}).then(x=>x.length),0)
   assert.equal(await readNatalIntervals(db,jid,'xp',start,end,{enabled:false}).then(x=>x.length),0)
+
+  // 22/12 only: two reward-eligible players share a win, each with their own receipt.
+  const coopDay=Date.parse('2026-12-22T00:00:00-03:00'),coopA='10000000081@s.whatsapp.net',coopB='10000000082@s.whatsapp.net',idle='10000000083@s.whatsapp.net'
+  for(const who of [coopA,coopB,idle]){
+   await db.query('INSERT INTO users(jid) VALUES($1)',[who])
+   await db.query('INSERT INTO stats VALUES($1,true)',[who])
+  }
+  const raidDetails={manual:true,automatic:false,won:true,level:50,contributors:2}
+  const statusCoop=who=>readNatalStatus(db,who,{now:coopDay})
+  const checkCoop=async(who,coop,normal,stars)=>{
+   const s=await statusCoop(who)
+   assert.equal(s.missions.find(m=>m.id==='raidCoop').value,coop)
+   assert.equal(s.missions.find(m=>m.id==='raid50').value,normal)
+   assert.equal(s.earnedToday,stars)
+   assert.equal(s.stars,stars)
+  }
+  for(const who of [coopA,coopB]){
+   // Solo Lv60 and automatic Lv60 must not advance the replaced goal.
+   assert.equal(await earn(who,'solo60','raid',{...raidDetails,level:60,contributors:1},coopDay),0)
+   assert.equal(await earn(who,'auto60','raid',{...raidDetails,level:60,manual:false,automatic:true},coopDay),0)
+   for(let k=0;k<5;k++)await earn(who,'solo50:'+k,'raid',{...raidDetails,contributors:1},coopDay)
+   await checkCoop(who,0,5,0)
+  }
+  const teamWin=(key)=>tx(async c=>{
+   const results=[]
+   for(const who of [coopA,coopB])results.push(await awardNatalStars(c,who,key,'raid',{completed:true,...raidDetails},{enabled:true,now:coopDay}))
+   return results
+  })
+  // Roll back a simulated settlement and verify neither participant gets progress.
+  await assert.rejects(tx(async c=>{
+   await awardNatalStars(c,coopA,'rolled-back','raid',{completed:true,...raidDetails},{enabled:true,now:coopDay})
+   throw Error('rollback fixture')
+  }),/rollback fixture/)
+  await checkCoop(coopA,0,5,0)
+  for(let k=0;k<4;k++)assert.deepEqual(await teamWin('coop:'+k),[0,0])
+  for(const who of [coopA,coopB])await checkCoop(who,4,9,0)
+  const results=await Promise.all([teamWin('coop:4'),teamWin('coop:4')])
+  assert.equal(results.flat().reduce((sum,x)=>sum+x,0),10) // each: 3 coop + 2 ordinary mission
+  for(const who of [coopA,coopB]){
+   await checkCoop(who,5,10,5)
+   const rec=(await db.query("SELECT result FROM natal_alpha_receipts WHERE jid=$1 AND operation='earn' AND request_key='coop:4'",[who])).rows[0].result
+   assert.equal(rec.earned,5)
+   assert.equal(rec.coop,true)
+   assert.equal(rec.contributors,2)
+   assert.deepEqual(rec.completed,['raid50','raidCoop'])
+   assert.match(formatNatalMenu(await statusCoop(who),coopDay),/Raids manuais com amigos Lv\. 30\+.*5\/5.*Concluída/)
+  }
+  await checkCoop(idle,0,0,0)
+  assert.deepEqual(await teamWin('coop:5'),[0,0])
+  for(const day of [coopDay-1,coopDay+86400000]){
+   const key='adjacent:'+day
+   await earn(coopA,key,'raid',{...raidDetails,level:60,contributors:2},day)
+   const s=await readNatalStatus(db,coopA,{now:day})
+   assert.equal(s.missions.find(m=>m.id==='raid60').value,1)
+   assert.ok(!s.missions.some(m=>m.id==='raidCoop'))
+  }
+  // A retry after the date boundary cannot reuse yesterday's victory.
+  assert.equal(await earn(coopA,'coop:4','raid',{...raidDetails,level:50},coopDay+86400000),0)
 
   // Phase 2: synthetic accounts and fixture-only inventory, never production.
   const oldMode=process.env.ALPHA_REBOOT_MODE
@@ -423,6 +482,7 @@ test('Web Natal: estado renderizado, saldo, estoque, limite compartilhado e vira
  assert.match(reserved,/data-natal-activate="silver_xp"/)
  ui.natalTab='shop';assert.doesNotMatch(render({...s,phase:'reserved'}),/data-natal-buy=/)
  ui.natalTab='rules';assert.match(render(s),/Como ganhar estrelas/);assert.match(render(s),/6\/10/);assert.match(render(s),/180\/360 min/)
+ const coopHtml=render({...s,missions:natalMissionStatus({raidCoop:3},'2026-12-22')});assert.match(coopHtml,/Raids manuais com amigos Lv\. 30\+.*3\/5/);assert.doesNotMatch(coopHtml,/Raids manuais Lv\. 60\+/)
  ui.natalTab='ranking';assert.match(render({...s,ranking:[{position:1,name:'Líder',earned:85,balance:25}]}),/Líder.*Saldo disponível: 25 ⭐.*85 ⭐/)
  assert.match(render({...s,ranking:[]}),/Nenhum participante/)
  assert.match(render(s),/Ranking indisponível/)
@@ -667,4 +727,40 @@ test('bônus de atividades: 1 estrela por tipo por dia, sem reduzir as 20 princi
  assert.equal(natalActivitySeconds(cut-1800,cut+1799),1799)
  assert.equal(natalActivitySeconds(cut-1800,cut+1800),1800)
  assert.equal(natalActivitySeconds(cut+100,cut),0)
+})
+
+test('Natal 22/12: cinco Raids manuais coop Lv30+, corte BRT, anti-carona e demais metas intactas',()=>{
+ const day='2026-12-22',regular={completed:true,won:true,manual:true,automatic:false,level:60,contributors:2}
+ assert.equal(natalDay(Date.parse('2026-12-22T02:59:59.999Z')),'2026-12-21')
+ assert.equal(natalDay(Date.parse('2026-12-22T03:00:00Z')),day)
+ assert.equal(natalDay(Date.parse('2026-12-23T02:59:59.999Z')),day)
+ assert.equal(natalDay(Date.parse('2026-12-23T03:00:00Z')),'2026-12-23')
+ for(const d of ['2026-12-21','2026-12-23']){
+  assert.equal(natalCoopRaidEvent(regular,d),null)
+  assert.deepEqual(natalMissionEvent('raid',regular,d),{counter:'raid60',amount:1})
+  assert.ok(natalMissionStatus({},d).some(m=>m.id==='raid60'))
+ }
+ assert.equal(natalMissionEvent('raid',regular,day),null)
+ assert.equal(natalMissionStatus({raid60:5},day).find(m=>m.id==='raidCoop').value,0)
+ assert.equal(natalMissionStatus({},day).some(m=>m.id==='raid60'),false)
+ assert.equal(natalMissionStatus({},day).filter(m=>!m.bonus).reduce((sum,m)=>sum+m.stars,0),20)
+ assert.deepEqual(natalMissionEvent('raid',{...regular,level:50},day),{counter:'raid50',amount:1})
+ assert.deepEqual(natalMissionEvent('raid',{...regular,level:30,manual:false,automatic:true},day),{counter:'raid30',amount:1})
+ for(const extra of [{contributors:0},{contributors:1},{contributors:1.9},{contributors:'2'},{level:29},{level:30.5},{manual:false},{automatic:true},{won:false},{completed:false}])assert.equal(natalCoopRaidEvent({...regular,...extra},day),null)
+ const qualified=raidV2EligibleRewards([{jid:'a',damage:10000},{jid:'b',damage:1},{jid:'c',damage:0,classHealing:500}],{enabled:true})
+ assert.deepEqual(qualified.map(p=>p.jid),['a','c'])
+ let progress={}
+ for(let i=0;i<7;i++){
+  const event=natalCoopRaidEvent({...regular,level:[30,50,55,60,70][i%5],contributors:qualified.length},day)
+  assert.deepEqual(event,{counter:'raidCoop',amount:1})
+  const plan=natalMissionAdvance(progress,event,day)
+  assert.equal(plan.base,i===4?3:0)
+  progress=plan.progress
+ }
+ assert.equal(progress.raidCoop,5)
+ assert.equal(natalMissionStatus(progress,day).find(m=>m.id==='raidCoop').completed,true)
+ const games=readFileSync(new URL('../src/neon/games.js',import.meta.url),'utf8')
+ assert.match(games,/const ranked=raidV2EligibleRewards\(Object\.values\(s\.players\|\|\{\}\)\)/)
+ assert.match(games,/const natalContributors=lote\?0:new Set\(ranked\.map\(p=>p\.jid\)\.filter\(Boolean\)\)\.size/)
+ assert.match(games,/awardNatalStars\(c,p\.jid,natalKey,'raid',\{completed:true,manual:!lote,automatic:lote,won:true,level:cfg\.level,contributors:natalContributors\}/)
 })
