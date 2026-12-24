@@ -83,6 +83,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    CREATE TABLE equipment_star_forges(jid text,item_id text,stars integer,level integer,updated_at bigint,PRIMARY KEY(jid,item_id));
    CREATE TABLE equipment_upgrade_copies(jid text,item_id text,level integer,quantity integer,PRIMARY KEY(jid,item_id,level));
    CREATE TABLE equipment_enchantments(jid text,item_id text,stone_id text);
+   CREATE TABLE bound_inventory_items(jid text,item_id text,source_key text,quantity integer,PRIMARY KEY(jid,item_id,source_key));
    CREATE TABLE equipment_upgrades(jid text,item_id text,level integer,updated_at bigint,PRIMARY KEY(jid,item_id));
    CREATE TABLE pet_collection(id bigserial PRIMARY KEY,jid text,species text,name text,level integer,xp integer,energy integer,power integer,hp integer,max_hp integer,active boolean);
    CREATE TABLE alpha_xp_boosts(jid text PRIMARY KEY,expires_at bigint,bonus_remaining integer);
@@ -319,7 +320,7 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
   process.env.ALPHA_REBOOT_MODE='classes_only'
   try{
    const buyer='10000000091@s.whatsapp.net',poor='10000000092@s.whatsapp.net'
-   for(const [who,stars] of [[buyer,750],[poor,179]]){
+   for(const [who,stars] of [[buyer,670],[poor,59]]){
     await db.query('INSERT INTO users(jid) VALUES($1)',[who])
     await db.query('INSERT INTO stats VALUES($1,true)',[who])
     await db.query('INSERT INTO natal_alpha_accounts(jid,stars) VALUES($1,$2)',[who,stars])
@@ -333,18 +334,51 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    await assert.rejects(buy2('phase2_noel_blade','too-early',NATAL_END-1),/indisponível/)
    await assert.rejects(buy2('phase2_noel_blade','poor',NATAL_END,poor),/insuficientes/)
    assert.equal(await inv(poor,'natal_lamina_noel_20261225'),0)
-   assert.equal(await balance(poor),179)
+   assert.equal(await balance(poor),59)
+   await assert.rejects(buy2('phase2_noel_forge','no-blade',NATAL_END,poor),/possuir/)
+   assert.equal(await balance(poor),59)
    const same=await Promise.all([buy2('phase2_noel_blade','blade-once'),buy2('phase2_noel_blade','blade-once')])
    assert.deepEqual(same[0],same[1])
-   assert.equal(same[0].reward.stars,5)
+   assert.equal(same[0].reward.stars,1)
    assert.equal(same[0].reward.level,1)
    assert.equal(await inv(buyer,'natal_lamina_noel_20261225'),1)
-   assert.equal(await balance(buyer),570)
-   assert.deepEqual((await db.query('SELECT stars,level FROM equipment_star_forges WHERE jid=$1',[buyer])).rows,[{stars:5,level:1}])
+   assert.equal(await balance(buyer),610)
+   assert.equal((await db.query('SELECT stars,level FROM equipment_star_forges WHERE jid=$1',[buyer])).rowCount,0)
+   assert.equal((await db.query('SELECT quantity FROM bound_inventory_items WHERE jid=$1',[buyer])).rows[0].quantity,1)
    assert.deepEqual((await db.query('SELECT level FROM equipment_upgrades WHERE jid=$1',[buyer])).rows,[{level:1}])
    assert.equal((await db.query('SELECT * FROM equipment_upgrade_copies WHERE jid=$1',[buyer])).rowCount,0)
    await assert.rejects(buy2('phase2_noel_blade','blade-again'),/possui|Limite/)
    await assert.rejects(buy2('phase2_noel_reindeer','blade-once'),/Identificador/)
+   assert.equal((await readNatalStatus(db,buyer,{now:NATAL_END})).phase2Products.length,8)
+   // Simulate a normally paid Lv.4 upgrade and enchantment before seasonal forge.
+   await db.query('INSERT INTO equipment_upgrade_copies VALUES($1,$2,4,1)',[buyer,'natal_lamina_noel_20261225'])
+   await db.query('UPDATE equipment_upgrades SET level=4 WHERE jid=$1',[buyer])
+   await db.query('INSERT INTO equipment_enchantments VALUES($1,$2,$3)',[buyer,'natal_lamina_noel_20261225','fixture-stone'])
+   const f=await Promise.all([buy2('phase2_noel_forge','forge-once'),buy2('phase2_noel_forge','forge-once')])
+   assert.deepEqual(f[0],f[1]);assert.equal(f[0].reward.stars,2);assert.equal(f[0].reward.level,4)
+   assert.equal(await balance(buyer),600)
+   assert.equal((await db.query('SELECT * FROM equipment_upgrade_copies WHERE jid=$1',[buyer])).rowCount,0)
+   // Two distinct confirmed upgrades are serialized, same key never double charges.
+   const g=await Promise.all([buy2('phase2_noel_forge','forge-three'),buy2('phase2_noel_forge','forge-four')])
+   assert.deepEqual(g.map(x=>x.reward.stars).sort(),[3,4])
+   await assert.rejects(tx(async c=>{await buyNatalProduct(c,buyer,'phase2_noel_forge','forge-rollback',{enabled:true,now:NATAL_END});throw Error('rollback fixture')}),/rollback fixture/)
+   assert.equal(await balance(buyer),580)
+   assert.equal((await db.query('SELECT stars FROM equipment_star_forges WHERE jid=$1',[buyer])).rows[0].stars,4)
+   assert.equal((await db.query("SELECT 1 FROM natal_alpha_receipts WHERE jid=$1 AND request_key='forge-rollback'",[buyer])).rowCount,0)
+   await assert.rejects(buy2('phase2_noel_forge','forge-closed',NATAL_PHASE2_END),/indisponível/)
+   const max=await buy2('phase2_noel_forge','forge-five');assert.equal(max.reward.stars,5);assert.equal(max.reward.level,4)
+   assert.equal(await balance(buyer),570)
+   assert.deepEqual((await db.query('SELECT stars,level FROM equipment_star_forges WHERE jid=$1',[buyer])).rows,[{stars:5,level:4}])
+   assert.equal((await db.query('SELECT level FROM equipment_upgrades WHERE jid=$1',[buyer])).rows[0].level,4)
+   assert.equal((await db.query('SELECT stone_id FROM equipment_enchantments WHERE jid=$1',[buyer])).rows[0].stone_id,'fixture-stone')
+   assert.equal(await inv(buyer,'natal_lamina_noel_20261225'),1)
+   await assert.rejects(buy2('phase2_noel_forge','forge-six'),/máxima|Limite/)
+   assert.deepEqual(await buy2('phase2_noel_forge','forge-five',NATAL_PHASE2_END),max)
+   await db.query('UPDATE natal_alpha_accounts SET stars=65 WHERE jid=$1',[poor])
+   await buy2('phase2_noel_blade','poor-blade',NATAL_END,poor)
+   await assert.rejects(buy2('phase2_noel_forge','poor-forge',NATAL_END,poor),/insuficientes/)
+   assert.equal(await balance(poor),5)
+   assert.equal((await db.query('SELECT stars FROM equipment_star_forges WHERE jid=$1',[poor])).rowCount,0)
    const race=await Promise.allSettled([buy2('phase2_noel_reindeer','pet-a'),buy2('phase2_noel_reindeer','pet-b')])
    assert.equal(race.filter(r=>r.status==='fulfilled').length,1)
    assert.equal(await balance(buyer),320)
