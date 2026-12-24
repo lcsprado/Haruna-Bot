@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ARENA_GUARDIANS,arenaLoadout,arenaBaseStats,arenaQuota,arenaReward,arenaVirtualJid,isArenaBotMention} from '../src/neon/v2-arena-policy.js'
+import {readFileSync} from 'node:fs'
+import {ARENA_GUARDIANS,arenaLoadout,arenaBaseStats,arenaQuota,arenaReward,arenaVirtualJid,isArenaBotMention,ALPHA_ARENA_TAUNTS,alphaArenaTaunt} from '../src/neon/v2-arena-policy.js'
 
 test('endgame opponents have independent fixed ceilings and actual equipment upgrade rules',()=>{
  for(const level of [273,296,300,450,999]){
@@ -37,4 +38,17 @@ test('mention matching does not equate phone and LID namespaces or names',()=>{
  assert.equal(isArenaBotMention('12345678901@lid',['12345678901@s.whatsapp.net']),false)
  assert.equal(isArenaBotMention('Alpha Bot',['12345678901@s.whatsapp.net']),false)
  assert.equal(arenaVirtualJid('easy'),'arena-npc:easy')
+})
+
+test('Alpha taunts rotate through 15 distinct lines and stay inside the single Arena menu',()=>{
+ assert.equal(ALPHA_ARENA_TAUNTS.length,15)
+ assert.equal(new Set(ALPHA_ARENA_TAUNTS).size,15)
+ assert.ok(ALPHA_ARENA_TAUNTS.every(t=>t.length<140&&!t.includes('\n')))
+ for(let i=0;i<15;i++)assert.equal(alphaArenaTaunt(()=>(i+0.5)/15),ALPHA_ARENA_TAUNTS[i])
+ const wa=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
+ const menu=wa.split('async function showAlphaArenaMenu(')[1].split('async function resolvePlayerJid(')[0]
+ assert.equal((menu.match(/alphaArenaTaunt\(\)/g)||[]).length,1)
+ assert.equal((menu.match(/await reply\(/g)||[]).length,1)
+ assert.match(menu,/state\.remaining/)
+ assert.match(menu,/arena_select/)
 })
