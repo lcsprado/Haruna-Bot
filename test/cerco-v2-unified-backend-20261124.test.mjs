@@ -10,7 +10,7 @@ const web=file('../web/clan-siege-ui.js')
 test('Vercel encaminha Cerco para o mesmo backend autenticado da V2, nao Render beta',()=>{
  assert.equal(config.rewrites.filter(x=>/clan-siege/.test(x.source)).length,0)
  const catchAll=config.rewrites.find(x=>x.source==='/api/v1/:path*')
- assert.equal(catchAll?.destination,'https://alpha-bot-whatsapp.onrender.com/api/v1/:path*')
+ assert.equal(catchAll?.destination,'https://alpha-bot-whatsapp-oregon.onrender.com/api/v1/:path*')
  assert.ok(!JSON.stringify(config).includes('alpha-web-api-beta.onrender.com'))
 })
 test('GET e POST do Cerco so existem apos validar sessao Web com senha',()=>{
