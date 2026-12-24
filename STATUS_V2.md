@@ -1,5 +1,8 @@
 # Alpha Bot — STATUS_V2
 
+## 24/12 — Progresso quantitativo da reconstrução Aiven
+- A pedido do titular, nova consulta ao Aiven confirmou REBUILDING / syncing_data: basebackup 536.888.938 de 536.888.938 bytes (concluído); stream 50.331.648 de 2.634.022.912 bytes descomprimidos (1,91% da fase, não do serviço todo). Apenas uma amostra quantitativa; sem velocidade média ou ETA confirmado. Mesmo deploy Oregon live registrado. Não alterar/reiniciar banco; reconsultar a pedido do titular. Nenhuma alteração de dados ou runtime.
+
 ## 24/12 — Recuperação solicitada; Aiven ainda em sincronização
 - Após solicitação de reparo do titular, HEAD anterior `b1553ca3e8414f637ee207713434fe98f0cc5fd0`, Render Oregon não suspenso, mesmo deploy live `dep-dcmoted9fdbs73bi1q80`. Nova tentativa de reinício automático às 19:22:14 BRT, falha DNS PostgreSQL `ENOTFOUND` às 19:22:21. Aiven Primary `lcsh-3393/alphabot` continua REBUILDING, plano `free-1-1gb`; atualização às 19:15:23 BRT; nó substituto em `syncing_data`, fase basebackup concluída e stream ainda não concluída. Sem atualização pendente ou notificação de serviço exibida. Não há ETA verificável nem motivo confirmado do rebuild. O próprio provedor está restaurando/sincronizando os dados; não há intervenção segura para acelerar; não reiniciar ou mudar URI/plano enquanto isso. Monitor externo salvo permanece ativo. Próximo: titular solicitar nova checagem após avanço do provedor; confirmar RUNNING e SELECT em `alpha_prod_v2`, observar recuperação automática Render/exclusividade/WA; somente se persistir após banco acessível, reiniciar Oregon com o mesmo SHA funcional. Sem mudanças em produção, nenhuma restauração manual, sem perda de dados afirmada; conferir integridade, Natal, comandos após retorno.
 
