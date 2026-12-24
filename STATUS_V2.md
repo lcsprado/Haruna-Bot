@@ -1,5 +1,8 @@
 # Alpha Bot — STATUS_V2
 
+## 24/12 — Diagnóstico adicional: espera por WAL no Aiven
+- Titular questionou a causa/necessidade da reconstrução. Eventos do projeto filtrados pelo serviço: última manutenção registrada 05/12, última promoção primária 05/12, nenhuma operação de conta ou manutenção registrada em 24/12 na consulta. Motivo inicial não comprovado; não atribuir ao cutover nem ao Natal sem evidência. Logs PostgreSQL recentes até 20:11:23 BRT exibem `waiting for WAL to become available` e conexões de replicação; nó standby ainda `syncing_data`, basebackup concluído, stream 50.331.648/2.634.022.912 bytes (1,91%, sem avanço observado), REBUILDING desde atualização 19:15:23 BRT. Suspeita de atraso na recuperação de WAL requer diagnóstico do provedor; não é migração manual, não forçar promoção/power cycle/restauração. Não houve mutação, deployment ou contratação; se continuar parado, buscar suporte Aiven e validar estado/consistência antes de recuperar Oregon.
+
 ## 24/12 — Progresso quantitativo da reconstrução Aiven
 - A pedido do titular, nova consulta ao Aiven confirmou REBUILDING / syncing_data: basebackup 536.888.938 de 536.888.938 bytes (concluído); stream 50.331.648 de 2.634.022.912 bytes descomprimidos (1,91% da fase, não do serviço todo). Apenas uma amostra quantitativa; sem velocidade média ou ETA confirmado. Mesmo deploy Oregon live registrado. Não alterar/reiniciar banco; reconsultar a pedido do titular. Nenhuma alteração de dados ou runtime.
 
