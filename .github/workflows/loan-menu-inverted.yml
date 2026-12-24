@@ -1,0 +1,21 @@
+name: Loan menu - consent mapping
+on:
+  pull_request:
+    branches: [whatsapp-only]
+    paths:
+      - 'src/neon/index.js'
+      - 'test/loan-menu-inverted.test.mjs'
+      - '.github/workflows/loan-menu-inverted.yml'
+permissions:
+  contents: read
+jobs:
+  mapping:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/neon/index.js && node --test test/loan-menu-inverted.test.mjs
