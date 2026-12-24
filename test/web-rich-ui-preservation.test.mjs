@@ -71,7 +71,7 @@ test('Cerco V5/V6 e demais APIs usam a mesma sessao Web no backend ativo',()=>{
   const paths=config.rewrites
   assert.equal(paths.filter(x=>x.source.includes('/api/v1/me/clan-siege')).length,0)
   assert.equal(paths[0].source,'/api/v1/:path*')
-  assert.equal(paths[0].destination,'https://alpha-bot-whatsapp.onrender.com/api/v1/:path*')
+  assert.equal(paths[0].destination,'https://alpha-bot-whatsapp-oregon.onrender.com/api/v1/:path*')
   assert.equal(JSON.stringify(config).includes('alpha-web-api-beta.onrender.com'),false)
   const api=readFileSync(new URL('../src/neon/web-api.js',import.meta.url),'utf8')
   assert.ok(api.indexOf("url.pathname==='/api/v1/me/clan-siege'")>api.indexOf('const session=await authSession(req)'))
