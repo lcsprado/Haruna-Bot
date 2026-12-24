@@ -89,6 +89,6 @@ export async function handleNatalCommand({db,jid,cmd,args=[],requestKey,reply,ac
  }
  if(!requestKey)throw Error('Não foi possível identificar a mensagem. Envie o comando novamente.')
  const r=await action(db,jid,buy?'buy':'activate',p.id,requestKey)
- await reply(buy?'✅ *Compra concluída!*\n'+r.name+(r.reward?.stars?' • ★★★★★ Lv.1':'')+'\n⭐ Gastas: '+r.spent+' | Saldo: '+r.balance:'✅ *Ampulheta ativada!*\n'+p.name+'\n'+effects(p)+'\n⏳ Até '+stamp(r.endsAt))
+ await reply(buy?'✅ *Compra concluída!*\n'+r.name+(r.reward?.stars?' • '+ '★'.repeat(r.reward.stars)+' Lv.'+r.reward.level:'')+'\n⭐ Gastas: '+r.spent+' | Saldo: '+r.balance:'✅ *Ampulheta ativada!*\n'+p.name+'\n'+effects(p)+'\n⏳ Até '+stamp(r.endsAt))
  return true
 }
