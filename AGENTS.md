@@ -11,11 +11,11 @@ Use branch isolada. Registre a referência ao PR de equipamentos e se a esquiva 
 5. Não apague histórico. Registre decisões substituídas como superadas. Documentação não é autorização para conceder itens, alterar dados, publicar, ativar eventos ou expandir o escopo. Não grave segredos, credenciais, telefones/JIDs, dados privados de jogadores ou tokens no repositório.
 6. Para mudanças exclusivamente documentais, é permitido um commit isolado na branch oficial, com checagem de HEAD e sem deploy manual ou alteração de código/configuração. Verifique se automações de publicação podem ser acionadas; se houver risco operacional (evento/raid ativa), preserve a produção. Para código, siga o fluxo de branch/PR abaixo.
 
-## Branch e ambiente oficial (verificados em 30/11/2026)
+## Branch e ambiente oficial (verificados em 24/12/2026 — cutover Oregon)
 - Repositório: `lcsprado/Haruna-Bot`. Única base de código oficial: `whatsapp-only` (também default observado em 30/11). Nunca basear mudanças em master, branches antigas ou SHA de deploy desatualizado.
 - Web jogável: Vercel `alpha-web-rpg`, `https://alpha-web-rpg.vercel.app/rpg`, diretório `web/`. Site de divulgação `alphabot-rpg-oficial` / `https://alphabot.lcsprado.com.br` é separado.
-- Backend ativo: Render conta summoner 7, serviço `alpha-bot-whatsapp`, `srv-db34ae942hec738hkrr0`, `https://alpha-bot-whatsapp.onrender.com`, branch `whatsapp-only`, deploy automático desligado. Confirmar status a cada retomada.
-- Doido15 (alpha-bot-whatsapp-m3lc e Oregon) estava suspenso por billing. Não publicar nele por engano nem iniciar segunda conexão WhatsApp.
+- Backend ativo: Render conta Doido15, serviço `alpha-bot-whatsapp-oregon`, `srv-dbdo21mq1p3s7399c1ng`, `https://alpha-bot-whatsapp-oregon.onrender.com`, branch `whatsapp-only`, start `node src/neon/render-oregon-stage.js`, deploy automático desligado. Cutover autorizado de 24/12, sessão e Aiven V2 preservados. Confirmar status a cada retomada.
+- Origem antiga summoner 7 Ohio `alpha-bot-whatsapp` (`srv-db34ae942hec738hkrr0`) está suspensa por billing (5 GB de tráfego mensal esgotados). Foi salvo WA disable e force primary disable para o próximo deploy; não reativar Ohio mesmo após reset de cota. Doido15 m3lc e beta/serviços legados permanecem fora do escopo. O lock PostgreSQL exclusivo deve ser mantido; nunca iniciar segunda conexão WhatsApp.
 - Cerco V5/V6 migrado para backend ativo no PR #431. `web/vercel.json` encaminha toda `/api/v1/:path*` ao Render ativo; antigo `alpha-web-api-beta` estava suspenso. Não religar beta nem restaurar rewrite antigo.
 - PostgreSQL: Aiven conta Primary, projeto `lcsh-3393`, serviço `alphabot`, database `alpha_prod_v2`, schema public. Confirmar identidade do jogador sem expor identificadores. Consultas de diagnóstico são somente leitura. Alpha Sticker e demais projetos são isolados.
 
@@ -26,7 +26,7 @@ Use branch isolada. Registre a referência ao PR de equipamentos e se a esquiva 
 - Não substitua a Web rica por versões antigas/menores, nem remova garagem, oficina/corridas/pinturas, NPCs, eventos, Boss/Raid, leilão, personagens, pets, inventário, Clã e Cerco ao Castelo.
 - Cerco deve preservar V5 e V6, Castelo/Portão/Depósito, ações secretas, reabastecimento, fortaleza, regras de versão, rodízio e permissões de participação; nunca habilite regras V6 de forma implícita.
 - Login novo: telefone brasileiro com DDD + senha, vinculado ao JID já verificado pelo código privado `!web`. Um cadastro não pode assumir identidade informando livremente o telefone. Migração e recuperação preservam a identidade e os itens do jogador. Login legado permanece tolerado apenas no backend durante transição.
-- Não ative duas conexões WhatsApp; summoner 7 é o serviço ativo, não redundante. Não rode migrações destrutivas, compensações, restaurações históricas, eventos, compras ou transferências apenas para testar.
+- Não ative duas conexões WhatsApp; Oregon Doido15 é o serviço ativo, Ohio summoner 7 é a origem desativada. Não rode migrações destrutivas, compensações, restaurações históricas, eventos, compras ou transferências apenas para testar.
 
 ## Checklist obrigatório para mudanças de código
 1. Confirmar HEAD e deployments; criar branch a partir do HEAD oficial. Conferir PRs simultâneos e preservar mudanças alheias.
