@@ -1,10 +1,11 @@
+import {tempSelfAdminTargetAllowed} from './temp-self-admin.js'
 // Owner-only bounded administrative operations. Never execute arbitrary SQL.
 const canonical=x=>typeof x==='string'&&/^\d{10,15}@s\.whatsapp\.net$/.test(x)
 const types=['battle','dungeon','work','pet_train','boss_damage','raid_damage','game','shop','legend_raid']
 const day=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 export function createV2AdminGeneral({db,enabled}){
  const guard=(ctx,target)=>{
-  if(!enabled()||ctx?.isOwner!==true||ctx.isGroup!==false||!canonical(ctx.actor)||!canonical(target))throw Error('Acesso exclusivo do proprietário no privado.')
+  if(!enabled()||ctx?.isOwner!==true||ctx.isGroup!==false||!canonical(ctx.actor)||!canonical(target)||!tempSelfAdminTargetAllowed(ctx,target))throw Error('Acesso exclusivo do proprietário no privado.')
  }
  const player=async(c,target,lock=false)=>{
   const r=await c.query("SELECT u.jid FROM users u JOIN stats s USING(jid) WHERE u.jid=$1 AND s.class_applied=TRUE AND NOT u.banned"+(lock?' FOR UPDATE OF u':''),[target])
