@@ -1,5 +1,8 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 
+## 25/12 — Reconhecimento do Owner temporário e lista geral no grupo
+- PR #571, squash `3e0857a68109ff8b49973d7614d46f11ab9b08b8`, Render `dep-dcmv3t6i0phs73e589og` live às 01:33:22 BRT. Configuração privada `ALPHA_TEMP_OWNER_JID` recebe somente o JID canônico verificado do titular, sem expor identificador; reconhecimento exige identidade exata, dataset e autorização temporária no Alpha Bot/PV. Titular acessa lista geral no grupo e privado; restantes mantêm alvo próprio. SELECT confirmou titular elegível, quatro cadastros canônicos, três com classe aplicada (filtro atual da lista). Mantidas regras do Aiven V2. Sem testes funcionais por urgência autorizada; abrir !admin novamente para confirmar interação. Rollback `dep-dcmv2qcs728c73ckg93g`.
+
 ## 25/12 — Roleta temporária: resultado sem aviso repetitivo
 - PR #570, squash `6478258dcad70eb8739b7ec38d1e99530fdf11ee`, Render `dep-dcmv2qcs728c73ckg93g` live às 01:31:30 BRT. Removido aviso repetitivo das respostas de rodada individual e abertura coletiva, mantido na ajuda do comando sem alterar probabilidades, apostas ou pagamentos virtuais. Sem testes funcionais pela urgência previamente autorizada. Rollback `dep-dcmv1l4s728c73ckb7n0`.
 
