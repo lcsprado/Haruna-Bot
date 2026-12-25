@@ -5977,7 +5977,7 @@ const cancelAdminEvent=async(type)=>{
 }
 
 const selfAdminMode=classesOnlyRebootEnabled()&&tempSelfAdminMode()
-const selfAdminScoped=selfAdminMode&&String(flow.stage||'').startsWith('admin_')
+const selfAdminScoped=selfAdminMode&&!isOwner&&String(flow.stage||'').startsWith('admin_')
 const selfAdminAuthorized=selfAdminScoped&&tempSelfAdminFlowAllowed(flow,sender)&&await tempSelfAdminAuthorized(db,{actor:sender,isGroup,chat})
 const privateV2Admin=classesOnlyRebootEnabled()&&(selfAdminScoped?selfAdminAuthorized:isOwner&&!isGroup)
 const adminPetCtx={actor:sender,isOwner:selfAdminScoped?selfAdminAuthorized:isOwner,isGroup:selfAdminScoped&&selfAdminAuthorized?false:isGroup,selfOnly:selfAdminScoped}
@@ -13798,24 +13798,25 @@ _Os comandos antigos continuam funcionando normalmente._`
 )
 } else if(['roleta','roletagrupo'].includes(cmd)){
 const sub=(args[0]||'').toLowerCase()
+const tempOdds=tempSelfAdminMode()?'\n⚠️ Temporária: 1% de chance de prêmio por rodada; 99% casa.':''
 if(cmd==='roletagrupo' || ['grupo','galera','multi'].includes(sub)){
 const offset=cmd==='roletagrupo'?0:1
 const amount=parseAmount(args[offset]); const choice=(args[offset+1]||'').toLowerCase()
-if(!amount||!choice) return await reply(`Uso: *${prefix}roleta grupo 1000 vermelho*`)
+if(!amount||!choice) return await reply(`Uso: *${prefix}roleta grupo 1000 vermelho*${tempOdds}`)
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 await createGroupRoulette(chat,player,amount,choice)
-return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.`)
+return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.${tempOdds}`)
 }
 const amount=parseAmount(args[0])
 const choice=(args[1]||'').toLowerCase()
-if(!amount||!choice) return await reply(`Uso: *${prefix}roleta 100 vermelho*\nColetiva: *${prefix}roleta grupo 1000 vermelho*`)
+if(!amount||!choice) return await reply(`Uso: *${prefix}roleta 100 vermelho*\nColetiva: *${prefix}roleta grupo 1000 vermelho*${tempOdds}`)
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 const r=await roulette(player,amount,choice,chat)
 const result=r.payout>0
 ? `🎉 Você ganhou R$ ${fmt(r.payout)}! Lucro: R$ ${fmt(r.profit)}`
 : `💸 Você perdeu R$ ${fmt(r.amount)}.`
 await progressDailyMission(player,'game')
-await reply(`🎰 *ROLETA*\n\nNúmero: *${r.number}*\nCor: *${r.color}*\nSua escolha: *${r.choice}*\n\n${result}`)
+await reply(`🎰 *ROLETA*\n\nNúmero: *${r.number}*\nCor: *${r.color}*\nSua escolha: *${r.choice}*\n\n${result}${tempOdds}`)
 } else if(['apostar','entrarroleta'].includes(cmd)){
 const amount=parseAmount(args[0]); const choice=(args[1]||'').toLowerCase()
 if(!amount||!choice) return await reply(`Uso: *${prefix}apostar 500 preto*`)
@@ -14833,7 +14834,7 @@ const event=await startDoubleRewardEvent(minutes,sender)
 if(neonEcoMode){void updateDoubleRewardAnnouncements();void refreshEcoScheduledEvents()}
 await reply(`🔥🔥 *EVENTO 2X ATIVADO!* 🔥🔥\n\n⏱️ Duração: *${minutes} minutos*\n💰 Recompensas em dinheiro: *2x*\n✨ XP: *2x*\n\n🏃 Aproveitem enquanto está ativo!\nUse *${prefix}evento* para consultar o tempo restante.`)
 } else if(['admin','ownermenu','adminmenu','donocomandos'].includes(cmd)){
-if(classesOnlyRebootEnabled()&&tempSelfAdminMode()){
+if(classesOnlyRebootEnabled()&&tempSelfAdminMode()&&!isOwner){
  if(!await tempSelfAdminAuthorized(db,{actor:sender,isGroup,chat}))return await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe e use !admin no grupo Alpha Bot ou privado.')
  const ops=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
  const ctx={actor:sender,isOwner:true,isGroup:false,selfOnly:true}
