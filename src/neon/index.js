@@ -24,6 +24,7 @@ import 'dotenv/config'
 import {createHash} from 'node:crypto'
 import {createV2AdminPets} from './admin-v2-pets.js'
 import {createAdminV2Menu} from './admin-v2-menu.js'
+import {tempSelfAdminMode,tempSelfAdminAuthorized,tempSelfAdminFlowAllowed} from './temp-self-admin.js'
 import {createV2AdminGrantMenu} from './admin-v2-grant-menu.js'
 import {petSummonStartLevel as adminPetSummonStartLevel} from './reboot-pet-economy.js'
 import {PECADOS_HERO_IDS as ADMIN_HERO_IDS} from './sete-pecados-catalog.js'
@@ -5974,8 +5975,11 @@ const cancelAdminEvent=async(type)=>{
   await reply(result.stopped?'🛑 *Evento cancelado:* '+OWNER_EVENT_TYPES[type].label:'⚪ Nenhum evento ativo/agendado deste tipo.')
 }
 
-const privateV2Admin=classesOnlyRebootEnabled()&&isOwner&&!isGroup
-const adminPetCtx={actor:sender,isOwner,isGroup}
+const selfAdminMode=classesOnlyRebootEnabled()&&tempSelfAdminMode()
+const selfAdminScoped=selfAdminMode&&String(flow.stage||'').startsWith('admin_')
+const selfAdminAuthorized=selfAdminScoped&&tempSelfAdminFlowAllowed(flow,sender)&&await tempSelfAdminAuthorized(db,{actor:sender,isGroup})
+const privateV2Admin=classesOnlyRebootEnabled()&&(selfAdminScoped?selfAdminAuthorized:isOwner)&&!isGroup
+const adminPetCtx={actor:sender,isOwner:selfAdminScoped?selfAdminAuthorized:isOwner,isGroup,selfOnly:selfAdminScoped}
 const adminPetOps=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
 const adminV2Menu=createAdminV2Menu({ops:adminPetOps,ctx:adminPetCtx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:adminMainMenu})
 const adminV2GrantMenu=createV2AdminGrantMenu({ctx:adminPetCtx,getPlayer:adminPetOps.getPlayer,catalog:getV2AdminGrantCatalog,grant:ownerGrantV2Item,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,back:()=>adminPlayersMenu()})
@@ -6035,6 +6039,7 @@ await reply(
 return true
 }
 const adminPlayersMenu=async()=>{
+if(selfAdminScoped)return adminV2Menu.player(sender)
 if(privateV2Admin)return adminV2Menu.roster()
 setQuickFlow(chat,sender,'admin_players',{},5*60*1000)
 await reply(
@@ -6662,7 +6667,8 @@ console.error('[suporte] não foi possível avisar o dono',err?.message||err)
 return true
 }
 if(flow.stage.startsWith('admin_')){
-if(!isOwner){
+if(selfAdminScoped&&!selfAdminAuthorized){clearQuickFlow(chat,sender);await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe no grupo e reabra !admin no privado.');return true}
+if(!isOwner&&!selfAdminAuthorized){
 clearQuickFlow(chat,sender)
 await reply('⛔ Comando não disponível para Beta.')
 return true
@@ -6905,7 +6911,7 @@ if(!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no 
 return await adminV2Menu.handle(flow,input)
 }
 if(flow.stage==='admin_players'){
-if(input==='9') return await (privateV2Admin?adminV2Menu.roster():adminMainMenu()),true
+if(input==='9') return await (selfAdminScoped?adminV2Menu.player(sender):privateV2Admin?adminV2Menu.roster():adminMainMenu()),true
 if(flow.data?.target&&!privateV2Admin){clearQuickFlow(chat,sender);await reply('⛔ Abra !admin no privado.');return true}
 if(input==='8'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.pet(flow.data.target),true
 if(input==='10'&&privateV2Admin&&flow.data?.target)return await adminV2Menu.missions(flow.data.target),true
@@ -14817,8 +14823,16 @@ const event=await startDoubleRewardEvent(minutes,sender)
 if(neonEcoMode){void updateDoubleRewardAnnouncements();void refreshEcoScheduledEvents()}
 await reply(`🔥🔥 *EVENTO 2X ATIVADO!* 🔥🔥\n\n⏱️ Duração: *${minutes} minutos*\n💰 Recompensas em dinheiro: *2x*\n✨ XP: *2x*\n\n🏃 Aproveitem enquanto está ativo!\nUse *${prefix}evento* para consultar o tempo restante.`)
 } else if(['admin','ownermenu','adminmenu','donocomandos'].includes(cmd)){
-if(!isOwner) return await reply('⛔ Comando não disponível para Beta.')
-await showAdminMainMenu(chat,sender,reply)
+if(classesOnlyRebootEnabled()&&tempSelfAdminMode()){
+ if(!await tempSelfAdminAuthorized(db,{actor:sender,isGroup}))return await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe no grupo e use !admin no privado.')
+ const ops=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
+ const ctx={actor:sender,isOwner:true,isGroup:false,selfOnly:true}
+ const menu=createAdminV2Menu({ops,ctx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:()=>{}})
+ await menu.player(sender)
+}else{
+ if(!isOwner) return await reply('⛔ Comando não disponível para Beta.')
+ await showAdminMainMenu(chat,sender,reply)
+}
 } else if(['comandos','comando','commands','cmds'].includes(cmd)){
 await showCommandsMainMenu(chat,sender,reply)
 } else if(['menu','help','ajuda'].includes(cmd)){
