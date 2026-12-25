@@ -25,6 +25,7 @@ import {createHash} from 'node:crypto'
 import {createV2AdminPets} from './admin-v2-pets.js'
 import {createAdminV2Menu} from './admin-v2-menu.js'
 import {tempSelfAdminMode,tempSelfAdminAuthorized,tempSelfAdminFlowAllowed} from './temp-self-admin.js'
+import {TEMP_BOSS_ID,tempBossAvailable,tempBossRanking,tempBossNotice} from './temp-invincible-boss.js'
 import {createV2AdminGrantMenu} from './admin-v2-grant-menu.js'
 import {petSummonStartLevel as adminPetSummonStartLevel} from './reboot-pet-economy.js'
 import {PECADOS_HERO_IDS as ADMIN_HERO_IDS} from './sete-pecados-catalog.js'
@@ -5977,9 +5978,9 @@ const cancelAdminEvent=async(type)=>{
 
 const selfAdminMode=classesOnlyRebootEnabled()&&tempSelfAdminMode()
 const selfAdminScoped=selfAdminMode&&String(flow.stage||'').startsWith('admin_')
-const selfAdminAuthorized=selfAdminScoped&&tempSelfAdminFlowAllowed(flow,sender)&&await tempSelfAdminAuthorized(db,{actor:sender,isGroup})
-const privateV2Admin=classesOnlyRebootEnabled()&&(selfAdminScoped?selfAdminAuthorized:isOwner)&&!isGroup
-const adminPetCtx={actor:sender,isOwner:selfAdminScoped?selfAdminAuthorized:isOwner,isGroup,selfOnly:selfAdminScoped}
+const selfAdminAuthorized=selfAdminScoped&&tempSelfAdminFlowAllowed(flow,sender)&&await tempSelfAdminAuthorized(db,{actor:sender,isGroup,chat})
+const privateV2Admin=classesOnlyRebootEnabled()&&(selfAdminScoped?selfAdminAuthorized:isOwner&&!isGroup)
+const adminPetCtx={actor:sender,isOwner:selfAdminScoped?selfAdminAuthorized:isOwner,isGroup:selfAdminScoped&&selfAdminAuthorized?false:isGroup,selfOnly:selfAdminScoped}
 const adminPetOps=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
 const adminV2Menu=createAdminV2Menu({ops:adminPetOps,ctx:adminPetCtx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:adminMainMenu})
 const adminV2GrantMenu=createV2AdminGrantMenu({ctx:adminPetCtx,getPlayer:adminPetOps.getPlayer,catalog:getV2AdminGrantCatalog,grant:ownerGrantV2Item,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,back:()=>adminPlayersMenu()})
@@ -6667,7 +6668,7 @@ console.error('[suporte] não foi possível avisar o dono',err?.message||err)
 return true
 }
 if(flow.stage.startsWith('admin_')){
-if(selfAdminScoped&&!selfAdminAuthorized){clearQuickFlow(chat,sender);await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe no grupo e reabra !admin no privado.');return true}
+if(selfAdminScoped&&!selfAdminAuthorized){clearQuickFlow(chat,sender);await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe e reabra !admin no grupo Alpha Bot ou privado.');return true}
 if(!isOwner&&!selfAdminAuthorized){
 clearQuickFlow(chat,sender)
 await reply('⛔ Comando não disponível para Beta.')
@@ -10427,6 +10428,10 @@ if(hasPairedAuth()){
 offlineRecovery.onOpen()
 if(trevoHealth.authRegistered)console.log('[WhatsApp] ALPHA BOT CONECTADO E AUTENTICADO')
 else console.warn('[WhatsApp] socket aberto, mas pareamento pendente: sem autenticação válida')
+if(tempSelfAdminMode()&&trevoHealth.authRegistered)void (async()=>{
+ const s=(await db.query("SELECT state FROM trevo_games WHERE current_database()='alpha_reboot_temp_20261225' AND chat_jid='__alpha_global_boss_event__' AND game_type='boss_event'")).rows[0]?.state
+ if(tempBossAvailable(s,s?.originChat))await sendScheduledGroupNotice(s.originChat,TEMP_BOSS_ID+':start',tempBossNotice())
+})().catch(err=>console.error('[Boss temporário] aviso',err?.message||err))
 if(classesOnlyRebootEnabled()){
   clearInterval(bolsaFamiliaAlphaAutoTimer)
   bolsaFamiliaAlphaAutoTimer=setInterval(()=>{void bolsaFamiliaAlphaAuto.scan()},5*60*1000)
@@ -14354,6 +14359,11 @@ r.gear.map((g,i)=>{
  (st.crit?' • 🎯 +'+(st.crit*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% CRIT':'')
 }).join('\n\n')+
 '\n\n✅ Escolha *!golempremio 1*, *2* ou *3*. O direito é consumido uma única vez.')
+} else if(cmd==='bossrank'&&tempSelfAdminMode()){
+ const s=(await db.query("SELECT state FROM trevo_games WHERE current_database()='alpha_reboot_temp_20261225' AND chat_jid='__alpha_global_boss_event__' AND game_type='boss_event'")).rows[0]?.state
+ if(s?.eventId!==TEMP_BOSS_ID||s.originChat!==chat)return await reply('Boss temporário indisponível neste grupo.')
+ const rows=tempBossRanking(s)
+ return await reply('🏆 *ALPHA — O INVENCÍVEL | RANKING*\n'+(rows.map((p,i)=>(i+1)+'. '+p.name+' — '+fmt(p.damage)+' dano').join('\n')||'Nenhum ataque registrado.')+'\n'+(tempBossAvailable(s,chat)?'⏳ Evento ativo.':'🏁 Evento encerrado.'))
 } else if(['boss'].includes(cmd)){
 const targets=classesOnlyRebootEnabled()?await getAttackableBossTargets(chat):[]
 if(targets.length>1)return await reply(formatBossTargetMenu(targets,prefix))
@@ -14378,7 +14388,7 @@ const bossLabel=r.mode==='event'?'BOSS DE EVENTO':(r.mode==='weekly'?'SUPERBOSS 
 const bossCritLine='\n🛡️ Resistência CRIT: *'+critResistancePercent(BOSS_CRIT_RESISTANCE)+' p.p.*'
 const schedule=r.mode==='weekly'?`\n📅 Sexta 00:01 → sábado 23:59\n⏰ Encerra: *${r.endsLabel}* (São Paulo)`:(r.mode==='event'?'\n🌘 Evento especial em andamento.':'')
 const golemRewards=!classesOnlyRebootEnabled()&&r.mode==='weekly'&&r.weekendKey==='2026-11-13'?'\n🏆 *PRÊMIOS EXCLUSIVOS* — 🥇 e 🥈 escolhem 1 equipamento FORJADO ★★★★★ Lv.10.\n💰 Dinheiro extra: 12M / 10M / 8M / 6M / 5M; demais 3M (mínimo 10 mil dano).\n🎁 Resgate após encerramento: *!golempremio*.\n✅ Novos prêmios pagos mesmo se o Golem resistir ao prazo.':''
-const displayedSchedule=r.eventId===VHARZUN.id?'\n🐉 Fase '+Number(r.phase||1)+'/4 • ATK '+fmt(r.atk)+'\n🏆 Vitória + 1.000.000 de dano individual para Noxaris.\n💰 Prêmios por colocação a partir de 300.000 de dano.':r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
+const displayedSchedule=r.eventId===TEMP_BOSS_ID?'\n♻️ Regeneração: 10 milhões por golpe • invencível.\n🏆 Ranking: !bossrank':r.eventId===VHARZUN.id?'\n🐉 Fase '+Number(r.phase||1)+'/4 • ATK '+fmt(r.atk)+'\n🏆 Vitória + 1.000.000 de dano individual para Noxaris.\n💰 Prêmios por colocação a partir de 300.000 de dano.':r.eventId===NATAL_GUARDIAN.id?'\n🎄 Evento único • 25/12 20h–20h45 (Brasília)\n🏆 Prêmios apenas na vitória; dano mínimo 20.000.':r.eventId===ECLIPSE.id?'\n🌑 Evento único • '+eclipseScheduleLabel()+'\n🏆 Insígnias apenas na vitória; dano mínimo 30.000.':r.eventId==='sete_pecados'
 ?'\n🌑 *INVASÃO DOS SETE PECADOS* • Fase '+(Number(r.phaseIndex||0)+1)+'/8\n⏰ Até 20:00 (Brasília)\n🎯 10.000 de dano em cada um dos 8 Bosses para obter a insígnia.\n⚜️ +2% dano e +1pp crítico Boss/Raid.'
 :r.eventId==='ruptura_estelar'
 ?'\n🌌 *RUPTURA ESTELAR ATÉ 21H* • Fase '+Number(r.phase||1)+'/3\n🥇 20 Caixas Épicas ao 1º; 5 ao 2º; 3 ao 3º.\n🏅 Insígnia Guardião da Ruptura.'
@@ -14824,7 +14834,7 @@ if(neonEcoMode){void updateDoubleRewardAnnouncements();void refreshEcoScheduledE
 await reply(`🔥🔥 *EVENTO 2X ATIVADO!* 🔥🔥\n\n⏱️ Duração: *${minutes} minutos*\n💰 Recompensas em dinheiro: *2x*\n✨ XP: *2x*\n\n🏃 Aproveitem enquanto está ativo!\nUse *${prefix}evento* para consultar o tempo restante.`)
 } else if(['admin','ownermenu','adminmenu','donocomandos'].includes(cmd)){
 if(classesOnlyRebootEnabled()&&tempSelfAdminMode()){
- if(!await tempSelfAdminAuthorized(db,{actor:sender,isGroup}))return await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe no grupo e use !admin no privado.')
+ if(!await tempSelfAdminAuthorized(db,{actor:sender,isGroup,chat}))return await reply('⛔ Administração temporária exclusiva do seu personagem. Escolha sua classe e use !admin no grupo Alpha Bot ou privado.')
  const ops=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
  const ctx={actor:sender,isOwner:true,isGroup:false,selfOnly:true}
  const menu=createAdminV2Menu({ops,ctx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:()=>{}})
