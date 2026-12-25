@@ -1,5 +1,8 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 
+## 25/12 — Roleta temporária: resultado sem aviso repetitivo
+- PR #570, squash `6478258dcad70eb8739b7ec38d1e99530fdf11ee`, Render `dep-dcmv2qcs728c73ckg93g` live às 01:31:30 BRT. Removido aviso repetitivo das respostas de rodada individual e abertura coletiva, mantido na ajuda do comando sem alterar probabilidades, apostas ou pagamentos virtuais. Sem testes funcionais pela urgência previamente autorizada. Rollback `dep-dcmv1l4s728c73ckb7n0`.
+
 ## 25/12 — Owner geral, equipamentos máximos e regras da roleta virtual temporária
 - PR #569, squash `fed7c7844f87c2d882ad654a3f47304ee6f4e17c`, Render `dep-dcmv1l4s728c73ckb7n0` live às 01:28:34 BRT. Owner original não recebe escopo pessoal; restantes continuam limitados ao personagem próprio. Roleta exclusivamente em moeda virtual, com 1% de chance de prêmio por rodada e 99% resultado CASA explícito; na coletiva sorteia uma das cores apostadas quando há prêmio. Restrição individual desativada somente para o dataset temporário, preservado limite geral de 20 rodadas/60 min. SELECT confirmou titular nível 999 com Cortajuramentos, Couraça das Cem Cicatrizes, Elmo do Vigia Sem Olhos e Botas do Fulgor Primordial efetivamente equipados e todos ★5 Lv.10; botas escolhidas pelo equilíbrio defensivo/ofensivo. Nenhum teste funcional executado por solicitação expressa; live não comprova interação WA. Sem alteração do Aiven original. Rollback de código anterior: `dep-dcmuvfmk1f9s73f70bug`.
 
