@@ -23,5 +23,17 @@ if(process.env.ALPHA_WHATSAPP_ENABLE!=='1'){
   const missing=required.filter(key=>!String(process.env[key]||'').trim())
   if(missing.length)throw new Error('[Oregon Standby] bloqueado: configure '+missing.join(', '))
   console.log('[Oregon Cutover] inicialização habilitada; exclusividade da sessão deve estar garantida')
+  // Baileys 6.7.24 can reject its background retry request after a failed
+  // decrypt (WA bad-request 400). Do not terminate the bot for this retry only.
+  // All other unhandled errors retain Node's fatal behavior.
+  process.on('unhandledRejection',reason=>{
+    const stack=String(reason?.stack||'')
+    if(reason?.message==='bad-request'&&reason?.data===400&&reason?.isBoom===true&&
+       stack.includes('sendRetryRequest')&&stack.includes('sendPeerDataOperationMessage')&&stack.includes('baileys/lib/Socket/messages-recv.js')){
+      console.warn('[WhatsApp] retry de recuperação rejeitado pelo servidor (400); sessão preservada.')
+      return
+    }
+    throw reason instanceof Error?reason:new Error('Unhandled rejection',{cause:reason})
+  })
   await import('./render-whatsapp.js')
 }
