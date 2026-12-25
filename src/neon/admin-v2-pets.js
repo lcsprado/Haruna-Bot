@@ -1,3 +1,4 @@
+import {tempSelfAdminTargetAllowed} from './temp-self-admin.js'
 import {createV2AdminGeneral} from './admin-v2-general.js'
 import {authorizeV2WebSummonAward} from './v2-web-summon-award.js'
 // Private V2 owner roster and pet administration. No public command or Web endpoint.
@@ -44,8 +45,8 @@ const playerFilter="u.jid ~ '^[0-9]{10,15}@s[.]whatsapp[.]net$' AND s.class_appl
 const samePet=(a,b)=>['species','level','xp','power','hp','max_hp','energy'].every(k=>String(a[k])===String(b[k]))
 const snapshot=p=>({id:Number(p.id),species:p.species,name:adminName(p.name),level:Number(p.level),xp:Number(p.xp),power:Number(p.power),hp:Number(p.hp),max_hp:Number(p.max_hp),energy:Number(p.energy),active:Boolean(p.active)})
 export function createV2AdminPets({db,enabled,petMaxHp,petMaxEnergy,heroIds,catalog,petSummonStartLevel}){
- const guard=ctx=>{
-  if(!enabled()||!ctx?.isOwner||ctx.isGroup!==false||!canonical(ctx.actor))throw Error('Administração V2 disponível apenas ao proprietário no privado.')
+ const guard=(ctx,target=ctx?.actor)=>{
+  if(!enabled()||!ctx?.isOwner||ctx.isGroup!==false||!canonical(ctx.actor)||!tempSelfAdminTargetAllowed(ctx,target))throw Error('Administração V2 disponível apenas ao proprietário no privado.')
  }
  // Use exact canonical identities already persisted by the V2, never create accounts.
  const player=async(c,jid,lock=false)=>{
@@ -56,13 +57,14 @@ export function createV2AdminPets({db,enabled,petMaxHp,petMaxEnergy,heroIds,cata
  }
  const roster=async(ctx,offset=0)=>{
   guard(ctx)
+  if(ctx.selfOnly)throw Error('Listagem geral indisponível no admin pessoal.')
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Página inválida.')
   const r=await db.query("SELECT u.jid,u.push_name,u.level FROM users u JOIN stats s USING(jid) WHERE "+playerFilter+" ORDER BY u.jid LIMIT $1 OFFSET $2",[ADMIN_ROSTER_PAGE+1,offset])
   return {players:r.rows.slice(0,ADMIN_ROSTER_PAGE),more:r.rows.length>ADMIN_ROSTER_PAGE}
  }
- const getPlayer=async(ctx,jid)=>{guard(ctx);return player(db,jid)}
+ const getPlayer=async(ctx,jid)=>{guard(ctx,jid);return player(db,jid)}
  const readPets=async(ctx,jid)=>{
-  guard(ctx);await player(db,jid)
+  guard(ctx,jid);await player(db,jid)
   const r=await db.query("SELECT p.*,EXISTS(SELECT 1 FROM pet_expeditions e WHERE e.pet_id=p.id AND e.jid=p.jid AND NOT e.resolved) AS away FROM pet_collection p WHERE p.jid=$1 ORDER BY p.id",[jid])
   return r.rows.filter(p=>!heroIds.includes(p.species))
  }
@@ -87,7 +89,7 @@ export function createV2AdminPets({db,enabled,petMaxHp,petMaxEnergy,heroIds,cata
   })
  }
  const apply=async(ctx,jid,action,ids,value,expected,key)=>{
-  guard(ctx)
+  guard(ctx,jid)
   if(!/^[a-f0-9-]{36}$/.test(String(key)))throw Error('Identificador de confirmação inválido.')
   if(!Array.isArray(expected)||!expected.length||expected.length>100)throw Error('Prévia inválida.')
   const c=await db.connect()
@@ -140,6 +142,6 @@ export function createV2AdminPets({db,enabled,petMaxHp,petMaxEnergy,heroIds,cata
    return receipt
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }
- const authorizeWebSummon=(ctx,target)=>authorizeV2WebSummonAward(db,{enabled:enabled(),ctx,target})
+ const authorizeWebSummon=(ctx,target)=>{guard(ctx,target);if(ctx.selfOnly)throw Error('Autorização especial indisponível.');return authorizeV2WebSummonAward(db,{enabled:enabled(),ctx,target})}
  return {roster,getPlayer,readPets,grantChoices,preview,apply,authorizeWebSummon,...createV2AdminGeneral({db,enabled})}
 }

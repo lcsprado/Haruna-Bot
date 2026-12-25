@@ -33,6 +33,16 @@ test('admin pets: rejeita não proprietário, grupo e V1 antes de consultar dado
  }
  await assert.rejects(createV2AdminPets({...deps,db,enabled:()=>false}).roster(ctx),/proprietário/)
 })
+test('admin pessoal: operações de terceiros e roster rejeitados antes do banco',async()=>{
+ const db={query(){throw Error('DB accessed')},connect(){throw Error('DB accessed')}}
+ const ops=createV2AdminPets({...deps,db}),self={...ctx,selfOnly:true}
+ await assert.rejects(ops.roster(self),/indisponível/)
+ await assert.rejects(ops.getPlayer(self,other),/proprietário/)
+ await assert.rejects(ops.readPets(self,other),/proprietário/)
+ await assert.rejects(ops.apply(self,other,'level',[1],100,[],randomUUID()),/proprietário/)
+ await assert.rejects(ops.missions(self,other),/proprietário/)
+ assert.throws(()=>ops.authorizeWebSummon(self,actor),/indisponível/)
+})
 test('admin menu: privado seleciona outro jogador, múltiplos pets, prévia e confirmação',async()=>{
  let flow,applied=0
  const msgs=[]
@@ -55,7 +65,9 @@ test('admin menu: privado seleciona outro jogador, múltiplos pets, prévia e co
 })
 test('admin menu: integração no !admin existente mantém barreira de proprietário',()=>{
  const src=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
- assert.match(src,/const privateV2Admin=classesOnlyRebootEnabled\(\)&&isOwner&&!isGroup/)
+ assert.match(src,/const privateV2Admin=classesOnlyRebootEnabled\(\)&&\(selfAdminScoped\?selfAdminAuthorized:isOwner\)&&!isGroup/)
+ assert.match(src,/selfAdminScoped&&tempSelfAdminFlowAllowed\(flow,sender\)&&await tempSelfAdminAuthorized\(db,\{actor:sender,isGroup\}\)/)
+ assert.match(src,/if\(selfAdminScoped&&!selfAdminAuthorized\)\{clearQuickFlow/)
  assert.match(src,/if\(privateV2Admin\)return adminV2Menu\.roster\(\)/)
  assert.match(src,/if\(input==='8'&&privateV2Admin&&flow\.data\?\.target\)return await adminV2Menu\.pet/)
  assert.match(src,/if\(flow\.stage\.startsWith\('admin_v2_'\)\)\{\s*if\(!privateV2Admin\)/)
