@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {tempSelfAdminMode,tempSelfAdminAuthorized,tempSelfAdminFlowAllowed,tempSelfAdminTargetAllowed,TEMP_SELF_ADMIN_DATABASE,TEMP_SELF_ADMIN_KEY} from '../src/neon/temp-self-admin.js'
 const actor='5511999999999@s.whatsapp.net',other='5511888888888@s.whatsapp.net'
 const env={ALPHA_DATASET_MODE:'TEMPORARY_20261225'}
-test('exact dataset and private canonical enrolled actor required',async()=>{
+test('exact dataset and canonical enrolled actor required; only verified Alpha group',async()=>{
  let calls=0
- const db={query:async(sql,args)=>{calls++;assert.match(sql,/current_database\(\)=\$3/);assert.match(sql,/NOT u.banned/);assert.match(sql,/t.value \? u.jid/);assert.deepEqual(args,[actor,TEMP_SELF_ADMIN_KEY,TEMP_SELF_ADMIN_DATABASE]);return {rowCount:1}}}
+ const db={query:async(sql,args)=>{calls++;assert.match(sql,/current_database\(\)=\$3/);assert.match(sql,/NOT u.banned/);assert.match(sql,/t.value \? u.jid/);assert.match(sql,/support_blocked_alpha_group_jid/);assert.deepEqual(args.slice(0,3),[actor,TEMP_SELF_ADMIN_KEY,TEMP_SELF_ADMIN_DATABASE]);return {rowCount:!args[3]||args[4]==='12345@g.us'?1:0}}}
  assert.equal(tempSelfAdminMode({ALPHA_DATASET_MODE:'TEMPORARY_other'}),false)
  assert.equal(await tempSelfAdminAuthorized(db,{actor,isGroup:false,env:{}}),false)
  assert.equal(await tempSelfAdminAuthorized(db,{actor,isGroup:true,env}),false)
@@ -13,6 +13,8 @@ test('exact dataset and private canonical enrolled actor required',async()=>{
  assert.equal(calls,0)
  assert.equal(await tempSelfAdminAuthorized(db,{actor,isGroup:false,env}),true)
  assert.equal(calls,1)
+ assert.equal(await tempSelfAdminAuthorized(db,{actor,isGroup:true,chat:'12345@g.us',env}),true)
+ assert.equal(await tempSelfAdminAuthorized(db,{actor,isGroup:true,chat:'99999@g.us',env}),false)
  assert.equal(await tempSelfAdminAuthorized({query:async()=>({rowCount:0})},{actor,isGroup:false,env}),false)
 })
 test('reject cross-account flow and global commands even when stored',()=>{

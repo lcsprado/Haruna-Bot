@@ -1,3 +1,4 @@
+import {TEMP_BOSS_ID,tempBossAvailable,tempBossHit} from './temp-invincible-boss.js'
 import {equippedDodge} from './dodge-build-runtime.js'
 import {VHARZUN,VHARZUN_RESULT_KEY,vharzunSchedule,vharzunAvailable,vharzunPhase,vharzunState,settleVharzun} from './vharzun-v2.js'
 import {awardNatalStars,natalRuntimeEnabled} from './natal-alpha.js'
@@ -2421,6 +2422,7 @@ async function giveBossDrops(c,jid,position,extraChance=0,sourceKey=null,placeme
 // Isso impede o mesmo jogador de ganhar ataques extras só por estar em vários grupos.
 const GLOBAL_BOSS_EVENT_CHAT='__alpha_global_boss_event__'
 const v2SpecialBossAvailable=(s,now=Date.now())=>eclipseAvailable(s,now)||natalGuardianAvailable(s,now)||vharzunAvailable(s,now)
+const specialBossAllowed=(s,chat,now=Date.now())=>s?.eventId===TEMP_BOSS_ID?tempBossAvailable(s,chat,now):(!rebootEconomyEnabled()||v2SpecialBossAvailable(s,now))
 async function settleVharzunEvent(c,s,defeated,now=Date.now()){
  return settleVharzun(c,s,defeated,{credit,grantExp:grantExpInTransaction,save:(client,marker)=>saveGame(client,GLOBAL_BOSS_EVENT_CHAT,'boss_event',marker),now})
 }
@@ -3679,7 +3681,7 @@ export async function getAttackableBossTargets(chat){
     const now=Date.now()
     const eventAvailable=event&&event.mode==='event'&&event.active!==false
       &&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>now)
-      &&(!rebootEconomyEnabled()||v2SpecialBossAvailable(event,now))
+      &&specialBossAllowed(event,chat,now)
     const weeklyAvailable=weekend.open&&weekly?.mode==='weekly'
       &&Number(weekly.hp)>0&&Number(weekly.endsAt||0)>now
     const commonAvailable=common?.mode==='common'&&Number(common.hp)>0&&!weeklyAvailable&&!eventAvailable
@@ -3696,7 +3698,7 @@ export async function startBoss(chat){
   const weekend=bossWeekendInfo()
   return tx(async c=>{
     const event=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
-    if((!rebootEconomyEnabled()||v2SpecialBossAvailable(event))&&event&&event.active!==false&&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())) return {already:true,...event}
+    if(specialBossAllowed(event,chat)&&event&&event.active!==false&&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())) return {already:true,...event}
     if(weekend.open){
       const weekly=await loadWeeklyBoss(c,weekend,{create:true})
       if(weekly&&(!rebootEconomyEnabled()||(weekly.mode==='weekly'&&Number(weekly.hp)>0&&Number(weekly.endsAt||0)>Date.now()))) return {already:true,...weekly,endsLabel:weekend.endsLabel,finished:weekly.mode==='completed'&&weekly.weeklyCompleted===true&&Array.isArray(weekly.result?.rewards)}
@@ -3774,7 +3776,7 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     const event=await loadGame(c,GLOBAL_BOSS_EVENT_CHAT,'boss_event')
     const eventAvailable=Boolean(event&&event.mode==='event'&&event.active!==false
       &&Number(event.hp)>0&&(!event.endsAt||Number(event.endsAt)>Date.now())
-      &&(!rebootEconomyEnabled()||v2SpecialBossAvailable(event)))
+      &&specialBossAllowed(event,chat))
     const weeklyState=weekend.open&&(rebootEconomyEnabled()||!eventAvailable)?await loadWeeklyBoss(c,weekend,{create:true}):null
     const weeklyAvailable=Boolean(weekend.open&&weeklyState?.mode==='weekly'&&Number(weeklyState.hp)>0&&Number(weeklyState.endsAt||0)>Date.now())
     if(requestedTarget==='event'&&!eventAvailable)
@@ -4008,7 +4010,8 @@ async function attackBossCore(chat,jid,name,usePet=true,options={}){
     }
 
     const petDamage=pet?Math.max(0,baseDamage-baselineWithGearCrit-oilBonus):0
-    s.hp=Math.max(0,Number(s.hp)-damage)
+    if(s.eventId===TEMP_BOSS_ID){const hit=tempBossHit(s.hp,damage);damage=hit.damage;s.hp=hit.hp}
+    else s.hp=Math.max(0,Number(s.hp)-damage)
     const eclipseCombat=s.eventId===ECLIPSE.id
     const guardianCombat=s.eventId===NATAL_GUARDIAN.id
     const vharzunCombat=s.eventId===VHARZUN.id
