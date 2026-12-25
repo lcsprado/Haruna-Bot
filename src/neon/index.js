@@ -5979,8 +5979,8 @@ const cancelAdminEvent=async(type)=>{
 const selfAdminMode=classesOnlyRebootEnabled()&&tempSelfAdminMode()
 const selfAdminScoped=selfAdminMode&&!isOwner&&String(flow.stage||'').startsWith('admin_')
 const selfAdminAuthorized=selfAdminScoped&&tempSelfAdminFlowAllowed(flow,sender)&&await tempSelfAdminAuthorized(db,{actor:sender,isGroup,chat})
-const privateV2Admin=classesOnlyRebootEnabled()&&(selfAdminScoped?selfAdminAuthorized:isOwner&&!isGroup)
-const adminPetCtx={actor:sender,isOwner:selfAdminScoped?selfAdminAuthorized:isOwner,isGroup:selfAdminScoped&&selfAdminAuthorized?false:isGroup,selfOnly:selfAdminScoped}
+const privateV2Admin=classesOnlyRebootEnabled()&&(selfAdminScoped?selfAdminAuthorized:isOwner&&(!isGroup||selfAdminMode))
+const adminPetCtx={actor:sender,isOwner:selfAdminScoped?selfAdminAuthorized:isOwner,isGroup:privateV2Admin?false:isGroup,selfOnly:selfAdminScoped}
 const adminPetOps=createV2AdminPets({db,enabled:classesOnlyRebootEnabled,petMaxHp,petMaxEnergy,heroIds:ADMIN_HERO_IDS,catalog:LEGENDARY_PET_SUMMONS,petSummonStartLevel:adminPetSummonStartLevel})
 const adminV2Menu=createAdminV2Menu({ops:adminPetOps,ctx:adminPetCtx,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,mainMenu:adminMainMenu})
 const adminV2GrantMenu=createV2AdminGrantMenu({ctx:adminPetCtx,getPlayer:adminPetOps.getPlayer,catalog:getV2AdminGrantCatalog,grant:ownerGrantV2Item,setFlow:(stage,data,ttl)=>setQuickFlow(chat,sender,stage,data,ttl),clearFlow:()=>clearQuickFlow(chat,sender),reply,back:()=>adminPlayersMenu()})
@@ -11064,8 +11064,12 @@ const altDigits=[msg.key?.participantAlt,msg.key?.remoteJidAlt,...(senderIdentit
 .filter(Boolean)
 .map(v=>String(canonicalPlayerJid(v)).split('@')[0].replace(/\D/g,''))
 const configuredOwnerDigits=ownerDigits || pairingNumber
+const tempOwnerJid=String(process.env.ALPHA_TEMP_OWNER_JID||'').trim()
+const tempOwnerMode=classesOnlyRebootEnabled()&&tempSelfAdminMode()&&/^\d{10,15}@s\.whatsapp\.net$/.test(tempOwnerJid)
 const isOwner=classesOnlyRebootEnabled()
-?verifiedRebootOwner({sender,rawSender,ownerJid,ownerNumber,ownerLid,pairingNumber})
+?(tempOwnerMode
+ ?verifiedRebootOwner({sender,rawSender,ownerJid:tempOwnerJid})&&await tempSelfAdminAuthorized(db,{actor:sender,isGroup,chat})
+ :verifiedRebootOwner({sender,rawSender,ownerJid,ownerNumber,ownerLid,pairingNumber}))
 :Boolean(configuredOwnerDigits) && (
 sender===ownerJid ||
 senderCanonical===ownerCanonical ||
