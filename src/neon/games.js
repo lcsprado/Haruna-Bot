@@ -1,3 +1,4 @@
+import {tempSelfAdminMode,TEMP_SELF_ADMIN_DATABASE} from './temp-self-admin.js'
 import {TEMP_BOSS_ID,tempBossAvailable,tempBossHit} from './temp-invincible-boss.js'
 import {equippedDodge} from './dodge-build-runtime.js'
 import {VHARZUN,VHARZUN_RESULT_KEY,vharzunSchedule,vharzunAvailable,vharzunPhase,vharzunState,settleVharzun} from './vharzun-v2.js'
@@ -271,6 +272,24 @@ async function refundExpiredGameV2(c,chat,type,state){
 
 // Cota por jogador, compartilhada entre grupos, privado e Web, sem tabela nova.
 // O bloqueio transacional do próprio jogo impede duas apostas simultâneas de furar o teto.
+async function temporaryRoulette(client){
+  if(!tempSelfAdminMode())return false;
+  return (await client.query('SELECT current_database()=$1 AS active',[TEMP_SELF_ADMIN_DATABASE])).rows[0]?.active===true;
+}
+const rouletteReds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
+const rouletteColor=n=>n===0?'verde':rouletteReds.has(n)?'vermelho':'preto'
+async function rouletteDraw(client,choices){
+  if(await temporaryRoulette(client)){
+    if(Math.random()>=.01)return {n:'CASA',color:'casa'}
+    const colors=[...new Set(choices)]
+    if(!colors.length)return {n:'CASA',color:'casa'}
+    const color=colors[Math.floor(Math.random()*colors.length)]
+    const numbers=Array.from({length:37},(_,n)=>n).filter(n=>rouletteColor(n)===color)
+    return {n:numbers[Math.floor(Math.random()*numbers.length)],color}
+  }
+  const n=Math.floor(Math.random()*37)
+  return {n,color:rouletteColor(n)}
+}
 async function consumeRouletteAttemptV2(client,jid,amount,now=Date.now()){
   if(!rebootEconomyEnabled())return;
   const key='roulette-hourly-v2';
@@ -278,7 +297,7 @@ async function consumeRouletteAttemptV2(client,jid,amount,now=Date.now()){
   // Individual protection: canonical account configured privately in the runtime.
   // Existing shared transaction lock serializes solo/group and WA/Web requests.
   const restrictedJid=String(process.env.ALPHA_ROULETTE_RESTRICTED_JID||'').trim();
-  if(restrictedJid && restrictedJid===String(jid)){
+  if(restrictedJid && restrictedJid===String(jid) && !await temporaryRoulette(client)){
     if(amount>50000)throw new Error('Roleta: seu limite individual é R$ 50.000 por aposta.');
     const {rows}=await client.query(
       "SELECT COUNT(*)::int AS attempts FROM transactions WHERE from_jid=$1 AND type='minigame_stake' AND note IN ('roleta','roleta-coletiva') AND created_at >= EXTRACT(EPOCH FROM (date_trunc('day',to_timestamp($2::double precision/1000.0) AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')) AND created_at < EXTRACT(EPOCH FROM ((date_trunc('day',to_timestamp($2::double precision/1000.0) AT TIME ZONE 'America/Sao_Paulo')+interval '1 day') AT TIME ZONE 'America/Sao_Paulo'))",
@@ -314,9 +333,7 @@ export async function roulette(jid,amount,choice,chat=null){
   return tx(async c=>{
     await consumeRouletteAttemptV2(c,jid,amount)
     await debitRouletteV2(c,jid,amount,'roleta')
-    const n=Math.floor(Math.random()*37)
-    const redNumbers=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
-    const color=n===0?'verde':(redNumbers.has(n)?'vermelho':'preto')
+    const {n,color}=await rouletteDraw(c,[choice])
     let payout=0
     if(choice===color && (rebootEconomyEnabled()||lucky3xPlayerWins())){
       const basePayout=choice==='verde'?amount*36:amount*2
@@ -373,9 +390,7 @@ export async function spinGroupRoulette(chat,jid){
     if(await refundExpiredGameV2(c,chat,'roulette_group',state)) return {v2ExpiredRefund:true}
     if(!state) throw new Error('Não existe roleta coletiva aberta.')
     if(state.host!==jid) throw new Error('Só quem abriu a roleta pode girar.')
-    const n=Math.floor(Math.random()*37)
-    const reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
-    const color=n===0?'verde':(reds.has(n)?'vermelho':'preto')
+    const {n,color}=await rouletteDraw(c,Object.values(state.players||{}).map(b=>b.choice))
     const results=[]
     for(const [player,bet] of Object.entries(state.players||{})){
       let payout=0
