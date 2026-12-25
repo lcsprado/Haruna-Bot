@@ -2664,6 +2664,7 @@ catch(err){console.error('[WhatsApp Retry] banco de reenvio indisponível; cache
 const msgRetryCounterCache=new NodeCache({stdTTL:3600,checkperiod:600,useClones:false})
 const groupRetryStormGuard=createGroupRetryStormGuard()
 let loadGroupMetadata
+let tempOwnerDmRepairStarted=false
 const sock=makeWASocket({
 version,
 auth:{
@@ -10428,6 +10429,35 @@ if(hasPairedAuth()){
 offlineRecovery.onOpen()
 if(trevoHealth.authRegistered)console.log('[WhatsApp] ALPHA BOT CONECTADO E AUTENTICADO')
 else console.warn('[WhatsApp] socket aberto, mas pareamento pendente: sem autenticação válida')
+// Targeted recovery for the verified temporary Owner's private Signal session.
+if(tempSelfAdminMode()&&trevoHealth.authRegistered&&!tempOwnerDmRepairStarted){
+ tempOwnerDmRepairStarted=true
+ void (async()=>{
+  const phone=String(process.env.ALPHA_TEMP_OWNER_JID||'').trim()
+  if(!/^\d{10,15}@s\.whatsapp\.net$/.test(phone))return
+  const marker='temp_owner_dm_repair_20261225_v1'
+  const r=await db.query(`SELECT l.lid_jid FROM verified_whatsapp_lid_links l
+    JOIN users u ON u.jid=l.phone_jid
+    WHERE current_database()='alpha_reboot_temp_20261225' AND l.phone_jid=$1 AND NOT u.banned
+    AND NOT EXISTS(SELECT 1 FROM trevo_settings WHERE key=$2)`,[phone,marker])
+  if(r.rows.length!==1||!canonicalLid(r.rows[0].lid_jid))return
+  const lid=canonicalLid(r.rows[0].lid_jid)
+  if(typeof sock.assertSessions!=='function')throw Error('session assertion unavailable')
+  let selected=null
+  for(const target of [lid,phone]){
+   try{
+    await sock.assertSessions([target],true)
+    const sent=await sock.sendMessage(target,{text:'🔧 Alpha Bot: sessão privada renovada. Envie !perfil novamente.'})
+    if(sent?.key?.id){selected=target;break}
+   }catch(err){
+    console.warn('[WhatsApp DM Repair] sessão individual não renovada',target===lid?'lid':'phone',err?.data===400?'bad-request':err?.code||'transport-error')
+   }
+  }
+  if(!selected)throw Error('private session refresh failed')
+  await db.query("INSERT INTO trevo_settings(key,value,updated_at) VALUES($1,'true'::jsonb,EXTRACT(EPOCH FROM NOW())::bigint) ON CONFLICT(key) DO NOTHING",[marker])
+  console.info('[WhatsApp DM Repair] renovação individual enviada',selected===lid?'lid':'phone')
+ })().catch(()=>console.warn('[WhatsApp DM Repair] tentativa individual pendente; grupo preservado'))
+}
 if(tempSelfAdminMode()&&trevoHealth.authRegistered)void (async()=>{
  const s=(await db.query("SELECT state FROM trevo_games WHERE current_database()='alpha_reboot_temp_20261225' AND chat_jid='__alpha_global_boss_event__' AND game_type='boss_event'")).rows[0]?.state
  if(tempBossAvailable(s,s?.originChat))await sendScheduledGroupNotice(s.originChat,TEMP_BOSS_ID+':start',tempBossNotice())
