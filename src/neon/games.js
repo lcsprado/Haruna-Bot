@@ -280,12 +280,15 @@ const rouletteReds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
 const rouletteColor=n=>n===0?'verde':rouletteReds.has(n)?'vermelho':'preto'
 async function rouletteDraw(client,choices){
   if(await temporaryRoulette(client)){
-    if(Math.random()>=.01)return {n:'CASA',color:'casa'}
     const colors=[...new Set(choices)]
-    if(!colors.length)return {n:'CASA',color:'casa'}
-    const color=colors[Math.floor(Math.random()*colors.length)]
-    const numbers=Array.from({length:37},(_,n)=>n).filter(n=>rouletteColor(n)===color)
-    return {n:numbers[Math.floor(Math.random()*numbers.length)],color}
+    const hasPrize=colors.length>0&&Math.random()<.01
+    const numbers=Array.from({length:37},(_,n)=>n)
+    // Prefer a matching number on a prize round and a non-matching number otherwise.
+    // If the group covers all three colors, explicitly mark a no-prize round.
+    const eligible=numbers.filter(n=>colors.includes(rouletteColor(n))===hasPrize)
+    const pool=eligible.length?eligible:numbers
+    const n=pool[Math.floor(Math.random()*pool.length)]
+    return {n,color:rouletteColor(n),hasPrize,allColorsNoPrize:!hasPrize&&!eligible.length}
   }
   const n=Math.floor(Math.random()*37)
   return {n,color:rouletteColor(n)}
@@ -390,11 +393,11 @@ export async function spinGroupRoulette(chat,jid){
     if(await refundExpiredGameV2(c,chat,'roulette_group',state)) return {v2ExpiredRefund:true}
     if(!state) throw new Error('Não existe roleta coletiva aberta.')
     if(state.host!==jid) throw new Error('Só quem abriu a roleta pode girar.')
-    const {n,color}=await rouletteDraw(c,Object.values(state.players||{}).map(b=>b.choice))
+    const {n,color,hasPrize,allColorsNoPrize}=await rouletteDraw(c,Object.values(state.players||{}).map(b=>b.choice))
     const results=[]
     for(const [player,bet] of Object.entries(state.players||{})){
       let payout=0
-      if(bet.choice===color && (rebootEconomyEnabled()||lucky3xPlayerWins())){
+      if(hasPrize!==false && bet.choice===color && (rebootEconomyEnabled()||lucky3xPlayerWins())){
         const stake=Number(bet.amount)
         const basePayout=bet.choice==='verde'?stake*36:stake*2
         const baseProfit=basePayout-stake
@@ -405,7 +408,7 @@ export async function spinGroupRoulette(chat,jid){
       results.push({jid:player,amount:Number(bet.amount),choice:bet.choice,payout})
     }
     await clearGame(c,chat,'roulette_group')
-    return {number:n,color,results}
+    return {number:n,color,results,allColorsNoPrize:!!allColorsNoPrize}
   })
 }
 
