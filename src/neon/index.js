@@ -13805,7 +13805,7 @@ const amount=parseAmount(args[offset]); const choice=(args[offset+1]||'').toLowe
 if(!amount||!choice) return await reply(`Uso: *${prefix}roleta grupo 1000 vermelho*${tempOdds}`)
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 await createGroupRoulette(chat,player,amount,choice)
-return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.${tempOdds}`)
+return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.`)
 }
 const amount=parseAmount(args[0])
 const choice=(args[1]||'').toLowerCase()
@@ -13816,7 +13816,7 @@ const result=r.payout>0
 ? `🎉 Você ganhou R$ ${fmt(r.payout)}! Lucro: R$ ${fmt(r.profit)}`
 : `💸 Você perdeu R$ ${fmt(r.amount)}.`
 await progressDailyMission(player,'game')
-await reply(`🎰 *ROLETA*\n\nNúmero: *${r.number}*\nCor: *${r.color}*\nSua escolha: *${r.choice}*\n\n${result}${tempOdds}`)
+await reply(`🎰 *ROLETA*\n\nNúmero: *${r.number}*\nCor: *${r.color}*\nSua escolha: *${r.choice}*\n\n${result}`)
 } else if(['apostar','entrarroleta'].includes(cmd)){
 const amount=parseAmount(args[0]); const choice=(args[1]||'').toLowerCase()
 if(!amount||!choice) return await reply(`Uso: *${prefix}apostar 500 preto*`)
