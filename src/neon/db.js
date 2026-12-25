@@ -4282,7 +4282,7 @@ export async function getV2AdminGrantCatalog(){
 }
 export async function ownerGrantV2Item(ctx,jid,itemId,qty,requestKey){
  const canonical=v=>typeof v==='string'&&/^\d{10,15}@s\.whatsapp\.net$/.test(v)
- if(!classesOnlyRebootEnabled()||!ctx?.isOwner||ctx.isGroup!==false||!canonical(ctx.actor)||!canonical(jid))throw Error('Administração V2 disponível apenas ao proprietário no privado.')
+ if(!classesOnlyRebootEnabled()||!ctx?.isOwner||ctx.isGroup!==false||!canonical(ctx.actor)||!canonical(jid)||(ctx.selfOnly&&jid!==ctx.actor))throw Error('Administração V2 disponível apenas ao proprietário no privado.')
  assertRebootItemAllowed(itemId)
  if(!Number.isSafeInteger(qty)||qty<1||qty>999||typeof requestKey!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey))throw Error('Concessão inválida.')
  return transaction(async client=>{
