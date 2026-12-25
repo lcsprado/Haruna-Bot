@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 25/12 — Nível inicial temporário elevado para 200
+- Titular autorizou nível 200 para os quatro jogadores da contingência. Três cadastros existentes confirmados no Neon isolado, nível anterior 1. Ajuste atômico reproduziu `ownerSetLevel`/`ownerLevelStats` do SHA live: nível 200, EXP de nível zero, max_hp +8 por nível, atk +2, def/spd +1, HP restaurado, sem mudança de classe. SELECT posterior confirmou três níveis 200 e saldos iniciais já concedidos; um jogador com classe escolhida, dois pendentes. Quarto ainda não cadastrado: conceder R$ 5 milhões e nível 200 somente após identidade e cadastro confirmados. Não alterar novamente os já contemplados. Sem alteração de código, Aiven, deploy ou eventos.
+
+
 ## 25/12 — WhatsApp temporário autenticado; diagnóstico de jogadores no admin
 - Logs Oregon confirmaram conexão/autenticação WhatsApp às 00:31:11 BRT; deploy live `dep-dcmu6bcs728c73ch0gp0`, SHA `2b21a78070a3a81495161fde4d60865e64371dbc`. Titular confirmou que apenas quatro jogadores devem começar do zero com R$ 5 milhões cada. Na base Neon temporária, três cadastros canônicos foram confirmados, e os três saldos iniciais foram ajustados de 600 para 5.000.000 com banco zero mediante autorização; quarto aguardando cadastro. SELECT confirmou class_applied=false nos três; o filtro do menu `src/neon/admin-v2-pets.js` no SHA live exige class_applied=TRUE, identidade canônica e ausência de ban. Orientar cada jogador a escolher a classe via !classe e reabrir o admin; nenhuma classe forçada, nenhum código, deploy ou dado Aiven alterado. Reteste real do menu e concessão ao quarto ainda pendentes. Não reaplicar saldo a jogadores já contemplados; não migrar saldo à V2 original. Monitor externo alterado manualmente pelo titular; estado Up não confirmado.
 
