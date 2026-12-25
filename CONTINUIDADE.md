@@ -1,5 +1,8 @@
 # CONTINUIDADE — ponto de retomada Alpha Bot
 
+## 25/12 — Admin temporário exclusivo do titular
+- Por solicitação expressa, lista `temp_self_admin_allowlist_20261225` reduzida ao único titular verificado, exclusivamente no Neon temporário. SELECT pós-alteração confirmou quatro cadastros preservados e um único autorizado, o titular. João, Kaique e Augusto perderam o admin pessoal; fluxos existentes revalidam autorização. Sem alteração de código, personagens, saldos, sessão WhatsApp ou Aiven original; não requer deploy. Teste de comando WA não realizado.
+
 ## 25/12 — Renovação individual do privado do titular
 - PR #573, squash `23ae91d62dbb2323e0872bde2790cc144636e35b`, Render `dep-dcmvai6c6qcc73bm5tc0` live às 01:47:34 BRT. Logs confirmaram Bad MAC/No matching sessions em mensagens privadas do titular; consulta somente leitura confirmou um vínculo LID/PN verificado e duas sessões LID existentes. Renovação direcionada via assertSessions(force) e envio único ao LID verificado, com fallback PN, exclusivamente no dataset temporário. Sem apagar credenciais/sender-keys, sem novo pareamento. Lock exclusivo e Neon conectados; WA autenticado 01:47:43 e envio da renovação confirmado 01:47:44. Recebimento e resposta a novo !perfil dependem de teste do titular. Sem testes funcionais prévios pela urgência. Rollback `dep-dcmv6esipgvc73ao4fqg`.
 
