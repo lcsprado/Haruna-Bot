@@ -13806,7 +13806,7 @@ const tempOdds=tempSelfAdminMode()?'\n⚠️ Temporária: 1% de chance de prêmi
 if(cmd==='roletagrupo' || ['grupo','galera','multi'].includes(sub)){
 const offset=cmd==='roletagrupo'?0:1
 const amount=parseAmount(args[offset]); const choice=(args[offset+1]||'').toLowerCase()
-if(!amount||!choice) return await reply(`Uso: *${prefix}roleta grupo 1000 vermelho*${tempOdds}`)
+if(!amount||!choice) return await reply(`Uso: *${prefix}roleta grupo 1000 vermelho*${tempOdds}${tempOdds?'\nCom todas as cores apostadas, pode haver rodada sem prêmio.':''}`)
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 await createGroupRoulette(chat,player,amount,choice)
 return await reply(`🎰 *ROLETA COLETIVA ABERTA!*\n\nSua aposta: *R$ ${fmt(amount)} — ${choice}*\n\n👥 Quem quiser jogar tem *2 minutos* para mandar:\n*${prefix}apostar 500 preto*\n\nQuando todos entrarem, você pode usar *${prefix}girar*.`)
@@ -13830,7 +13830,7 @@ await reply(`✅ Você entrou na roleta coletiva com *R$ ${fmt(amount)}* no *${c
 } else if(['girar','girarroleta'].includes(cmd)){
 const player=await resolvePlayerJid(sock,chat,sender,msg)
 const r=await spinGroupRoulette(chat,player)
-let out=`🎰 *ROLETA COLETIVA*\n\n🎯 Número: *${r.number}*\n🎨 Cor: *${r.color.toUpperCase()}*\n\n`
+let out=`🎰 *ROLETA COLETIVA*\n\n🎯 Número: *${r.number}*\n🎨 Cor: *${r.color.toUpperCase()}*\n\n${r.allColorsNoPrize?'Rodada sem prêmio.\n\n':''}`
 for(const x of r.results){
 out+=`@${String(x.jid).split('@')[0]} — R$ ${fmt(x.amount)} no ${x.choice}: ${x.payout>0?`🏆 ganhou R$ ${fmt(x.payout)}`:'💸 perdeu'}\n`
 }
