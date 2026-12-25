@@ -65,8 +65,8 @@ test('admin menu: privado seleciona outro jogador, múltiplos pets, prévia e co
 })
 test('admin menu: integração no !admin existente mantém barreira de proprietário',()=>{
  const src=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
- assert.match(src,/const privateV2Admin=classesOnlyRebootEnabled\(\)&&\(selfAdminScoped\?selfAdminAuthorized:isOwner\)&&!isGroup/)
- assert.match(src,/selfAdminScoped&&tempSelfAdminFlowAllowed\(flow,sender\)&&await tempSelfAdminAuthorized\(db,\{actor:sender,isGroup\}\)/)
+ assert.match(src,/const privateV2Admin=classesOnlyRebootEnabled\(\)&&\(selfAdminScoped\?selfAdminAuthorized:isOwner&&!isGroup\)/)
+ assert.match(src,/selfAdminScoped&&tempSelfAdminFlowAllowed\(flow,sender\)&&await tempSelfAdminAuthorized\(db,\{actor:sender,isGroup,chat\}\)/)
  assert.match(src,/if\(selfAdminScoped&&!selfAdminAuthorized\)\{clearQuickFlow/)
  assert.match(src,/if\(privateV2Admin\)return adminV2Menu\.roster\(\)/)
  assert.match(src,/if\(input==='8'&&privateV2Admin&&flow\.data\?\.target\)return await adminV2Menu\.pet/)
