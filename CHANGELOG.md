@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 29/12 — Identidade histórica e prevenção refinada
+- Confirmado por SQL SELECT que último uso registrado do banco legado `alpha_prod` foi 21/10, enquanto V2 original teve atividade até 24/12; manifesto do legado aponta recuperação temporária de outubro, sem provar que backup externo pré-reset cobre integralmente seus dados. Sessão autenticada original mais recente identificada pelos metadados, sem ler chaves. Código mantém segunda loja Natal somente até 01/01/2027 00h BRT; não foi prorrogada nem reiniciada. Auditado uso de espaço lógico da V2 e seus maiores volumes; alerta de disco antecipado para 70% com variação >=5 pontos. Continuam pendentes cutover Oregon e exclusão V1 por falta de acesso seguro a URI original e API DROP. Sem escrita produtiva/deploy/gasto.
+
+
 ## 29/12 — Evidências extras, sem alteração produtiva
 - SQL somente leitura distinguiu banco legado (`alpha_prod`: 67 tabelas, usuários/pets/inventário, 61 chaves de autenticação) do original V2 (`alpha_prod_v2`: 8 credenciais e 492 chaves WhatsApp, Natal e progresso preservados). Backup externo pré-reset ainda não comprovadamente idêntico ao banco legado atual. Aiven RUNNING/disco master 63,907%; Render Oregon segue no Neon temporário, Vercel READY. Conector Aiven bloqueia DROP, Render não disponibiliza valores de env; operação preservada sem contorno inseguro. Nenhuma exclusão, publicação, alteração de jogadores ou plano pago.
 
