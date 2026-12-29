@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 29/12 — Natal pós-recuperação autorizado, ainda não ativado
+- Ordem atual: primeiro restaurar V2 no Oregon, depois abrir a loja especial como inauguração atrasada de 25/12 mantendo encerramento em 01/01/2027 00:00 BRT. Loja phase2 já é elegível de 25/12 a 01/01 pelo código; Guardião era evento separado marcado apenas 25/12 20:00–20:45 e NÃO reabre automaticamente. SELECT em alpha_prod_v2: nenhum registro de compra phase2 no campo purchases das contas e nenhum resultado settlement `event_result:natal_guardiao_20261225`; checar recibos e IDs antes de ativação para impedir crédito em duplicidade. Bot ainda não foi restaurado no Render; nem loja nem Guardião foram reprogramados/publicados. Sem alteração de dados ou ambiente.
+
+
 ## 29/12 — Checagem de recuperação: sessão V2 e janela Natal
 - `alpha_prod` (67 tabelas) registra manifesto temporário de 19/10, últimos eventos/usuários/transações/chaves em 21/10 UTC; V2 original com movimentação até 24/12 UTC. Sessão WhatsApp da V2 mais recente identificada por timestamp sem ler payload: `alpha-relink-20261224-summoner7`, com 45 registros auth_keys em 24/12; o Render Oregon segue no Neon temporário e conector não devolve a DATABASE_URL Aiven. Loja de Natal fase 2 encerra em 01/01/2027 00h BRT por código; reabertura após interrupção não ocorre automaticamente e exige tratar compras existentes sem duplicação. Banco legado separado não excluído (manifesto temporário, dump de fonte diferente, conector sem DROP). Disco mestre Aiven 63,907%; alerta horário read-only agora >=70% ou +5 p.p. V2 ~365 MB, tabelas maiores 119 MB, 90 MB e 72 MB. Nenhuma mudança produtiva, conta, jogador ou evento.
 
