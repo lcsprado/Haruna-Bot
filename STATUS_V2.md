@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+
+## 29/12 — Recuperação confirmada; cutover e limpeza pendentes
+- Aiven Primary lcsh-3393/alphabot RUNNING (free-1-1gb). SELECT em alpha_prod_v2 confirmou 144 tabelas públicas; 5 users, 433 inventories, 71 pet_collection, 21 equipment_upgrades, 5 equipment_star_forges, 4 natal_alpha_accounts, 79 natal_alpha_days e 3.866 natal_alpha_receipts. V2 ~365 MB, alpha_prod legado ~18 MB. pg_stat_database sem sessões ativas no instante e serviço query activity vazio; não prova ausência de acessos esporádicos. Última amostra Aiven disk_usage alphabot-6 (master) 63,907%; capacidade nominal 1 GB. Render Oregon continua ativo e registros apontam Neon temporário, sem cutover. Ohio summoner7 e Doido15 m3lc suspensos. Vercel alpha-web-rpg deploy READY, autenticação real V2 pendente. Backup externo V1 de 20/11 documentado como validado historicamente, mas arquivo físico não acessível para inspeção neste turno; não confundir o dump V1 de antes do reset com cópia comprovada de alpha_prod atual. Aiven MCP disponível não oferece DROP DATABASE e bloqueia DROP no pg_write. V1 NÃO excluída, nenhum deploy/restart/mudança de dados. Alerta de disco Alpha Bot (id 6af5fcc275b48191a8286ac88c2f79b7) reativado com checagem horária somente leitura e condição >=75% ou aumento >=5 pontos; isso reduz risco, não garante prevenção absoluta.
+
 ## 25/12 — Admin temporário exclusivo do titular
 - Por solicitação expressa, lista `temp_self_admin_allowlist_20261225` reduzida ao único titular verificado, exclusivamente no Neon temporário. SELECT pós-alteração confirmou quatro cadastros preservados e um único autorizado, o titular. João, Kaique e Augusto perderam o admin pessoal; fluxos existentes revalidam autorização. Sem alteração de código, personagens, saldos, sessão WhatsApp ou Aiven original; não requer deploy. Teste de comando WA não realizado.
 
