@@ -1,7 +1,7 @@
 // Alpha V2: explicit opt-in, independent of weekly Golem and seasonal shop.
 export const NATAL_GUARDIAN=Object.freeze({
  id:'natal_guardiao_20261225',name:'Guardião do Natal',
- start:Date.parse('2026-12-25T20:00:00-03:00'),end:Date.parse('2026-12-25T20:45:00-03:00'),
+ start:Date.parse('2026-12-30T20:00:00-03:00'),end:Date.parse('2026-12-30T20:45:00-03:00'),
  hp:700_000,minDamage:20_000,cashPool:60_000,xpPool:20_000,fragmentPool:60,epicBoxCap:4
 })
 export const NATAL_GUARDIAN_PHASES=Object.freeze([
