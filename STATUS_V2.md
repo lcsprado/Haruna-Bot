@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 29/12 — Validação do banco original e acesso ao painel
+- SELECT no Aiven `alpha_prod_v2` confirmou 382.383.807 bytes, 5 jogadores, 433 registros de inventário, 71 pets, 21 upgrades, 5 forjas, 4 contas de Natal, 79 registros de dias e 3.866 recibos. Nenhuma outra conexão no instante da consulta. Render Oregon confirmado na branch oficial, deploy manual e `dep-dcmvai6c6qcc73bm5tc0` live no SHA `23ae91d`; painel do ambiente acessível. Aiven Console exige autenticação para obter a URI e conferir a CA antes do cutover. Sem deploy ou alteração produtiva nesta etapa.
+- Alerta horário confirmado ativo com limiar de 70% ou avanço de 5 pontos percentuais. O retorno da API de métricas aponta amostra do mestre de 63,908% com timestamp de 29/12 em UTC, independente do tamanho lógico. Índices ocupam cerca de 73 MiB em `player_damage_hits` e 47 MiB em `daily_activity_events`; as estatísticas disponíveis não comprovam espaço recuperável. A exclusão do legado segue bloqueada pela equivalência não demonstrada com o dump existente.
+
 ## 29/12 — Natal pós-recuperação autorizado, ainda não ativado
 - Ordem atual: primeiro restaurar V2 no Oregon, depois abrir a loja especial como inauguração atrasada de 25/12 mantendo encerramento em 01/01/2027 00:00 BRT. Loja phase2 já é elegível de 25/12 a 01/01 pelo código; Guardião era evento separado marcado apenas 25/12 20:00–20:45 e NÃO reabre automaticamente. SELECT em alpha_prod_v2: nenhum registro de compra phase2 no campo purchases das contas e nenhum resultado settlement `event_result:natal_guardiao_20261225`; checar recibos e IDs antes de ativação para impedir crédito em duplicidade. Bot ainda não foi restaurado no Render; nem loja nem Guardião foram reprogramados/publicados. Sem alteração de dados ou ambiente.
 

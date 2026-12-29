@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 29/12 — Validação do banco original e acesso ao painel
+- SELECT no Aiven `alpha_prod_v2` confirmou 382.383.807 bytes, 5 jogadores, 433 registros de inventário, 71 pets, 21 upgrades, 5 forjas, 4 contas de Natal, 79 registros de dias e 3.866 recibos. Nenhuma outra conexão no instante da consulta. Render Oregon confirmado na branch oficial, deploy manual e `dep-dcmvai6c6qcc73bm5tc0` live no SHA `23ae91d`; painel do ambiente acessível. Aiven Console exige autenticação para obter a URI e conferir a CA antes do cutover. Sem deploy ou alteração produtiva nesta etapa.
+- Alerta horário confirmado ativo com limiar de 70% ou avanço de 5 pontos percentuais. O retorno da API de métricas aponta amostra do mestre de 63,908% com timestamp de 29/12 em UTC, independente do tamanho lógico. Índices ocupam cerca de 73 MiB em `player_damage_hits` e 47 MiB em `daily_activity_events`; as estatísticas disponíveis não comprovam espaço recuperável. A exclusão do legado segue bloqueada pela equivalência não demonstrada com o dump existente.
+
 ## 29/12 — Nova decisão de janela Natal (somente documentação)
 - Titular solicita reabertura da experiência original de 25/12 assim que V2 original estiver operacional, mas mantém fim 01/01/2027. Código phase2 já cobre dias 25–31; Guardião de 25/12 exigirá decisão de reprogramação/validação específica, sem reemitir prêmios. SELECT mostrou zero compras phase2 nas contas originais e nenhum settlement do Guardião. Nenhum horário, código de jogo, estado de jogadores, evento ou deploy alterado; reconexão continua pendente por limitação de acesso seguro à DATABASE_URL/CA Aiven no Render.
 
