@@ -1,3 +1,4 @@
+import {inboundRejection} from '../src/neon/whatsapp-inbound-freshness.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -108,8 +109,8 @@ test('não executa tarefas do WhatsApp sem conexão',async()=>{
 test('comandos antigos continuam ignorados e nenhuma mensagem sintética é inserida no socket',()=>{
  const index=readFileSync(new URL('../src/neon/index.js',import.meta.url),'utf8')
  const server=readFileSync(new URL('../src/neon/render-whatsapp.js',import.meta.url),'utf8')
- assert.match(index,/receivedAt-ts>120000/)
- assert.match(index,/Math.abs\(receivedAt-ts\)>45000/)
+ assert.match(index,/inboundRejection\(msg,requestId\?'append':type,receivedAt,liveInboundSince\)/)
+ assert.doesNotMatch(index,/mensagem antiga ignorada/)
  assert.match(index,/offlineRecovery\.onMessage\(\)/)
  assert.match(index,/offlineRecovery\.onOpen\(\)/)
  assert.doesNotMatch(index,/sock\.ws\.emit\('CB:ib,,offline'/)
@@ -122,4 +123,27 @@ test('postinstall do Baileys 6.7.24 rejeita origem divergente e corrige offline=
  assert.match(script,/const isOffline = node\.attrs\.offline === '1'/)
  assert.match(script,/node\.attrs\.offline === '1' \? 'append' : 'notify'/)
  assert.match(script,/patch cancelado por segurança/)
+})
+
+const openedAt=1700000000750
+const receivedAt=openedAt+2000
+const message=seconds=>({messageTimestamp:seconds,message:{conversation:'!perfil'}})
+const openSecond=Math.floor(openedAt/1000)
+
+test('descarta histórico recente e mensagens entregues antes da abertura',()=>{
+ for(const type of ['notify','append']){
+  assert.equal(inboundRejection(message(openSecond-1),type,receivedAt,openedAt),'staleBeforeConnection')
+  assert.equal(inboundRejection(message(openSecond),type,receivedAt,null),'staleBeforeConnection')
+ }
+ assert.equal(inboundRejection(message(undefined),'notify',receivedAt,openedAt),'staleBeforeConnection')
+})
+
+test('aceita comandos da conexão atual, inclusive recuperação recente',()=>{
+ for(const type of ['notify','append']){
+  assert.equal(inboundRejection(message(openSecond),type,receivedAt,openedAt),null)
+  assert.equal(inboundRejection(message(openSecond+1),type,receivedAt,openedAt),null)
+ }
+ assert.equal(inboundRejection(message(openSecond-121),'notify',receivedAt,openedAt),'staleNotify')
+ assert.equal(inboundRejection(message(openSecond-46),'append',receivedAt,openedAt),'staleAppend')
+ assert.equal(inboundRejection({...message(openSecond),key:{fromMe:true}},'notify',receivedAt,openedAt),'selfMessage')
 })
