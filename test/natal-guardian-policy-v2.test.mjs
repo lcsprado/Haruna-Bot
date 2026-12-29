@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NATAL_GUARDIAN as G,natalGuardianWindow,natalGuardianPhase,natalGuardianRewards} from '../src/neon/natal-guardian-policy-v2.js'
-test('Janela candidata: 25/12 às 20h BRT, 45 min, desabilitada por padrão',()=>{
- assert.equal(G.start,Date.parse('2026-12-25T23:00:00Z'))
+test('Janela de recuperação: 30/12 às 20h BRT, 45 min, desabilitada por padrão',()=>{
+ assert.equal(G.start,Date.parse('2026-12-30T23:00:00Z'))
  assert.equal(G.end-G.start,45*60000)
  assert.equal(natalGuardianWindow(G.start),false)
  assert.equal(natalGuardianWindow(G.start-1,{enabled:true}),false)
