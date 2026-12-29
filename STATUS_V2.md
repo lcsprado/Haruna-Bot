@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 29/12 — Checagem de recuperação: sessão V2 e janela Natal
+- `alpha_prod` (67 tabelas) registra manifesto temporário de 19/10, últimos eventos/usuários/transações/chaves em 21/10 UTC; V2 original com movimentação até 24/12 UTC. Sessão WhatsApp da V2 mais recente identificada por timestamp sem ler payload: `alpha-relink-20261224-summoner7`, com 45 registros auth_keys em 24/12; o Render Oregon segue no Neon temporário e conector não devolve a DATABASE_URL Aiven. Loja de Natal fase 2 encerra em 01/01/2027 00h BRT por código; reabertura após interrupção não ocorre automaticamente e exige tratar compras existentes sem duplicação. Banco legado separado não excluído (manifesto temporário, dump de fonte diferente, conector sem DROP). Disco mestre Aiven 63,907%; alerta horário read-only agora >=70% ou +5 p.p. V2 ~365 MB, tabelas maiores 119 MB, 90 MB e 72 MB. Nenhuma mudança produtiva, conta, jogador ou evento.
+
+
 ## 29/12 — Auditoria incremental da V1 e sessão original
 - Leitura do legado `alpha_prod`: 67 tabelas e dados reais (5 users, 241 inventories, 64 pet_collection, 1.081 transactions, 61 auth_keys, 17.720 daily_activity_events); não é seguro classificá-lo como vazio. Dump externo V1 de 20/11 historicamente validado corresponde a `alpha_prod_v2` antes do reset, sem correspondência assegurada ao `alpha_prod` atual. V2 original: 8 auth_creds, 492 auth_keys, 433 inventories, 71 pet_collection, 3.866 recibos Natal, preservados. Aiven RUNNING; último disco alphabot-6 63,907%. Render Oregon 25/12 ainda temporário; acesso de env conector é somente nomes e a Web não contém envs. Sem corte, exclusão, pagamento ou deploy. Alerta horário permanece ativo. Exige operação segura via painéis e verificação do artefato exato para excluir.
 
