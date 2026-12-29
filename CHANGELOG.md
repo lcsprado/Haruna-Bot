@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+
+## 29/12 — Auditoria de recuperação e alerta de armazenamento
+- Aiven Primary/alphabot voltou a RUNNING e SELECT confirmou dados originais V2 (5 users, 433 inventários, 71 pets em coleção, 3.866 recibos Natal). alpha_prod legado separado de ~18 MB foi identificado, não excluído, pois artefato externo não foi reinspecionado/associado ao banco atual e conector não fornece DROP DATABASE. Render Oregon permaneceu na contingência Neon; Vercel READY sem validação autenticada da V2. Sem deploy, alterações de dados, reinícios ou custos. Reativado o alerta de disco Alpha Bot id 6af5fcc275b48191a8286ac88c2f79b7, checagem horária somente leitura, limiar >=75% ou avanço >=5 pontos, com notificação de falhas do serviço.
+
 ## 25/12 — Admin temporário exclusivo do titular
 - Por solicitação expressa, lista `temp_self_admin_allowlist_20261225` reduzida ao único titular verificado, exclusivamente no Neon temporário. SELECT pós-alteração confirmou quatro cadastros preservados e um único autorizado, o titular. João, Kaique e Augusto perderam o admin pessoal; fluxos existentes revalidam autorização. Sem alteração de código, personagens, saldos, sessão WhatsApp ou Aiven original; não requer deploy. Teste de comando WA não realizado.
 
