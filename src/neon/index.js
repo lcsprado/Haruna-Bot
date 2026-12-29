@@ -2777,6 +2777,7 @@ for(const update of updates||[])groupMetadataCache.delete(update.id)
 sock.ev.on('group-participants.update',event=>groupMetadataCache.delete(event.id))
 sock.ws?.on?.('open',()=>trackBandwidthStream('whatsapp',sock.ws?.socket?._socket))
 let whatsappDeafRecoveryTriggered=false
+let liveInboundSince=null
 trevoHealth.pendingNotificationsReceived=false
 trevoHealth.offlinePreviewCount=0
 trevoHealth.offlineCompletionCount=0
@@ -10418,6 +10419,7 @@ if(reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer=null }
 reconnecting=false
 reconnectAttempts=0
 setWhatsAppHealth('open')
+liveInboundSince=trevoHealth.lastOpen
 // Consolidar registered somente depois do handshake aceito pelo WhatsApp.
 if(hasPairedAuth()){
   trevoHealth.authRegistered=true
@@ -10884,7 +10886,7 @@ trevoHealth.messagesSeen=Number(trevoHealth.messagesSeen||0)+(messages?.length||
 trevoHealth.rawMessagesAtLastUpsert=Number(trevoHealth.rawMessagesSeen||0)
 const fresh=[]
 for(const msg of messages||[]){
-  const reason=inboundRejection(msg,requestId?'append':type,receivedAt)
+  const reason=inboundRejection(msg,requestId?'append':type,receivedAt,liveInboundSince)
   if(reason){tally(reason);continue}
   fresh.push(msg)
 }
@@ -10899,17 +10901,7 @@ trevoHealth.rawMessagesAtLastUpsert=Number(trevoHealth.rawMessagesSeen||0)
 trevoHealth.lastUpsertType=type||null
 const diagnosis=trevoHealth.inboundDiagnostics||(trevoHealth.inboundDiagnostics={})
 const tally=name=>{diagnosis[name]=Number(diagnosis[name]||0)+1}
-if(type!=='notify' && type!=='append'){tally('ignoredType');return}
-for(const msg of messages){
-const ts=Number(msg?.messageTimestamp?.toNumber?.()??msg?.messageTimestamp??0)*1000
-if(type==='append'){
-if(!ts || Math.abs(receivedAt-ts)>45000){tally('staleAppend');continue}
-}else if(ts && (receivedAt-ts>120000 || ts-receivedAt>60000)){
-tally('staleNotify')
-console.warn('[WhatsApp Sync] mensagem antiga ignorada para evitar comandos repetidos')
-continue
-}
-const ident=[msg?.key?.remoteJid,msg?.key?.participant||'',msg?.key?.id].join('|')
+for(const msg of messages){const ident=[msg?.key?.remoteJid,msg?.key?.participant||'',msg?.key?.id].join('|')
 if(msg?.key?.id&&!acceptIncomingMessage(ident)){tally('duplicate');continue}
 const messageProcessingStartedAt=Date.now()
 const timingMarks={receivedAt,start:messageProcessingStartedAt}
