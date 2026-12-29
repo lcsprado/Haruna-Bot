@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 29/12 — Nova decisão de janela Natal (somente documentação)
+- Titular solicita reabertura da experiência original de 25/12 assim que V2 original estiver operacional, mas mantém fim 01/01/2027. Código phase2 já cobre dias 25–31; Guardião de 25/12 exigirá decisão de reprogramação/validação específica, sem reemitir prêmios. SELECT mostrou zero compras phase2 nas contas originais e nenhum settlement do Guardião. Nenhum horário, código de jogo, estado de jogadores, evento ou deploy alterado; reconexão continua pendente por limitação de acesso seguro à DATABASE_URL/CA Aiven no Render.
+
+
 ## 29/12 — Identidade histórica e prevenção refinada
 - Confirmado por SQL SELECT que último uso registrado do banco legado `alpha_prod` foi 21/10, enquanto V2 original teve atividade até 24/12; manifesto do legado aponta recuperação temporária de outubro, sem provar que backup externo pré-reset cobre integralmente seus dados. Sessão autenticada original mais recente identificada pelos metadados, sem ler chaves. Código mantém segunda loja Natal somente até 01/01/2027 00h BRT; não foi prorrogada nem reiniciada. Auditado uso de espaço lógico da V2 e seus maiores volumes; alerta de disco antecipado para 70% com variação >=5 pontos. Continuam pendentes cutover Oregon e exclusão V1 por falta de acesso seguro a URI original e API DROP. Sem escrita produtiva/deploy/gasto.
 
