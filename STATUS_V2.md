@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 30/12 — Missões de Natal reabertas em produção (PR #577)
+- PR #577 mesclado em `whatsapp-only`, commit `9d26f54f5174f645d99b18c0caeffbc7d98ce830`. Render Oregon `dep-dcqi4s6q1p3s73frforg` **LIVE**: logs mostram conexão escritora V2, lock exclusivo adquirido e WhatsApp autenticado novamente. Web Vercel deployment `dpl_58gU3xBWGkFKYATZUZrQVutnoDFS` **READY**, alias `alpha-web-rpg.vercel.app` de produção e mesmo commit. Agora o evento permite conquistar estrelas em 30–31/12 (até 01/01/2027 00h BRT), 20 normais/dia, bônus semanal conforme regra histórica; preserva primeira loja fechada, segunda loja aberta até prazo, recibos/saldos e dados anteriores, sem retroatividade 25–29. `!natal` exibe metas da segunda fase, Web aba Missões reativada e cache PWA atualizado. GitHub: 26 checks verdes, 1 skipped, duas falhas não relacionadas em teste estático `!admin` / extended-regression. Nenhuma compra ou crédito de teste em produção; validação final de mensagem real `!natal` pelo titular ainda pendente. 
+
+
 ## 30/12 — Retomada de missões até 01/01 preparada; AINDA NÃO PUBLICADA
 - PR #577 aberto, branch isolada: ganho de até 20 estrelas por dia em 30 e 31/12, sem remuneração retroativa dos dias 25–29, primeira loja permanece fechada, segunda loja até 01/01/2027 00h BRT. Abrangência: WhatsApp, Web, ranking, mineração; contadores e recibos existentes imutáveis. Testes de missões em PostgreSQL isolado sem falhas relacionadas; CI geral tem falha pré-existente no teste estático de admin (independente da alteração). Correção de cache/versionamento Web feita e checks Web verdes. Não houve merge/deploy: regra em produção segue com missões encerradas. Aguardar autorização para publicar e homologar mensagens reais.
 
