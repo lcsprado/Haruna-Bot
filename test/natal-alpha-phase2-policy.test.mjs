@@ -16,15 +16,16 @@ test('Natal fase 2: janela BRT exata e primeira fase preservada',()=>{
  assert.equal(natalPhase2Catalog({now:NATAL_END,enabled:true}).length,7)
  assert.ok(Object.keys(NATAL_PHASE2_PRODUCTS).every(id=>!Object.hasOwn(NATAL_PRODUCTS,id)))
 })
-test('Natal fase 2: preços aprovados e os dois exclusivos com a forja máxima custam 350',()=>{
- assert.deepEqual(Object.values(NATAL_PHASE2_PRODUCTS).map(p=>p.price),[10,25,50,80,100,60,250,10])
- const opt={enabled:true,now:NATAL_END,balance:350,purchases:{silver_xp:1}}
+test('Natal fase 2: preços aprovados e os dois exclusivos com a forja máxima custam 440',()=>{
+ assert.deepEqual(Object.values(NATAL_PHASE2_PRODUCTS).map(p=>p.price),[10,75,50,80,100,150,250,10])
+ const opt={enabled:true,now:NATAL_END,balance:440,purchases:{silver_xp:1}}
  const blade=natalPhase2PurchasePlan('phase2_noel_blade',opt)
  assert.equal(blade.balanceAfter,290)
  let plan=blade
  for(let n=0;n<4;n++)plan=natalPhase2PurchasePlan('phase2_noel_forge',{...opt,balance:plan.balanceAfter,purchases:plan.purchasesAfter})
  assert.equal(plan.balanceAfter,250)
  assert.equal(plan.purchasesAfter.phase2_noel_forge,4)
+ assert.equal(NATAL_PHASE2_PRODUCTS.phase2_noel_blade.price+4*NATAL_PHASE2_PRODUCTS.phase2_noel_forge.price,190)
  assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_forge',{...opt,balance:plan.balanceAfter,purchases:plan.purchasesAfter}),/Limite/)
  const deer=natalPhase2PurchasePlan('phase2_noel_reindeer',{...opt,balance:plan.balanceAfter,purchases:plan.purchasesAfter})
  assert.equal(deer.balanceAfter,0)
@@ -48,8 +49,18 @@ test('Natal fase 2: bloqueia duplicidade, saldo insuficiente, estado inválido e
  assert.throws(()=>natalPhase2PurchasePlan('__proto__',opt),/indisponível/)
 })
 
+test('Natal fase 2: caixa lendária custa 75 sem alterar compras anteriores',()=>{
+ const now=NATAL_END
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_box',{enabled:true,now,balance:74}),/insuficientes/)
+ const p=natalPhase2PurchasePlan('phase2_box',{enabled:true,now,balance:150,purchases:{silver_xp:1}})
+ assert.equal(p.price,75)
+ assert.equal(p.balanceAfter,75)
+ assert.equal(p.purchasesAfter.silver_xp,1)
+ assert.equal(p.purchasesAfter.phase2_box,1)
+})
+
 test('Natal fase 2: Lâmina de Noel começa com uma estrela, nível 1, forja opcional',()=>{
- const p=natalPhase2PurchasePlan('phase2_noel_blade',{enabled:true,now:NATAL_END,balance:60})
+ const p=natalPhase2PurchasePlan('phase2_noel_blade',{enabled:true,now:NATAL_END,balance:150})
  assert.equal(p.initialStars,1)
  assert.equal(p.initialLevel,1)
  assert.equal(p.itemId,'natal_lamina_noel_20261225')
