@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 30/12 — Preparada correção da janela de missões natalinas (PR #577, não publicado)
+- Loja 25–31/12 e missões encerradas em 24/12 geravam incompatibilidade, agravada pela queda da V2. Proposta implementada em branch isolada com retorno de missões 30–31/12, teto de 20 estrelas/dia, sem crédito retroativo 25–29, preservação de saldos, lojas, recibos e bônus semanal. Testes em QA e integração web realizados; cache PWA harmonizado. PR #577 aberto para revisão; não mesclado ou implantado no Render/Vercel até este checkpoint.
+
+
 ## 29/12 — Autorização de limpeza automática condicionada aos 75%
 - Automação horária de monitoramento já existente passou a permitir somente remoção de até 200 registros de `public.cooldowns` expirados há mais de sete dias por ciclo, somente se Aiven mestre atingir >=75% de disco real e identidade da V2/schema estiverem verificados. Alerta antecipado 65%, crítico 85%. A ação é pequena, não assegura redução de disco físico; pendências mais relevantes de retenção/WAL exigem avaliação separada. Sem execução de DELETE, reboot, deploy, limpeza das tabelas de jogo, WAL ou V1 neste checkpoint.
 
