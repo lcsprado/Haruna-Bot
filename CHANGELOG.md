@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 30/12 — Publicada reabertura de missões do Natal até 01/01
+- PR #577 merge `9d26f54`, Render Oregon live `dep-dcqi4s6q1p3s73frforg` com conexão WA autenticada e V2 writer, Vercel production READY `dpl_58gU3xBWGkFKYATZUZrQVutnoDFS`. Janela de missões 30 e 31/12 com até 20 estrelas normais/dia; mantém loja especial até 01/01/2027 00h BRT e saldos, sem reabrir a primeira loja ou conceder estrelas retroativas. UI WhatsApp/Web e PWA versionados. CI 26 success, 1 skipped, duas falhas anteriores independentes em suite de admin e regressão. Compra/crédito real não testados para evitar alteração de jogadores.
+
+
 ## 30/12 — Preparada correção da janela de missões natalinas (PR #577, não publicado)
 - Loja 25–31/12 e missões encerradas em 24/12 geravam incompatibilidade, agravada pela queda da V2. Proposta implementada em branch isolada com retorno de missões 30–31/12, teto de 20 estrelas/dia, sem crédito retroativo 25–29, preservação de saldos, lojas, recibos e bônus semanal. Testes em QA e integração web realizados; cache PWA harmonizado. PR #577 aberto para revisão; não mesclado ou implantado no Render/Vercel até este checkpoint.
 
