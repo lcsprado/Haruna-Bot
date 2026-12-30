@@ -2495,12 +2495,16 @@ await initProgression()
 await initLoans()
 startLoanCollector()
 {
- const {natalRuntimeEnabled,reconcileNatalBalances,reconcileNatalMiningDays}=await import('./natal-alpha.js')
+ const {natalRuntimeEnabled,reconcileNatalBalances,reconcileNatalMiningDays,reconcileNatalResumedSources}=await import('./natal-alpha.js')
  if(natalRuntimeEnabled()){
   const result=await reconcileNatalBalances(db)
   console.log('[Natal] revisão diária v3',result)
    const mining=await reconcileNatalMiningDays(db)
    console.log('[Natal] mineração por dia v4',mining)
+   try{
+    const resumed=await reconcileNatalResumedSources(db)
+    console.log('[Natal] compensacao comprovada 30-31',JSON.stringify(resumed))
+   }catch(err){console.error('[Natal] compensacao 30-31 nao concluida; transacao revertida',err?.message||err)}
  }
 }
 if(process.env.ALPHA_RESTORE_20261019==='yes') {
