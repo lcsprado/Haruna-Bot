@@ -25,6 +25,7 @@ test('Natal fase 2: preços aprovados e os dois exclusivos com a forja máxima c
  for(let n=0;n<4;n++)plan=natalPhase2PurchasePlan('phase2_noel_forge',{...opt,balance:plan.balanceAfter,purchases:plan.purchasesAfter})
  assert.equal(plan.balanceAfter,250)
  assert.equal(plan.purchasesAfter.phase2_noel_forge,4)
+ assert.equal(NATAL_PHASE2_PRODUCTS.phase2_noel_blade.price+4*NATAL_PHASE2_PRODUCTS.phase2_noel_forge.price,190)
  assert.throws(()=>natalPhase2PurchasePlan('phase2_noel_forge',{...opt,balance:plan.balanceAfter,purchases:plan.purchasesAfter}),/Limite/)
  const deer=natalPhase2PurchasePlan('phase2_noel_reindeer',{...opt,balance:plan.balanceAfter,purchases:plan.purchasesAfter})
  assert.equal(deer.balanceAfter,0)
