@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_END,NATAL_PRODUCTS,natalPhase} from '../src/neon/natal-alpha.js'
+import {NATAL_END,NATAL_PRODUCTS,natalPhase,natalMissionStatus} from '../src/neon/natal-alpha.js'
 import {NATAL_PHASE2_START,NATAL_PHASE2_END,NATAL_PHASE2_PRODUCTS,natalPhase2Open,natalPhase2Catalog,natalPhase2PurchasePlan} from '../src/neon/natal-alpha-phase2-policy.js'
 
 test('Natal fase 2: janela BRT exata e primeira fase preservada',()=>{
@@ -87,7 +87,9 @@ test('Loja 2: códigos estáveis, catálogo não vaza antes da abertura',()=>{
  assert.doesNotMatch(first,/Lâmina de Noel|Rena de Noel/)
  const spoiler=first.split('EM BREVE — 25/12')[1].split('!ampulhetas')[0]
  assert.match(spoiler,/Arma especial/);assert.match(spoiler,/Pet especial/);assert.doesNotMatch(spoiler,/⭐|180|250|ATK|CRIT/)
- const rendered=formatNatalMenu({...base,phase:'second',phase2Products:products})
+ const rendered=formatNatalMenu({...base,phase:'second',earningOpen:true,phase2Products:products,missions:natalMissionStatus({}),weeklyBoss:{completed:false}})
+ assert.match(rendered,/MISSÕES DE NATAL — HOJE/)
+ assert.doesNotMatch(rendered,/Missões de Natal encerradas/)
  assert.match(rendered,/Lâmina de Noel/)
  assert.match(rendered,/Rena de Noel/)
  assert.equal(natalProductFromCode('24').id,'phase2_noel_blade')

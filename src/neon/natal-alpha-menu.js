@@ -14,7 +14,15 @@ export function natalProductFromCode(value){
 export function formatNatalMenu(s,now=Date.now()){
  const lines=['🎄 *NATAL ALPHA 2026*','', '⭐ Estrelas: *'+fmt(s.stars)+'*','📅 Hoje: *'+s.earnedToday+'/'+s.dailyLimit+'* estrelas','']
  if(s.phase==='second'){
-  lines.push('🎁 *LOJA ESPECIAL — 25 A 31/12*','Missões de Natal encerradas. Use as estrelas acumuladas.')
+  lines.push('🎁 *LOJA ESPECIAL — 25 A 31/12*',s.earningOpen?'Missões de Natal reabertas até 31/12. Ganhe até 20 ⭐ por dia!':'Missões pausadas. Use as estrelas acumuladas.')
+  if(s.earningOpen){
+   lines.push('','🎯 *MISSÕES DE NATAL — HOJE*')
+   for(const m of s.missions||[]){
+    const progress=m.unit==='segundos'?fmt(Math.floor(m.value/60))+'/'+fmt(m.target/60)+' min':fmt(m.value)+'/'+fmt(m.target)
+    lines.push((m.completed?'✅':'▫️')+' '+m.title+' — '+progress+' • '+(m.completed?'Concluída':'Recompensa: '+m.stars+' ⭐'))
+   }
+   lines.push('','🎁 *BÔNUS SEMANAL (FORA DO LIMITE DIÁRIO)*',(s.weeklyBoss?.completed?'✅ Boss semanal concluído hoje':'▫️ Boss semanal vencido (mín. 10 mil de dano)')+' — 10 ⭐ extras','Até 20 ⭐ por dia em missões normais; somente novas atividades de 30–31/12 são válidas. Compras e saldos anteriores permanecem.')
+  }
   for(const p of s.phase2Products||[]){
    const left=Math.max(0,p.limit-Number(s.purchases[p.id]||0))
    lines.push('*'+code(p)+'.* '+p.name+' — ⭐ '+p.price+' (restam '+left+')','   '+p.detail)

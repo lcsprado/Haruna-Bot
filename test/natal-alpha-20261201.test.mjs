@@ -6,7 +6,7 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,formatNatalRanking,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalCoopRaidEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_EARN_RESUME,NATAL_EARN_END,natalEarnOpen,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalCoopRaidEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
 import {NATAL_PHASE2_END,NATAL_PHASE2_STONE_IDS} from '../src/neon/natal-alpha-phase2-policy.js'
 import {raidV2EligibleRewards} from '../src/neon/reboot-economy-policy.js'
 const now=NATAL_START+3600000
@@ -15,6 +15,12 @@ test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalDay(NATAL_START),'2026-12-01')
  assert.equal(natalDay(NATAL_END-1),'2026-12-24')
  assert.equal(natalPhase(NATAL_END),'reserved')
+ assert.equal(natalEarnOpen(NATAL_END-1),true)
+ assert.equal(natalEarnOpen(NATAL_END),false)
+ assert.equal(natalEarnOpen(NATAL_EARN_RESUME-1),false)
+ assert.equal(natalEarnOpen(NATAL_EARN_RESUME),true)
+ assert.equal(natalEarnOpen(NATAL_EARN_END-1),true)
+ assert.equal(natalEarnOpen(NATAL_EARN_END),false)
  assert.equal((NATAL_END-NATAL_START)/86400000*20,480)
  assert.equal(NATAL_MISSIONS.filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
  assert.equal(NATAL_MISSIONS.find(m=>m.bonus).stars,10)
@@ -407,6 +413,17 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    assert.equal((await readNatalStatus(db,buyer,{now:NATAL_PHASE2_END})).phase2Products,undefined)
    assert.equal(await balance(buyer),55)
    assert.deepEqual(await buy2('phase2_noel_blade','blade-once',NATAL_PHASE2_END),same[0])
+   // Retomada de missões: só dias 30 e 31; preserva loja 2 e impede reaproveitar recibos.
+   const freshStars=await balance(buyer)
+   assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:gap','daily',{completed:true},{enabled:true,now:NATAL_EARN_RESUME-86400000})),0)
+   assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:daily','daily',{completed:true},{enabled:true,now:NATAL_EARN_RESUME})),4)
+   assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:daily','daily',{completed:true},{enabled:true,now:NATAL_EARN_RESUME})),0)
+   assert.equal(await balance(buyer),freshStars+4)
+   const resume=await readNatalStatus(db,buyer,{now:NATAL_EARN_RESUME})
+   assert.equal(resume.phase,'second');assert.equal(resume.earningOpen,true);assert.equal(resume.earnedToday,4)
+   assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:tomorrow','daily',{completed:true},{enabled:true,now:NATAL_EARN_RESUME+86400000})),4)
+   assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:closed','daily',{completed:true},{enabled:true,now:NATAL_EARN_END})),0)
+   assert.equal(await balance(buyer),freshStars+8)
   }finally{
    if(oldMode===undefined)delete process.env.ALPHA_REBOOT_MODE
    else process.env.ALPHA_REBOOT_MODE=oldMode
@@ -623,6 +640,9 @@ test('mineração por dia BRT: clipe do lançamento, meia-noite, resgate parcial
  assert.deepEqual(natalMiningSlices(launch-3600,1800),[])
  assert.deepEqual(natalMiningSlices(NATAL_END/1000-3600,43200).map(s=>s.seconds),[3600])
  assert.deepEqual(natalMiningSlices(NATAL_END/1000,3600),[])
+ assert.deepEqual(natalMiningSlices(NATAL_EARN_RESUME/1000-3600,7200).map(s=>({day:s.day,seconds:s.seconds})),[{day:'2026-12-30',seconds:3600}])
+ assert.deepEqual(natalMiningSlices(NATAL_EARN_END/1000-3600,7200).map(s=>s.seconds),[3600])
+ assert.deepEqual(natalMiningSlices(NATAL_EARN_END/1000,3600),[])
  assert.deepEqual(natalMiningSlices(start,999999),[])
 })
 
