@@ -80,6 +80,8 @@ function missionsForDay(day,progress={}){
  return activityBonusOpen(day)?[...scheduled,...ACTIVITY_BONUS_MISSIONS]:scheduled
 }
 export function natalRaidMode(counter,day='2026-12-01'){
+ // Recuperação 30–31/12: Raids vencidas manuais ou por Raidlote contam igualmente.
+ if(day>='2026-12-30'&&day<='2026-12-31'&&['raid30','raid50','raid60'].includes(counter))return 'both'
  // Exceção aprovada exclusivamente para 04/12: as duas modalidades compartilham a meta.
  if(counter==='raid50'&&day==='2026-12-04')return 'both'
  if(counter==='raid30'&&raid30Fixed(day))return 'lote'
@@ -358,6 +360,51 @@ export async function reconcileNatalMiningDays(db){
    accounts++;netDelta+=balance-oldBalance
   }
   return {applied:true,accounts,netDelta}
+ })
+}
+
+/**
+ * Compensação única e comprovada de 30–31/12. Executar na inicialização da V2,
+ * antes do consumidor WhatsApp. Identificadores das fontes originais servem como
+ * chaves de recibo idempotentes, como nos caminhos normais de mineração/Raid.
+ * Não lê/corrige dias de 25–29/12; não reabre outras lojas.
+ */
+export async function reconcileNatalResumedSources(db){
+ return natalTransaction(db,async c=>{
+  const inserted=await c.query('INSERT INTO natal_alpha_rebalances(version) VALUES(5) ON CONFLICT DO NOTHING RETURNING version')
+  if(!inserted.rowCount)return {applied:false}
+  const summary={applied:true,mines:0,raids:0,completedDaily:0,stars:0}
+  // Não tratar sessão ativa como vitória: apenas claims liquidated e attempts WON.
+  const mines=(await c.query(`SELECT id,jid,started_at,ends_at,claimed_at,status,policy_version
+    FROM mining_expeditions WHERE status='claimed' AND claimed_at >= $1
+      AND started_at < $2 ORDER BY claimed_at,id`,[NATAL_EARN_RESUME/1000,NATAL_EARN_END/1000])).rows
+  for(const m of mines){
+   const paid=natalMiningClaimSeconds(m)
+   if(!paid)continue
+   const stars=await awardNatalMining(c,m.jid,String(m.id),Number(m.started_at),paid,{enabled:true,settledAt:Number(m.claimed_at)*1000})
+   summary.mines++;summary.stars+=stars
+  }
+  const claims=(await c.query(`SELECT jid,day_key FROM daily_reward_claims
+    WHERE reward_type='all_five' AND day_key BETWEEN '2026-12-30' AND '2026-12-31'
+    ORDER BY day_key,jid`)).rows
+  for(const d of claims){
+   const timestamp=Date.parse(d.day_key+'T12:00:00-03:00')
+   summary.stars+=await awardNatalStars(c,d.jid,'daily:'+d.day_key,'daily',{completed:true},{enabled:true,now:timestamp})
+   summary.completedDaily++
+  }
+  const raids=(await c.query(`SELECT a.id,j.jid,a.level,a.finished_at
+    FROM raid_lote_attempts a JOIN raid_lote_jobs j ON j.id=a.job_id
+    WHERE a.status='won' AND a.finished_at >= $1 AND a.finished_at < $2
+      AND (a.level BETWEEN 30 AND 40 OR a.level BETWEEN 50 AND 55 OR a.level >= 60)
+    ORDER BY a.finished_at,a.id`,[new Date(NATAL_EARN_RESUME),new Date(NATAL_EARN_END)])).rows
+  if(raids.length>10000)throw Error('Quantidade anormal de Raidlote, reconciliacao abortada.')
+  for(const r of raids){
+   const now=new Date(r.finished_at).getTime()
+   const stars=await awardNatalStars(c,r.jid,'raidlote:'+r.id+':'+r.level,'raid',
+     {completed:true,manual:false,automatic:true,won:true,level:Number(r.level)},{enabled:true,now})
+   summary.raids++;summary.stars+=stars
+  }
+  return summary
  })
 }
 
