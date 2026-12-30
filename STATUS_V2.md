@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 29/12 — Limpeza automática estritamente limitada aos 75% autorizada
+- Automação horária existente `6af5fcc275b48191a8286ac88c2f79b7` reconfigurada e habilitada: alerta 65%, ação condicional a >=75% do DISCO FÍSICO mestre Aiven, crítico 85%. Se amostra válida/atual e esquema confirmado, pode apagar em no máximo UMA instrução por ciclo até 200 linhas de `public.cooldowns` cujo `expires_at` (Unix segundos) expirou há mais de 7 dias. SQL é DELETE limitado, sem alteração de outras tabelas. Não faz VACUUM FULL, limpeza de histórico, WAL, sessões, dados de jogadores ou V1, e não cria custos. Efeito de disco esperado ínfimo/nulo, portanto abaixo da necessidade de prevenção: se >75% persistir, aciona intervenção humana; não garante recuperação automática nem resposta instantânea (cadência horária). Nenhum DELETE executado nesta mudança; não foi usado threshold como pretexto de teste produtivo.
+
+
 ## 29/12 — Loja Natal corrigida e publicada; alerta de disco antecipado
 - PR #576 mesclado na `whatsapp-only`, SHA `f55e10adac39beb3d0bc19b9d48f0d247af945e7`, Render Oregon deploy `dep-dcq5q54ipgvc73d5a6og` com status live: Caixa Lendária 25→75 estrelas, Lâmina de Noel 60→150; quatro forjas a 10 cada, total ★5 190. Sem alteração de preços dos demais itens, janela até 01/01/2027 00h BRT, limites, saldos ou recibos. SELECT anterior: zero compras dos produtos afetados; testes de Natal assinalados como aprovados no merge e revisão de PR. Alerta de disco horário ativo a partir de 65%, com avisos adicionais a 75%, 85% e aumento ≥3 p.p.; alerta é diagnóstico, não efetua limpeza/restart. Aiven RUNNING, disco master último 63,876%, V2 ~364 MB; nenhum banco excluído nem limpeza destrutiva. Sem teste de compra real no WhatsApp para não criar despesa ou itens.
 
