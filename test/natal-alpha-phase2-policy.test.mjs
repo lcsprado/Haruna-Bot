@@ -48,6 +48,16 @@ test('Natal fase 2: bloqueia duplicidade, saldo insuficiente, estado inválido e
  assert.throws(()=>natalPhase2PurchasePlan('__proto__',opt),/indisponível/)
 })
 
+test('Natal fase 2: caixa lendária custa 75 sem alterar compras anteriores',()=>{
+ const now=NATAL_END
+ assert.throws(()=>natalPhase2PurchasePlan('phase2_box',{enabled:true,now,balance:74}),/insuficientes/)
+ const p=natalPhase2PurchasePlan('phase2_box',{enabled:true,now,balance:150,purchases:{silver_xp:1}})
+ assert.equal(p.price,75)
+ assert.equal(p.balanceAfter,75)
+ assert.equal(p.purchasesAfter.silver_xp,1)
+ assert.equal(p.purchasesAfter.phase2_box,1)
+})
+
 test('Natal fase 2: Lâmina de Noel começa com uma estrela, nível 1, forja opcional',()=>{
  const p=natalPhase2PurchasePlan('phase2_noel_blade',{enabled:true,now:NATAL_END,balance:150})
  assert.equal(p.initialStars,1)
