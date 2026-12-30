@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 29/12 — Reprecificação de Natal em produção e alerta preventivo 65%
+- PR #576 (`f55e10ad`) publicado no Render Oregon deploy `dep-dcq5q54ipgvc73d5a6og` LIVE: Caixa Lendária 75 estrelas, Lâmina de Noel 150 e forja 10 (★5 total 190); demais preços intactos. Nenhum recibo anterior desses itens; sem mutação do banco de jogadores. Janela termina 01/01/2027 00h BRT. Automação de alerta horário atualizada para 65%, 75%, 85% e crescimento de ≥3 pontos percentuais; somente leitura e aviso, sem limpeza automática. Disco Aiven mestre último 63,876%; Aiven RUNNING.
+
+
 ## 29/12 — V2 online e histórico WhatsApp descartado em silêncio
 - Oregon live em `dep-dcq49j8ae00c73fhndag`, SHA `c8ae786`, PR #575. Mensagens anteriores à conexão não geram resposta nem aviso. Onze testes locais, sintaxe e CI de recuperação WhatsApp passaram. Auditorias gerais de admin e roleta ainda exibem falhas anteriores. `/ready` confirmou autenticação e sincronização concluída. SELECT confirmou dois locks, 433 inventários e 3.866 recibos. Corrida das 20h30 confirmada pelo titular; testes de comandos novos no WhatsApp e login real na Web ainda pendentes.
 - API e catálogo Web validados. Loja com o prazo original até 01/01 às 00h BRT. Guardião reprogramado para 30/12, 20h–20h45 BRT, PR #574, com testes em PostgreSQL isolado e sem resultado ou crédito anterior. UptimeRobot consulta Oregon a cada cinco minutos. Disco Aiven observado em 63,875%, com alerta horário ativo. V1 preservada por falta de equivalência comprovada com o dump externo.
