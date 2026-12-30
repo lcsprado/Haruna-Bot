@@ -87,7 +87,9 @@ test('Loja 2: códigos estáveis, catálogo não vaza antes da abertura',()=>{
  assert.doesNotMatch(first,/Lâmina de Noel|Rena de Noel/)
  const spoiler=first.split('EM BREVE — 25/12')[1].split('!ampulhetas')[0]
  assert.match(spoiler,/Arma especial/);assert.match(spoiler,/Pet especial/);assert.doesNotMatch(spoiler,/⭐|180|250|ATK|CRIT/)
- const rendered=formatNatalMenu({...base,phase:'second',phase2Products:products})
+ const rendered=formatNatalMenu({...base,phase:'second',earningOpen:true,phase2Products:products,missions:natalMissionStatus({}),weeklyBoss:{completed:false}})
+ assert.match(rendered,/MISSÕES DE NATAL — HOJE/)
+ assert.doesNotMatch(rendered,/Missões de Natal encerradas/)
  assert.match(rendered,/Lâmina de Noel/)
  assert.match(rendered,/Rena de Noel/)
  assert.equal(natalProductFromCode('24').id,'phase2_noel_blade')
