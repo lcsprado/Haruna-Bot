@@ -6,7 +6,7 @@ import {raidLoteReward,raidLoteRelativeXp} from '../src/neon/raid-lote-policy.js
 import {formatNatalMenu,formatNatalHourglasses,formatNatalRanking,natalProductFromCode,handleNatalCommand} from '../src/neon/natal-alpha-menu.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_START,NATAL_END,NATAL_EARN_RESUME,NATAL_EARN_END,natalEarnOpen,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalCoopRaidEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
+import {NATAL_START,NATAL_END,NATAL_EARN_RESUME,NATAL_EARN_END,natalEarnOpen,NATAL_PRODUCTS,NATAL_GROUP_LIMITS,NATAL_MISSIONS,natalDay,natalPhase,natalRaidMode,natalMissionEvent,natalCoopRaidEvent,natalMissionAdvance,natalMissionStatus,natalPurchasePlan,natalActivationPlan,natalActiveEffects,natalRuntimeEnabled,initNatalStore,reconcileNatalBalances,reconcileNatalMiningDays,natalMiningSlices,natalMiningClaimSeconds,awardNatalMining,reconcileNatalResumedSources,natalTransaction,awardNatalStars,buyNatalProduct,activateNatalProduct,readNatalStatus,readNatalRanking,natalMultiplier,natalIntervals,natalLinearBonus,readNatalIntervals,natalActivitySeconds,awardNatalTimedActivity} from '../src/neon/natal-alpha.js'
 import {NATAL_PHASE2_END,NATAL_PHASE2_STONE_IDS} from '../src/neon/natal-alpha-phase2-policy.js'
 import {raidV2EligibleRewards} from '../src/neon/reboot-economy-policy.js'
 const now=NATAL_START+3600000
@@ -21,6 +21,10 @@ test('Natal Alpha: calendário BRT, teto teórico, regras aprovadas',()=>{
  assert.equal(natalEarnOpen(NATAL_EARN_RESUME),true)
  assert.equal(natalEarnOpen(NATAL_EARN_END-1),true)
  assert.equal(natalEarnOpen(NATAL_EARN_END),false)
+ assert.equal(natalRaidMode('raid30','2026-12-30'),'both')
+ assert.equal(natalRaidMode('raid50','2026-12-30'),'both')
+ assert.equal(natalRaidMode('raid60','2026-12-31'),'both')
+ assert.equal(natalMissionEvent('raid',{completed:true,won:true,level:60,automatic:true},'2026-12-30')?.counter,'raid60')
  assert.equal((NATAL_END-NATAL_START)/86400000*20,480)
  assert.equal(NATAL_MISSIONS.filter(m=>!m.bonus).reduce((n,m)=>n+m.stars,0),20)
  assert.equal(NATAL_MISSIONS.find(m=>m.bonus).stars,10)
@@ -424,6 +428,32 @@ test('PostgreSQL isolado: concorrência, idempotência, saldo, persistência e v
    assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:tomorrow','daily',{completed:true},{enabled:true,now:NATAL_EARN_RESUME+86400000})),4)
    assert.equal(await tx(c=>awardNatalStars(c,buyer,'resume:closed','daily',{completed:true},{enabled:true,now:NATAL_EARN_END})),0)
    assert.equal(await balance(buyer),freshStars+8)
+   // Histórico comprovado (30/12) de outro jogador, sem simular recompensas em produção.
+   const late='10000000009@s.whatsapp.net',day='2026-12-30',midnight=NATAL_EARN_RESUME/1000
+   await db.query('INSERT INTO users(jid) VALUES($1)',[late])
+   await db.query('INSERT INTO stats(jid,class_applied) VALUES($1,true)',[late])
+   await db.query(`CREATE TABLE daily_reward_claims(jid text,day_key text,reward_type text);
+    CREATE TABLE raid_lote_jobs(id text PRIMARY KEY,jid text);
+    CREATE TABLE raid_lote_attempts(id text PRIMARY KEY,job_id text,level integer,status text,finished_at timestamptz);`)
+   await db.query('INSERT INTO mining_expeditions VALUES($1,$2,$3,$4,$5,\'claimed\',7)', ['resume-mine',late,midnight+3600,midnight+25200,midnight+25200])
+   await db.query("INSERT INTO daily_reward_claims VALUES($1,$2,'all_five')",[late,day])
+   await db.query("INSERT INTO raid_lote_jobs VALUES('late-job',$1)",[late])
+   for(const [level,count] of [[40,15],[50,10],[60,5]]){
+    for(let i=0;i<count;i++)await db.query("INSERT INTO raid_lote_attempts VALUES($1,'late-job',$2,'won',$3)",['late-'+level+'-'+i,level,new Date(NATAL_EARN_RESUME+3600000+i*60000)])
+   }
+   const summary=await reconcileNatalResumedSources(db)
+   assert.equal(summary.applied,true)
+   assert.equal(summary.mines,1)
+   assert.equal(summary.raids,30)
+   assert.equal(summary.completedDaily,1)
+   assert.equal(summary.stars,20)
+   const recovered=await readNatalStatus(db,late,{now:NATAL_EARN_RESUME+8*3600000})
+   assert.equal(recovered.stars,20)
+   assert.equal(recovered.earnedToday,20)
+   assert.equal(recovered.missions.find(x=>x.id==='mining6').completed,true)
+   assert.equal(recovered.missions.find(x=>x.id==='raid60').completed,true)
+   assert.equal((await reconcileNatalResumedSources(db)).applied,false)
+   assert.equal((await readNatalStatus(db,late,{now:NATAL_EARN_RESUME+8*3600000})).stars,20)
   }finally{
    if(oldMode===undefined)delete process.env.ALPHA_REBOOT_MODE
    else process.env.ALPHA_REBOOT_MODE=oldMode
