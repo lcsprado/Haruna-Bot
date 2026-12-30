@@ -1,5 +1,9 @@
 # Alpha Bot — STATUS_V2
 
+## 30/12 — Retomada de missões até 01/01 preparada; AINDA NÃO PUBLICADA
+- PR #577 aberto, branch isolada: ganho de até 20 estrelas por dia em 30 e 31/12, sem remuneração retroativa dos dias 25–29, primeira loja permanece fechada, segunda loja até 01/01/2027 00h BRT. Abrangência: WhatsApp, Web, ranking, mineração; contadores e recibos existentes imutáveis. Testes de missões em PostgreSQL isolado sem falhas relacionadas; CI geral tem falha pré-existente no teste estático de admin (independente da alteração). Correção de cache/versionamento Web feita e checks Web verdes. Não houve merge/deploy: regra em produção segue com missões encerradas. Aguardar autorização para publicar e homologar mensagens reais.
+
+
 ## 29/12 — Limpeza automática estritamente limitada aos 75% autorizada
 - Automação horária existente `6af5fcc275b48191a8286ac88c2f79b7` reconfigurada e habilitada: alerta 65%, ação condicional a >=75% do DISCO FÍSICO mestre Aiven, crítico 85%. Se amostra válida/atual e esquema confirmado, pode apagar em no máximo UMA instrução por ciclo até 200 linhas de `public.cooldowns` cujo `expires_at` (Unix segundos) expirou há mais de 7 dias. SQL é DELETE limitado, sem alteração de outras tabelas. Não faz VACUUM FULL, limpeza de histórico, WAL, sessões, dados de jogadores ou V1, e não cria custos. Efeito de disco esperado ínfimo/nulo, portanto abaixo da necessidade de prevenção: se >75% persistir, aciona intervenção humana; não garante recuperação automática nem resposta instantânea (cadência horária). Nenhum DELETE executado nesta mudança; não foi usado threshold como pretexto de teste produtivo.
 
