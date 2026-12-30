@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 29/12 — Autorização de limpeza automática condicionada aos 75%
+- Automação horária de monitoramento já existente passou a permitir somente remoção de até 200 registros de `public.cooldowns` expirados há mais de sete dias por ciclo, somente se Aiven mestre atingir >=75% de disco real e identidade da V2/schema estiverem verificados. Alerta antecipado 65%, crítico 85%. A ação é pequena, não assegura redução de disco físico; pendências mais relevantes de retenção/WAL exigem avaliação separada. Sem execução de DELETE, reboot, deploy, limpeza das tabelas de jogo, WAL ou V1 neste checkpoint.
+
+
 ## 29/12 — Reprecificação de Natal em produção e alerta preventivo 65%
 - PR #576 (`f55e10ad`) publicado no Render Oregon deploy `dep-dcq5q54ipgvc73d5a6og` LIVE: Caixa Lendária 75 estrelas, Lâmina de Noel 150 e forja 10 (★5 total 190); demais preços intactos. Nenhum recibo anterior desses itens; sem mutação do banco de jogadores. Janela termina 01/01/2027 00h BRT. Automação de alerta horário atualizada para 65%, 75%, 85% e crescimento de ≥3 pontos percentuais; somente leitura e aviso, sem limpeza automática. Disco Aiven mestre último 63,876%; Aiven RUNNING.
 
