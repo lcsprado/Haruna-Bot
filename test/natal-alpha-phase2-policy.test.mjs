@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATAL_END,NATAL_PRODUCTS,natalPhase} from '../src/neon/natal-alpha.js'
+import {NATAL_END,NATAL_PRODUCTS,natalPhase,natalMissionStatus} from '../src/neon/natal-alpha.js'
 import {NATAL_PHASE2_START,NATAL_PHASE2_END,NATAL_PHASE2_PRODUCTS,natalPhase2Open,natalPhase2Catalog,natalPhase2PurchasePlan} from '../src/neon/natal-alpha-phase2-policy.js'
 
 test('Natal fase 2: janela BRT exata e primeira fase preservada',()=>{
