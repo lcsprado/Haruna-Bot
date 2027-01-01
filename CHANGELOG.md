@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 31/12/2026 — Instrumentação de armazenamento e monitor crítico de indisponibilidade
+- PR #579 mesclado `5c2945e036c4870aefa3f66e1a86f48a6de46d67`, sem deploy: runbook de recuperação Aiven e script read-only que mede tamanhos SQL somente após volta da V2. Automação horária existente `6af5fcc275b48191a8286ac88c2f79b7` reforçada: REBUILDING, HTTP 503 ou DNS ENOTFOUND são incidentes críticos mesmo sem dados do disco; aviso antecipado 60%/70% e crítico 80% do mestre, preservando limpeza já autorizada de no máximo 200 cooldowns expirados aos >=75%. Aiven ainda REBUILDING com standby alphabot-7 e stream inicial não avançado. Não houve escrita no banco, remoção de registros, alteração de plano, backup, restore, nova instância WA ou deploy do backend. A política real de retenção/recuperação depende de diagnóstico físico depois de RUNNING e autorização específica.
+
+
 ## 31/12/2026 — Incidente de indisponibilidade por Aiven REBUILDING (sem alteração produtiva)
 - Render Oregon LIVE mas jobs com `getaddrinfo ENOTFOUND` para serviço PostgreSQL; Aiven `lcsh-3393/alphabot` em REBUILDING, disco do nó standby `alphabot-7` ~99,457%, PG Editor 503. WhatsApp não pode processar comandos dependentes do banco. Verificados ambientes e documentação; sem alteração de código, sem novos deploys, reinícios, exclusão ou compensação de recompensas. Atenção: % medido é do standby em reconstrução, não há leitura atual do disco master. Aguardar recuperação/providências do suporte Aiven antes de validar dados e sessão WhatsApp.
 
