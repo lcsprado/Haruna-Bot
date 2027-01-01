@@ -1,5 +1,9 @@
 # CHANGELOG — Alpha Bot
 
+## 31/12/2026 — Incidente de indisponibilidade por Aiven REBUILDING (sem alteração produtiva)
+- Render Oregon LIVE mas jobs com `getaddrinfo ENOTFOUND` para serviço PostgreSQL; Aiven `lcsh-3393/alphabot` em REBUILDING, disco do nó standby `alphabot-7` ~99,457%, PG Editor 503. WhatsApp não pode processar comandos dependentes do banco. Verificados ambientes e documentação; sem alteração de código, sem novos deploys, reinícios, exclusão ou compensação de recompensas. Atenção: % medido é do standby em reconstrução, não há leitura atual do disco master. Aguardar recuperação/providências do suporte Aiven antes de validar dados e sessão WhatsApp.
+
+
 ## 30/12 — Reposição auditável de estrelas por mineração e raids, todos os jogadores
 - PR #578 `d83881b16a` publicado no Render Oregon `dep-dcqivag8v5cc739d6mo0` LIVE. Modalidades manual e automática (Raidlote) agora válidas nas missões natalinas de 30–31/12. Reconciliou fontes transacionais verificadas, sem crédito retroativo de 25–29 nem alteração de outras recompensas: 1 mineração, 214 raids vencidas consideradas, 0 quadros diários completos e 14 ⭐ efetivamente concedidas. LP +13 ⭐ (saldo 48), João +1 ⭐ (saldo 46), demais sem crédito elegível. Um único marcador v5 + recibos por origem impedem duplicação. Bot WA autenticado novamente; testes das alterações em PostgreSQL isolado concluídos, CI geral com falha anterior de !admin.
 
