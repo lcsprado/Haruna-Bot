@@ -48,13 +48,18 @@ export async function storageAudit(client){
   report.source='SQL logical sizes, NOT Aiven physical disk; no filesystem/WAL archive visibility'
   for(const [name,query] of Object.entries(sql)){
    if(name==='identity')continue
+   await client.query('SAVEPOINT audit_optional_view')
    try{
     const rows=(await client.query(query)).rows
-    report[name]=rows.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[
-     k, k.endsWith('_bytes')||k==='bytes'||k==='total_bytes'||k==='heap_bytes'||k==='index_bytes'||k==='retained_bytes_estimate'
-      ?mib(v):v])))
+    report[name]=rows.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>{
+     const isBytes=k.endsWith('_bytes')||k==='bytes'||k==='retained_bytes_estimate'
+     return isBytes?[k+'_mib',mib(v)]:[k,v]
+    })))
+    await client.query('RELEASE SAVEPOINT audit_optional_view')
    }catch(err){
-    // The audit still works on managed PostgreSQL lacking some privileged views.
+    await client.query('ROLLBACK TO SAVEPOINT audit_optional_view')
+    await client.query('RELEASE SAVEPOINT audit_optional_view')
+    // Some managed views require privileges. One failure must not abort all others.
     if(['42501','42703','42P01','42883'].includes(err.code)){
      report[name]={unavailable:true,reason:'restricted or unsupported PostgreSQL view'}
     }else throw err
